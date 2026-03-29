@@ -13,13 +13,14 @@ class RagService
         $this->baseUrl = env('RAG_SERVICE_URL', 'http://127.0.0.1:8000');
     }
 
-    public function query(string $message, string $sessionId, int $attempt = 1): array
+    public function query(string $message, string $sessionId, int $attempt = 1, array $conversationHistory = []): array
     {
         try {
             $response = Http::timeout(30)->post("{$this->baseUrl}/query", [
-                'message'    => $message,
-                'session_id' => $sessionId,
-                'attempt'    => $attempt,
+                'message'              => $message,
+                'session_id'           => $sessionId,
+                'attempt'              => $attempt,
+                'conversation_history' => $conversationHistory,
             ]);
 
             if ($response->successful()) {

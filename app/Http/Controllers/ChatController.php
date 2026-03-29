@@ -42,23 +42,67 @@ class ChatController extends Controller
             ['status' => 'active']
         );
 
-        // Determine attempt number from conversation history
-        $attempt = $conversation->messages()
-            ->where('role', 'user')
-            ->count() + 1;
+        // Count consecutive low-confidence assistant messages from the END backwards.
+        // Stop as soon as a high-confidence message (>= 0.65) is encountered —
+        // that resets the streak. Example: [low, low, HIGH, low, low] → count = 2.
+        $recentAssistant = $conversation->messages()
+            ->where('role', 'assistant')
+            ->whereNotNull('confidence')
+            ->orderBy('created_at', 'desc')
+            ->get(['confidence', 'suggest_ticket']);
+
+        $streak = 0;
+        foreach ($recentAssistant as $msg) {
+            if ($msg->confidence >= 0.65) break;
+            if ($msg->suggest_ticket) break;
+            $streak++;
+        }
+
+        $attempt = $streak + 1;
 
         // Cap at 4 — attempt 4 triggers ticket suggestion
         if ($attempt > 4) $attempt = 4;
 
-        // Save user message
+        // Enrich short replies (e.g. "ya", "ok", "betul") with the last
+        // substantive user question so the RAG embedding has enough context.
+        $rawMessage = $request->message;
+        $wordCount  = str_word_count($rawMessage);
+
+        if (\strlen($rawMessage) < 15 || $wordCount < 3) {
+            $previousQuestion = $conversation->messages()
+                ->where('role', 'user')
+                ->whereRaw("LENGTH(content) - LENGTH(REPLACE(content, ' ', '')) >= 2")
+                ->latest()
+                ->value('content');
+
+            $queryMessage = $previousQuestion
+                ? "$previousQuestion $rawMessage"
+                : $rawMessage;
+        } else {
+            $queryMessage = $rawMessage;
+        }
+
+        // Save original raw message (not the enriched one)
         $conversation->messages()->create([
             'role'    => 'user',
-            'content' => $request->message,
+            'content' => $rawMessage,
             'attempt' => $attempt,
         ]);
 
-        // Call Python RAG service
-        $result = $this->rag->query($request->message, $sessionId, $attempt);
+        // Build last-3-turns history for coreference resolution in Python.
+        // Fetched AFTER saving so the current user message is included.
+        $conversationHistory = $conversation->messages()
+            ->whereIn('role', ['user', 'assistant'])
+            ->orderBy('created_at', 'desc')
+            ->limit(6)
+            ->get(['role', 'content'])
+            ->reverse()
+            ->map(fn($m) => ['role' => $m->role, 'content' => $m->content])
+            ->values()
+            ->toArray();
+
+        // Call Python RAG service with enriched message and conversation history
+        $result = $this->rag->query($queryMessage, $sessionId, $attempt, $conversationHistory);
 
         // Determine assistant response content
         if ($result['clarification']) {
