@@ -11,7 +11,17 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->alias([
+            'role' => \App\Http\Middleware\RoleMiddleware::class,
+        ]);
+
+        // Laravel's built-in `auth` middleware runs before our custom `role`
+        // middleware and redirects guests to route('login') by default.
+        // Send admin-area guests to admin.login and everyone else to the
+        // general villager login.
+        $middleware->redirectGuestsTo(function ($request) {
+            return $request->is('admin/*') ? route('admin.login') : route('login');
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
