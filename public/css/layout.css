@@ -1,0 +1,236 @@
+/* ==========================================================================
+   Desa Punggul — Shared layout patterns
+   Split (auth), Admin sidebar, Chat sidebar. Plain CSS, no build step.
+   Tokens come from design-system.css — load that first.
+   ========================================================================== */
+
+/* ── 1. Split layout (auth pages) ─────────────────────────────────────── */
+
+.split-layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 100vh;
+}
+.split-left {
+    background: var(--forest);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 48px;
+    color: white;
+}
+@media (max-width: 768px) {
+    .split-layout { grid-template-columns: 1fr; }
+    .split-left { display: none; }
+}
+
+.split-right {
+    background: var(--cream);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 48px;
+}
+
+/* ── 2. Admin sidebar layout ──────────────────────────────────────────── */
+/* Single source of truth for all three admin breakpoints (desktop base,
+   tablet, mobile drawer) — kept together here rather than split across
+   layout.css + responsive.css, so desktop's own rules can never be left
+   fighting a mobile override that loads in a different file. */
+
+/* ── ADMIN LAYOUT — DESKTOP (base) ── */
+.admin-layout {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    min-height: 100vh;
+}
+
+.admin-sidebar {
+    background: var(--forest);
+    color: white;
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    transform: none;
+    width: 240px;
+    z-index: 1;
+}
+
+.admin-main {
+    background: var(--cream);
+    overflow-y: auto;
+    min-width: 0;
+}
+
+.admin-mobile-header {
+    display: none;
+}
+
+.sidebar-backdrop {
+    display: none;
+}
+
+/* ── ADMIN LAYOUT — TABLET (768-1024px) ── */
+@media (min-width: 768px) and (max-width: 1024px) {
+    .admin-layout { grid-template-columns: 200px 1fr; }
+    .admin-sidebar { width: 200px; }
+}
+
+/* ── ADMIN LAYOUT — MOBILE (<768px) ── */
+@media (max-width: 767px) {
+    .admin-layout {
+        display: block;
+        grid-template-columns: unset;
+    }
+
+    .admin-mobile-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: var(--forest);
+        padding: 14px 20px;
+        color: white;
+        position: sticky;
+        top: 0;
+        z-index: 100;
+    }
+
+    .admin-sidebar {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 280px;
+        height: 100vh;
+        z-index: 200;
+        transform: translateX(-100%);
+        transition: transform 0.3s ease;
+        box-shadow: var(--shadow-xl);
+    }
+
+    .admin-sidebar.open {
+        display: flex;
+        transform: translateX(0);
+    }
+
+    .sidebar-backdrop.open {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.4);
+        z-index: 199;
+    }
+
+    .admin-main {
+        min-height: calc(100vh - 56px);
+    }
+}
+
+.sidebar-logo {
+    padding: 24px 20px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+
+.sidebar-nav {
+    flex: 1;
+    padding: 16px 0;
+}
+
+.sidebar-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 20px;
+    color: rgba(255,255,255,0.75);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 500;
+    border-left: 3px solid transparent;
+    border-left-width: 0px;
+    background: transparent;
+    transition: border-left-width 0.2s ease, background-color 0.2s ease, color 0.15s ease;
+}
+.sidebar-nav-item:hover {
+    color: white;
+    background: rgba(255,255,255,0.08);
+    border-left-width: 3px;
+    border-left-color: rgba(255,255,255,0.3);
+}
+.sidebar-nav-item.active {
+    color: white;
+    background: rgba(255,255,255,0.1);
+    border-left-width: 3px;
+    border-left-color: var(--gold);
+}
+
+.sidebar-badge {
+    margin-left: auto;
+    background: var(--gold);
+    color: var(--forest);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 8px;
+    border-radius: 10px;
+}
+.sidebar-badge.pulse-in {
+    animation: pulse 0.6s ease 0.5s 2;
+}
+
+.sidebar-footer {
+    padding: 16px 20px;
+    border-top: 1px solid rgba(255,255,255,0.1);
+    font-size: 13px;
+}
+
+.admin-main {
+    background: var(--cream);
+    overflow-y: auto;
+}
+
+/* ── 3. Chat sidebar layout ───────────────────────────────────────────── */
+
+.chat-layout {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    min-height: 100vh;
+    max-height: 100vh;
+    overflow: hidden;
+}
+.chat-sidebar {
+    background: var(--forest);
+    color: white;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    height: 100vh;
+    overflow-y: auto;
+}
+@media (max-width: 860px) {
+    .chat-layout { grid-template-columns: 1fr; }
+    .chat-sidebar { display: none; }
+}
+
+.chat-sidebar-header {
+    padding: 24px 20px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+
+.chat-sidebar-body {
+    flex: 1;
+    padding: 20px;
+}
+
+.chat-sidebar-footer {
+    padding: 16px 20px;
+    border-top: 1px solid rgba(255,255,255,0.1);
+}
+
+.chat-main {
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+}

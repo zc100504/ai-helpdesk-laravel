@@ -1,0 +1,439 @@
+/* ==========================================================================
+   Desa Punggul — Responsive overrides
+   Loaded after design-system.css, before per-page CSS/inline <style> blocks.
+   Because several page-level <style> blocks set the same properties
+   unconditionally (no media query) and load AFTER this file, some rules
+   below need !important to reliably win regardless of load order —
+   used only where that collision actually exists.
+   ========================================================================== */
+
+/* ──────────────────────────────────────────────────────────────────────
+   HOMEPAGE
+   home.blade.php already collapses its hero/feature-grid/stats-grid/footer
+   to a single column at 760px/600px in its own <style> block. The rules
+   below only add what isn't already handled there.
+   ────────────────────────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .main-nav .wrap { padding: 0 16px; }
+  .main-nav .nav-right { gap: 8px; }
+}
+@media (max-width: 480px) {
+  .main-nav .wrap { padding: 0 12px; }
+  .main-nav { height: 52px !important; }
+
+  .nav-brand { font-size: 14px !important; white-space: nowrap; }
+
+  .lang-toggle { gap: 2px; }
+  .lang-btn { padding: 3px 6px !important; font-size: 11px !important; min-height: unset !important; min-width: unset !important; }
+
+  /* Hide Register on very small screens, keep Login — but only for guests
+     (Login + Register are adjacent siblings there). Logged-in users only
+     have one button ("Go to Chat", also .nav-btn-primary, with no
+     .nav-btn-secondary sibling before it) so this selector leaves it
+     untouched — a blind hide would strand them with no way to chat. */
+  .nav-btn-secondary + .nav-btn-primary { display: none !important; }
+
+  .hero .hero-copy h1 { font-size: clamp(28px, 8vw, 40px); }
+  .hero .hero-ctas { flex-direction: column; align-items: stretch; }
+  .hero .hero-ctas .cta-btn { width: 100%; max-width: 280px; margin: 0 auto; justify-content: center; }
+
+  .stats-bar .stats-grid > div { padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+  .stats-bar .stats-grid > div:last-child { border-bottom: none; padding-bottom: 0; }
+}
+@media (max-width: 360px) {
+  /* Ultra small — hide lang toggle too */
+  .lang-toggle { display: none !important; }
+}
+
+/* ──────────────────────────────────────────────────────────────────────
+   AUTH PAGES (login / register)
+   layout.css hides .split-left on mobile via its own media query (the
+   rule ordering there was previously buggy — a later unconditional
+   display:flex was silently beating the earlier display:none at every
+   width — now fixed by re-ordering in layout.css). The !important below
+   is defense-in-depth so this can't silently regress again.
+   .split-right/.auth-card have unconditional rules loaded after this file
+   (layout.css, then the page's own <style>), so !important is required
+   for those regardless.
+
+   Note: .split-right is display:flex with the default row direction, so
+   *vertical* position is controlled by align-items (cross axis), not
+   justify-content (main axis, horizontal) — an earlier pass here only
+   overrode justify-content, which is why the content was still vertically
+   centered with dead space above it despite that fix. align-items is the
+   actual property that needed to change.
+   ────────────────────────────────────────────────────────────────────── */
+.auth-mobile-back {
+  display: none; /* hidden on desktop */
+}
+
+@media (max-width: 768px) {
+  .split-left {
+    display: none !important;
+  }
+
+  .split-layout {
+    display: block !important;
+  }
+
+  .split-right {
+    width: 100% !important;
+    min-height: 100vh !important;
+    padding: 24px !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    overflow-y: auto !important;
+  }
+
+  .auth-card {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .auth-mobile-back {
+    display: block !important;
+    padding: 16px 0 8px;
+    margin-bottom: 16px !important;
+  }
+
+  .auth-mobile-back .mobile-back-btn {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 6px;
+    color: var(--forest) !important;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    padding: 8px 4px;
+    border-radius: var(--radius-md);
+    transition: var(--transition-fast);
+    background: none !important;
+    width: auto !important;
+    height: auto !important;
+  }
+
+  .auth-mobile-back .mobile-back-btn:active {
+    opacity: 0.7;
+    transform: translateX(-2px);
+  }
+
+  /* Old bottom-of-card text link is replaced by .auth-mobile-back above on
+     mobile — kept in the DOM (unchanged) for desktop, where it's still the
+     only way back to the homepage. */
+  .back-link {
+    display: none !important;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────────────
+   CHAT PAGE
+   layout.css hides .chat-sidebar at 860px via its own media query (the
+   rule ordering there was previously buggy — a later unconditional
+   display:flex was silently beating the earlier display:none at every
+   width, so the sidebar never actually hid — now fixed by re-ordering in
+   layout.css). The !important below is defense-in-depth so this can't
+   silently regress again. Real classes here: .chat-container (not
+   .chat-container-wrap), .input-row (not .chat-input-row), #sendBtn
+   (not #sendButton) — corrected below.
+   ────────────────────────────────────────────────────────────────────── */
+.chat-mobile-bar {
+  display: none; /* hidden on desktop */
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  height: 56px;
+  background: var(--forest);
+  color: white;
+  flex-shrink: 0;
+}
+.mobile-back-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: white;
+  text-decoration: none;
+  border-radius: 50%;
+  transition: var(--transition-fast);
+  margin-left: -8px;
+}
+.mobile-back-btn:hover,
+.mobile-back-btn:active {
+  background: rgba(255,255,255,0.15);
+}
+.mobile-bar-centre {
+  text-align: center;
+  flex: 1;
+}
+.mobile-bar-name {
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.mobile-bar-status {
+  font-size: 11px;
+  opacity: 0.75;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.mobile-bar-status .status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4ADE80;
+  display: inline-block;
+}
+@media (max-width: 860px) {
+  .chat-sidebar {
+    display: none !important;
+  }
+
+  /* .chat-mobile-bar fully replaces this (back nav + Sari status) — showing
+     both stacked two headers on top of each other. */
+  .chat-header {
+    display: none !important;
+  }
+
+  .chat-layout {
+    grid-template-columns: 1fr !important;
+  }
+
+  .chat-main {
+    width: 100% !important;
+    height: 100vh !important;
+    padding: 0 !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+  }
+
+  .chat-container {
+    max-width: 100% !important;
+    height: 100% !important;
+    max-height: 100vh !important;
+    border-radius: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .chat-messages {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .chat-input-area {
+    padding: 12px 16px;
+  }
+
+  /* Icon-only round send button on mobile */
+  #sendBtn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50% !important;
+    padding: 0 !important;
+    flex-shrink: 0;
+    justify-content: center;
+  }
+  #sendBtn .send-btn-label { display: none; }
+
+  /* Compact top bar with back nav — replaces the hidden sidebar's branding */
+  .chat-mobile-bar {
+    display: flex !important;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────────────
+   ADMIN — TABLET (768px – 1024px)
+   Sidebar width/collapse itself lives in layout.css now (single source of
+   truth for .admin-layout/.admin-sidebar across all breakpoints — see
+   FIX 1). This section only owns what's genuinely responsive.css's
+   concern: table density and hamburger button appearance.
+   ────────────────────────────────────────────────────────────────────── */
+@media (min-width: 768px) and (max-width: 1024px) {
+  .sidebar-nav-item {
+    font-size: 13px;
+  }
+
+  .admin-table th,
+  .admin-table td {
+    padding: 10px 8px !important;
+    font-size: 13px !important;
+  }
+
+  .col-submitted {
+    display: none;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────────────
+   ADMIN — MOBILE (< 768px)
+   .admin-layout/.admin-sidebar/.admin-mobile-header/.sidebar-backdrop
+   structure lives in layout.css (FIX 1). This section owns the hamburger
+   button's appearance and the ticket table's card-list transform, using
+   the data-label attributes on each <td>.
+   ────────────────────────────────────────────────────────────────────── */
+@media (max-width: 767px) {
+  /* Hamburger menu button */
+  .admin-hamburger {
+    display: flex !important;
+    flex-direction: column;
+    gap: 5px;
+    cursor: pointer;
+    padding: 4px;
+  }
+  .admin-hamburger span {
+    display: block;
+    width: 22px;
+    height: 2px;
+    background: white;
+    border-radius: 2px;
+    transition: var(--transition-fast);
+  }
+
+  .admin-content {
+    padding: 16px !important;
+  }
+
+  /* Ticket table — card layout on mobile */
+  .admin-table thead {
+    display: none; /* Hide table headers */
+  }
+  .admin-table tbody tr {
+    display: block;
+    background: var(--cream-card);
+    border: 1px solid var(--cream-border);
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow-sm);
+  }
+  .admin-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 0 !important;
+    border: none !important;
+    font-size: 13px !important;
+  }
+  .admin-table td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--text-secondary);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+    margin-right: 8px;
+  }
+
+  /* Hide submitted column to save space */
+  .col-submitted {
+    display: none;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────────────
+   ADMIN — FILTER BAR (small screens)
+   Stack instead of the nowrap+scroll behaviour admin.css uses at wider
+   widths, since a horizontally-scrolling filter row is a poor fit once
+   the whole page is already narrow enough to need the mobile drawer.
+   Uses the same 767px cutoff as every other admin-mobile rule (drawer,
+   hamburger, card-table) — an earlier pass here used 640px instead,
+   leaving a 641-767px gap where the page was already in mobile layout
+   (no sidebar, drawer nav) but the filter bar still tried to fit tabs +
+   a 140px-min-width select on one line via nowrap+scroll.
+
+   Note: the *closed* select box fitting within its container is fully
+   fixable with CSS (width:100%, min-width:unset, below) — that's what's
+   done here. The native, browser-rendered dropdown/options panel that
+   appears when a select is *opened* is not something page CSS can
+   constrain in any browser; overflow-x:hidden on .admin-content is
+   defensive against a horizontal-page-scroll regression, not a fix for
+   that native panel.
+   ────────────────────────────────────────────────────────────────────── */
+@media (max-width: 767px) {
+  .filter-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    padding: 12px 16px !important;
+    gap: 10px !important;
+    min-height: unset !important;
+  }
+
+  .filter-tabs {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: visible !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+    gap: 6px !important;
+    padding-bottom: 2px !important;
+  }
+  .filter-tabs::-webkit-scrollbar {
+    display: none !important;
+  }
+
+  .filter-tab {
+    flex-shrink: 0 !important;
+    padding: 5px 10px !important;
+    font-size: 12px !important;
+    height: 32px !important;
+    white-space: nowrap !important;
+  }
+
+  .filter-select {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: unset !important;
+    box-sizing: border-box !important;
+    height: 40px !important;
+    font-size: 14px !important;
+  }
+
+  .admin-content {
+    overflow-x: hidden !important;
+  }
+
+  /* Sync Knowledge Base button, in .page-header (not .filter-bar) */
+  .page-header .btn-secondary {
+    width: 100% !important;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────────────
+   TICKET FORM
+   Real class is .form-card (not .ticket-form-container). Its base rules
+   (max-width:520px, border-radius:20px, overflow:hidden) are unconditional
+   in ticket/create.blade.php's own <style>, loaded after this file.
+   ────────────────────────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .form-card {
+    max-width: 100% !important;
+    border-radius: 0 !important;
+    min-height: 100vh;
+  }
+
+  .form-header {
+    margin-bottom: 0 !important;
+  }
+
+  .form-group {
+    margin-bottom: 16px !important;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────────────
+   CONFIRMATION PAGE
+   Real class is .confirm-card (not .confirmation-card).
+   ────────────────────────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .confirm-card {
+    margin: 20px 16px !important;
+  }
+  .confirm-body {
+    padding: 22px 20px 26px !important;
+  }
+}

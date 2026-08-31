@@ -1,0 +1,237 @@
+/* ==========================================================================
+   Desa Punggul — Master Design System
+   Single source of truth for design tokens. Every other stylesheet and
+   inline <style> block should read from these custom properties rather
+   than redefining colors/spacing/etc.
+   ========================================================================== */
+
+:root {
+  /* ── Colour palette ── */
+  --forest-deep:    #0F2D1F;
+  --forest:         #1A4731;
+  --forest-mid:     #2D6A4F;
+  --forest-light:   #52B788;
+  --sage:           #E8F5EE;
+  --gold:           #C8961E;
+  --gold-light:     #F4C842;
+  --gold-pale:      #FEF3C7;
+  --cream:          #FDF6EE;
+  --cream-card:     #FFFAF5;
+  --cream-border:   #E2D5C3;
+  --white:          #FFFFFF;
+
+  /* ── Text ── */
+  --text-primary:   #1A1A1A;
+  --text-secondary: #5C6B5E;
+  --text-muted:     #9CA3AF;
+  --text-inverse:   #FFFFFF;
+  --text-gold:      #92700E;
+
+  /* ── Semantic ── */
+  --success:        #16A34A;
+  --success-bg:     #DCFCE7;
+  --warning:        #D97706;
+  --warning-bg:     #FEF3C7;
+  --danger:         #DC2626;
+  --danger-bg:      #FEE2E2;
+  --info:           #2563EB;
+  --info-bg:        #DBEAFE;
+  --purple:         #7C3AED;
+  --purple-bg:      #EDE9FE;
+
+  /* ── Spacing ── */
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  20px;
+  --space-6:  24px;
+  --space-8:  32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* ── Border radius ── */
+  --radius-sm:   4px;
+  --radius-md:   8px;
+  --radius-lg:   12px;
+  --radius-xl:   16px;
+  --radius-2xl:  24px;
+  --radius-full: 9999px;
+
+  /* ── Shadows ── */
+  --shadow-sm:  0 1px 3px rgba(15,45,31,0.08),
+                0 1px 2px rgba(15,45,31,0.04);
+  --shadow-md:  0 4px 6px rgba(15,45,31,0.07),
+                0 2px 4px rgba(15,45,31,0.05);
+  --shadow-lg:  0 10px 15px rgba(15,45,31,0.08),
+                0 4px 6px rgba(15,45,31,0.04);
+  --shadow-xl:  0 20px 25px rgba(15,45,31,0.10),
+                0 8px 10px rgba(15,45,31,0.04);
+
+  /* ── Typography ── */
+  --font-display: 'Playfair Display', Georgia, serif;
+  --font-body:    'Nunito', system-ui, sans-serif;
+  --font-mono:    'JetBrains Mono', monospace;
+
+  /* ── Type scale ── */
+  --text-xs:   11px;
+  --text-sm:   13px;
+  --text-base: 15px;
+  --text-lg:   18px;
+  --text-xl:   24px;
+  --text-2xl:  32px;
+  --text-3xl:  48px;
+  --text-4xl:  64px;
+
+  /* ── Transitions ── */
+  --transition-fast:   all 0.15s ease;
+  --transition-base:   all 0.25s ease;
+  --transition-slow:   all 0.4s ease;
+  --transition-spring: all 0.3s cubic-bezier(0.34,1.56,0.64,1);
+}
+
+/* ── Batik SVG pattern (signature element) ── */
+/* Used as texture on dark green surfaces */
+.batik-pattern {
+  position: relative;
+}
+.batik-pattern::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.06'%3E%3Cpath d='M30 0 L60 30 L30 60 L0 30 Z M30 10 L50 30 L30 50 L10 30 Z'/%3E%3Ccircle cx='30' cy='30' r='4'/%3E%3Ccircle cx='0' cy='0' r='2'/%3E%3Ccircle cx='60' cy='0' r='2'/%3E%3Ccircle cx='0' cy='60' r='2'/%3E%3Ccircle cx='60' cy='60' r='2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+/* ── Base reset ── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  color: var(--text-primary);
+  background: var(--cream);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Reduced motion ── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ── Breakpoints (use as reference) ──
+   --bp-sm:  480px   small phones
+   --bp-md:  768px   tablets
+   --bp-lg:  1024px  small laptops
+   --bp-xl:  1280px  desktop
+*/
+
+/* ── Mobile-first touch targets ── */
+@media (max-width: 768px) {
+  button,
+  a.btn,
+  input[type="submit"],
+  .btn,
+  .btn-primary,
+  .btn-secondary,
+  .cta-btn,
+  .nav-btn,
+  .submit-btn,
+  .send-btn,
+  .home-btn,
+  .btn-review,
+  .btn-approve,
+  .btn-override,
+  .chip,
+  .filter-tab,
+  .page-link {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+    /* Prevents iOS auto-zoom on focus */
+  }
+}
+
+/* ── Language toggle (villager-facing pages) ──
+   Default styling assumes a dark (forest) background — used as-is in the
+   homepage navbar, chat mobile bar, and ticket page headers. Pages that
+   place it on a light background (auth split-right) override the colors
+   locally. */
+.lang-toggle { display: flex; background: rgba(255,255,255,0.1); border-radius: var(--radius-full); padding: 3px; }
+.lang-btn {
+  border: none; background: transparent; color: rgba(255,255,255,0.65);
+  font-family: var(--font-body); font-size: 12px; font-weight: 700;
+  padding: 5px 11px; border-radius: var(--radius-full); cursor: pointer; transition: var(--transition-fast);
+}
+.lang-btn.active { background: var(--gold); color: var(--forest); }
+
+/* ── Utility animations ── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes slideInLeft {
+  from { opacity: 0; transform: translateX(-12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50%       { transform: scale(1.05); }
+}
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes float {
+  0%,100% { transform: translateY(0px); }
+  50%      { transform: translateY(-8px); }
+}
+@keyframes batikmove {
+  0%   { background-position: 0 0; }
+  100% { background-position: 60px 60px; }
+}
+@keyframes bounce {
+  0%,60%,100% { transform: translateY(0); }
+  30%          { transform: translateY(-6px); }
+}
+
+.animate-fade-up    { animation: fadeUp 0.4s ease forwards; }
+.animate-fade-in    { animation: fadeIn 0.3s ease forwards; }
+.animate-scale-in   { animation: scaleIn 0.3s ease forwards; }
+.animate-slide-left { animation: slideInLeft 0.3s ease forwards; }
+
+/* Staggered children */
+.stagger > * { opacity: 0; animation: fadeUp 0.4s ease forwards; }
+.stagger > *:nth-child(1) { animation-delay: 0.05s; }
+.stagger > *:nth-child(2) { animation-delay: 0.10s; }
+.stagger > *:nth-child(3) { animation-delay: 0.15s; }
+.stagger > *:nth-child(4) { animation-delay: 0.20s; }
+.stagger > *:nth-child(5) { animation-delay: 0.25s; }
+.stagger > *:nth-child(6) { animation-delay: 0.30s; }
