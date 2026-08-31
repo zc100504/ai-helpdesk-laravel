@@ -1,43 +1,70 @@
 <!DOCTYPE html>
 <html lang="ms">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    @include('layouts.head')
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Helpdesk Desa Punggul</title>
-    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
     <style>
-        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
         :root {
-            --green-dark:   #1A4731;
-            --green-mid:    #2D6A4F;
-            --green-light:  #52B788;
-            --gold:         #C8961E;
-            --gold-light:   #F4C842;
-            --cream-bg:     #FDF6EE;
-            --cream-card:   #FFFAF5;
             --cream-bubble: #F5EDE0;
-            --border:       #E2CBA8;
-            --text-dark:    #2C1A0E;
-            --text-mid:     #5C4033;
-            --text-muted:   #9C7B5E;
-            --radius-lg:    14px;
-            --radius-md:    10px;
-            --radius-sm:    8px;
         }
 
         body {
-            font-family: 'Nunito', sans-serif;
-            background: var(--cream-bg);
+            background: var(--cream);
+        }
+
+        .chat-main {
+            background: var(--cream);
             background-image: radial-gradient(circle at 20% 80%, rgba(200,150,30,0.06) 0%, transparent 50%),
                               radial-gradient(circle at 80% 20%, rgba(44,106,79,0.06) 0%, transparent 50%);
-            min-height: 100vh;
-            display: flex;
             align-items: center;
             justify-content: center;
+            width: 100%;
             padding: 16px;
         }
+
+        /* ── Chat sidebar content ── */
+        .sidebar-topics-label {
+            font-size: 12px; font-weight: 600; opacity: 0.5;
+            text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;
+        }
+        .sidebar-topic {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255,255,255,0.08);
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 13px;
+            margin-bottom: 6px;
+            cursor: pointer;
+            transition: var(--transition-fast);
+        }
+        .sidebar-topic:hover { background: rgba(255,255,255,0.15); transform: translateX(4px); }
+        .topic-icon { flex-shrink: 0; opacity: 0.85; }
+        .sidebar-my-reports {
+            display: block; text-align: center;
+            background: rgba(200,150,30,0.2);
+            color: var(--gold-light);
+            border-radius: 8px; padding: 8px;
+            font-size: 13px; text-decoration: none;
+            margin-bottom: 6px;
+        }
+        .sidebar-logout-btn {
+            width: 100%; background: rgba(255,255,255,0.08); color: #fff;
+            border: none; padding: 6px; border-radius: 6px;
+            font-size: 12px; cursor: pointer; font-family: var(--font-body);
+        }
+        .sidebar-login-btn {
+            display: block; text-align: center;
+            background: var(--gold); color: #fff;
+            border-radius: 8px; padding: 8px;
+            font-size: 13px; text-decoration: none; font-weight: 600;
+            transition: var(--transition-fast);
+        }
+        .sidebar-login-btn:hover { background: var(--gold); color: #fff; transform: translateY(-1px); }
+        .sidebar-login-hint { font-size: 11px; opacity: 0.5; text-align: center; margin-top: 6px; }
 
         .chat-container {
             width: 100%;
@@ -46,16 +73,16 @@
             max-height: 780px;
             background: var(--cream-card);
             border-radius: 20px;
-            border: 1px solid var(--border);
+            border: 1px solid var(--cream-border);
             display: flex;
             flex-direction: column;
             overflow: hidden;
-            box-shadow: 0 8px 40px rgba(44,26,14,0.10), 0 2px 8px rgba(44,26,14,0.06);
+            box-shadow: var(--shadow-xl);
         }
 
         /* ── Header ── */
         .chat-header {
-            background: var(--green-dark);
+            background: var(--forest);
             padding: 14px 20px;
             display: flex;
             align-items: center;
@@ -72,6 +99,7 @@
             border-radius: 50%;
             background: rgba(200,150,30,0.10);
             pointer-events: none;
+            z-index: -1;
         }
         .header-left { display: flex; align-items: center; gap: 12px; }
 
@@ -105,10 +133,6 @@
             display: inline-block;
             animation: pulse 2s ease-in-out infinite;
         }
-        @keyframes pulse {
-            0%,100% { opacity: 1; }
-            50% { opacity: 0.4; }
-        }
 
         .header-right { display: flex; align-items: center; gap: 8px; }
         .village-badge {
@@ -125,11 +149,12 @@
             border-radius: var(--radius-sm);
             padding: 5px 12px;
             font-size: 12px;
-            font-family: 'Nunito', sans-serif;
+            font-family: var(--font-body);
             font-weight: 600;
             cursor: pointer;
             text-decoration: none;
-            transition: background 0.15s;
+            transition: var(--transition-fast);
+            position: relative;
         }
         .new-chat-btn:hover { background: rgba(255,255,255,0.22); }
 
@@ -145,20 +170,17 @@
         }
         .chat-messages::-webkit-scrollbar { width: 4px; }
         .chat-messages::-webkit-scrollbar-track { background: transparent; }
-        .chat-messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+        .chat-messages::-webkit-scrollbar-thumb { background: var(--cream-border); border-radius: 4px; }
 
         /* ── Message row ── */
         .msg-row {
             display: flex;
             gap: 8px;
             align-items: flex-end;
-            animation: slideUp 0.22s ease-out;
-        }
-        @keyframes slideUp {
-            from { opacity: 0; transform: translateY(8px); }
-            to   { opacity: 1; transform: translateY(0); }
         }
         .msg-row.user-row { flex-direction: row-reverse; }
+        .msg-row.enter-right { animation: slideInRight 0.25s ease; }
+        .msg-row.enter-left { animation: slideInLeft 0.25s ease; }
 
         .sari-avatar-sm {
             width: 30px; height: 30px;
@@ -178,20 +200,20 @@
             border-radius: 16px;
             font-size: 14px;
             line-height: 1.65;
-            color: var(--text-dark);
+            color: var(--text-primary);
             position: relative;
         }
         .message.assistant {
             background: #fff;
-            border: 1px solid var(--border);
+            border: 1px solid var(--cream-border);
             border-bottom-left-radius: 4px;
-            color: var(--text-dark);
+            color: var(--text-primary);
         }
         .message.assistant p { margin: 0 0 6px 0; }
         .message.assistant p:last-of-type { margin-bottom: 0; }
 
         .message.user {
-            background: var(--green-mid);
+            background: var(--forest-mid);
             color: #fff;
             border-bottom-right-radius: 4px;
             align-self: flex-end;
@@ -210,9 +232,9 @@
             width: 6px; height: 6px;
             border-radius: 50%;
         }
-        .confidence-high { background: #22C55E; }
-        .confidence-mid  { background: #F59E0B; }
-        .confidence-low  { background: #EF4444; }
+        .confidence-high { background: var(--success); }
+        .confidence-mid  { background: var(--warning); }
+        .confidence-low  { background: var(--danger); }
 
         /* ── Sari name label ── */
         .sari-label {
@@ -238,34 +260,44 @@
             top: 50%;
             width: 30%;
             height: 1px;
-            background: var(--border);
+            background: var(--cream-border);
         }
         .date-divider::before { left: 0; }
         .date-divider::after { right: 0; }
 
         /* ── Typing indicator ── */
-        .typing-row { display: flex; gap: 8px; align-items: flex-end; animation: slideUp 0.2s ease-out; }
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 16px;
+            animation: fadeIn 0.2s ease;
+        }
         .typing-bubble {
-            background: #fff;
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            border-bottom-left-radius: 4px;
-            padding: 10px 16px;
             display: flex;
             gap: 4px;
-            align-items: center;
+            background: white;
+            border: 1px solid var(--cream-border);
+            border-radius: var(--radius-xl);
+            padding: 10px 14px;
         }
-        .typing-dot {
-            width: 7px; height: 7px;
+        .typing-bubble span {
+            width: 6px;
+            height: 6px;
             border-radius: 50%;
-            background: var(--text-muted);
-            animation: typingBounce 1.2s ease-in-out infinite;
+            background: var(--forest-mid);
+            animation: bounce 1.2s ease infinite;
         }
-        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
-        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
-        @keyframes typingBounce {
-            0%,60%,100% { transform: translateY(0); opacity: 0.4; }
-            30% { transform: translateY(-5px); opacity: 1; }
+        .typing-bubble span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+        .typing-bubble span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+        .typing-label {
+            font-size: var(--text-sm);
+            color: var(--text-muted);
+            font-style: italic;
         }
 
         /* ── Ticket banner ── */
@@ -278,7 +310,7 @@
             display: flex;
             align-items: flex-start;
             gap: 10px;
-            animation: slideUp 0.25s ease-out;
+            animation: fadeUp 0.25s ease-out;
             flex-shrink: 0;
         }
         .ticket-icon {
@@ -305,24 +337,24 @@
         .ticket-btn {
             display: inline-block;
             margin-top: 8px;
-            background: var(--green-dark);
+            background: var(--forest);
             color: #fff;
             border: none;
             border-radius: var(--radius-sm);
             padding: 6px 14px;
             font-size: 12px;
-            font-family: 'Nunito', sans-serif;
+            font-family: var(--font-body);
             font-weight: 700;
             cursor: pointer;
             text-decoration: none;
-            transition: background 0.15s;
+            transition: var(--transition-fast);
         }
-        .ticket-btn:hover { background: var(--green-mid); }
+        .ticket-btn:hover { background: var(--forest-deep); }
 
         /* ── Input area ── */
         .chat-input-area {
             padding: 12px 16px 16px;
-            border-top: 1px solid var(--border);
+            border-top: 1px solid var(--cream-border);
             background: var(--cream-card);
             flex-shrink: 0;
         }
@@ -331,39 +363,39 @@
             gap: 10px;
             align-items: center;
             background: #fff;
-            border: 1.5px solid var(--border);
+            border: 1.5px solid var(--cream-border);
             border-radius: 26px;
             padding: 6px 6px 6px 16px;
-            transition: border-color 0.15s;
+            transition: var(--transition-fast);
         }
-        .input-row:focus-within { border-color: var(--green-mid); }
+        .input-row:focus-within { border-color: var(--forest); box-shadow: 0 0 0 3px rgba(26,71,49,0.12); }
         .input-row input {
             flex: 1;
             border: none;
             outline: none;
-            font-family: 'Nunito', sans-serif;
+            font-family: var(--font-body);
             font-size: 14px;
-            color: var(--text-dark);
+            color: var(--text-primary);
             background: transparent;
         }
         .input-row input::placeholder { color: var(--text-muted); }
         .send-btn {
-            background: var(--green-dark);
+            background: var(--forest);
             color: #fff;
             border: none;
             border-radius: 20px;
             padding: 8px 18px;
-            font-family: 'Nunito', sans-serif;
+            font-family: var(--font-body);
             font-size: 13px;
             font-weight: 700;
             cursor: pointer;
-            transition: background 0.15s, transform 0.1s;
+            transition: var(--transition-spring);
             flex-shrink: 0;
             display: flex;
             align-items: center;
             gap: 5px;
         }
-        .send-btn:hover { background: var(--green-mid); }
+        .send-btn:hover { background: var(--forest-mid); transform: scale(1.05); }
         .send-btn:active { transform: scale(0.96); }
         .send-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
         .send-btn svg { width: 14px; height: 14px; fill: currentColor; }
@@ -393,32 +425,116 @@
             overflow: hidden;
             background: #C47D52;
         }
-        .welcome-wrap h2 { font-size: 17px; font-weight: 700; color: var(--text-dark); }
+        .welcome-wrap h2 { font-size: 17px; font-weight: 700; color: var(--text-primary); }
         .welcome-wrap p { font-size: 13px; color: var(--text-muted); max-width: 300px; line-height: 1.6; }
-        .suggestion-chips {
+        .quick-suggestions {
+            margin-top: 24px;
+            text-align: center;
+        }
+        .suggestions-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+        .suggestions-grid {
             display: flex;
             flex-wrap: wrap;
             gap: 8px;
             justify-content: center;
-            margin-top: 4px;
+            max-width: 400px;
+            margin: 0 auto;
         }
-        .chip {
-            background: #fff;
-            border: 1px solid var(--border);
-            border-radius: 20px;
-            padding: 6px 14px;
-            font-size: 12px;
-            color: var(--green-dark);
+        .suggestion-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--cream-card);
+            border: 1.5px solid var(--cream-border);
+            border-radius: var(--radius-full);
+            padding: 8px 16px;
+            font-size: 13px;
+            font-family: var(--font-body);
+            color: var(--text-primary);
             cursor: pointer;
-            font-family: 'Nunito', sans-serif;
-            font-weight: 600;
-            transition: background 0.15s, border-color 0.15s;
+            transition: var(--transition-fast);
+            white-space: nowrap;
         }
-        .chip:hover { background: var(--cream-bg); border-color: var(--green-mid); }
+        .chip-icon {
+            stroke: currentColor;
+            flex-shrink: 0;
+            vertical-align: middle;
+        }
+        .suggestion-chip:hover,
+        .suggestion-chip:active {
+            background: var(--forest);
+            color: white;
+            border-color: var(--forest);
+            transform: translateY(-2px);
+        }
     </style>
 </head>
 <body>
-<div class="chat-container">
+@include('partials.icons')
+<div class="chat-layout">
+
+    {{-- ── Sidebar ── --}}
+    <aside class="chat-sidebar batik-pattern">
+        <div class="chat-sidebar-header">
+            <div style="display:flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-home"/></svg></div>
+            <div style="font-weight:700;font-size:15px;margin-top:4px">Desa Punggul</div>
+            <div style="font-size:12px;opacity:0.6">Pusat Layanan Digital</div>
+        </div>
+        <div class="chat-sidebar-body">
+            <div class="sidebar-topics-label">Saya bisa bantu dengan</div>
+            @foreach([
+                ['icon' => 'icon-document', 'label' => 'Peraturan desa'],
+                ['icon' => 'icon-building', 'label' => 'Infrastruktur'],
+                ['icon' => 'icon-droplet',  'label' => 'Air & sanitasi'],
+                ['icon' => 'icon-health',   'label' => 'Kesehatan'],
+                ['icon' => 'icon-phone',    'label' => 'Kontak & pengaduan'],
+            ] as $topic)
+                <div class="sidebar-topic" onclick="fillChat('{{ $topic['label'] }}')">
+                    <svg class="topic-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#{{ $topic['icon'] }}"/></svg>
+                    {{ $topic['label'] }}
+                </div>
+            @endforeach
+        </div>
+        <div class="chat-sidebar-footer">
+            @auth
+                <div style="font-size:13px;font-weight:600">{{ auth()->user()->name }}</div>
+                <div style="font-size:12px;opacity:0.5;margin-bottom:8px">{{ auth()->user()->phone }}</div>
+                <a href="{{ route('my.reports') }}" class="sidebar-my-reports"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-2px;margin-right:4px"><use href="#icon-document"/></svg>My Reports</a>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="sidebar-logout-btn">Log Out</button>
+                </form>
+            @else
+                <a href="{{ route('login') }}" class="sidebar-login-btn">Log masuk / Daftar</a>
+                <div class="sidebar-login-hint">untuk jejak laporan anda</div>
+            @endauth
+        </div>
+    </aside>
+
+    <div class="chat-main">
+    <div class="chat-mobile-bar" id="chatMobileBar">
+        <a href="{{ url('/') }}" class="mobile-back-btn">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"/>
+            </svg>
+        </a>
+        <div class="mobile-bar-centre">
+            <div class="mobile-bar-name">Sari</div>
+            <div class="mobile-bar-status">
+                <span class="status-dot"></span>
+                Asisten Desa Pintar
+            </div>
+        </div>
+        @include('partials.lang-toggle')
+    </div>
+    <div class="chat-container">
 
     {{-- ── Header ── --}}
     <div class="chat-header">
@@ -430,12 +546,13 @@
                 <h1>Sari</h1>
                 <div class="subtitle">
                     <span class="online-dot"></span>
-                    Pembantu Desa Pintar · Dalam Talian
+                    Asisten Desa Pintar · Online
                 </div>
             </div>
         </div>
         <div class="header-right">
-            <span class="village-badge">🏡 DESA PUNGGUL</span>
+            @include('partials.lang-toggle')
+            <span class="village-badge"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-2px;margin-right:3px"><use href="#icon-home"/></svg>DESA PUNGGUL</span>
             <a href="{{ route('chat.reset') }}" class="new-chat-btn">+ Baru</a>
         </div>
     </div>
@@ -447,12 +564,36 @@
                 <div class="welcome-avatar">
                     {!! sariAvatarSVG() !!}
                 </div>
-                <h2>Halo! Saya Sari 👋</h2>
-                <p>Pembantu pintar Desa Punggul. Saya sedia membantu anda dengan maklumat desa, pengaduan, dan lebih banyak lagi.</p>
-                <div class="suggestion-chips">
-                    <button class="chip" onclick="sendChip('Bagaimana cara membuat pengaduan?')">Cara pengaduan</button>
-                    <button class="chip" onclick="sendChip('Apa email rasmi desa?')">Email desa</button>
-                    <button class="chip" onclick="sendChip('Siapa yang boleh saya hubungi?')">Hubungi kami</button>
+                <h2>Halo! Saya Sari</h2>
+                <p>Asisten pintar Desa Punggul. Saya sedia membantu anda dengan maklumat desa, pengaduan, dan lebih banyak lagi.</p>
+                <div class="quick-suggestions" id="quickSuggestions">
+                    <p class="suggestions-label" data-lang-key="chat-suggest-label">Tanya tentang:</p>
+                    <div class="suggestions-grid">
+                        <button class="suggestion-chip" onclick="fillAndSend('Apa peraturan desa terbaru?')">
+                            <svg class="chip-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-document"/></svg>
+                            Peraturan desa
+                        </button>
+                        <button class="suggestion-chip" onclick="fillAndSend('Bagaimana cara melapor masalah infrastruktur?')">
+                            <svg class="chip-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-building"/></svg>
+                            Infrastruktur
+                        </button>
+                        <button class="suggestion-chip" onclick="fillAndSend('Informasi tentang air bersih dan sanitasi')">
+                            <svg class="chip-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-droplet"/></svg>
+                            Air &amp; sanitasi
+                        </button>
+                        <button class="suggestion-chip" onclick="fillAndSend('Layanan kesehatan di desa')">
+                            <svg class="chip-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-health"/></svg>
+                            Kesehatan
+                        </button>
+                        <button class="suggestion-chip" onclick="fillAndSend('Cara pengaduan dan kontak desa')">
+                            <svg class="chip-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-phone"/></svg>
+                            Kontak &amp; pengaduan
+                        </button>
+                        <button class="suggestion-chip" onclick="fillAndSend('Informasi APBDes dan anggaran desa')">
+                            <svg class="chip-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-finance"/></svg>
+                            Anggaran desa
+                        </button>
+                    </div>
                 </div>
             </div>
         @else
@@ -488,11 +629,11 @@
                 @endif
                 @if($msg->suggest_ticket)
                     <div class="ticket-banner" id="ticketBanner">
-                        <div class="ticket-icon">📋</div>
+                        <div class="ticket-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#92400E" stroke-width="1.5"><use href="#icon-document"/></svg></div>
                         <div class="ticket-banner-body">
-                            <strong>Aduan Memerlukan Perhatian Lanjut</strong>
-                            <p>Sari tidak dapat menjawab soalan ini sepenuhnya. Hantar tiket supaya kakitangan desa dapat membantu anda terus.</p>
-                            <a href="#" class="ticket-btn">Hantar Tiket Aduan</a>
+                            <strong>Tindak lanjut aduan</strong>
+                            <p>Permasalahan ini dengan baik.Kirim tiket pengaduan supaya aparat desa dapat membantu anda selanjutnya</p>
+                            <a href="{{ route('ticket.create') }}" class="ticket-btn">Kirim Tiket Aduan</a>
                         </div>
                     </div>
                 @endif
@@ -501,14 +642,24 @@
         @endif
     </div>
 
+    {{-- ── Typing indicator ── --}}
+    <div class="typing-indicator" id="typingIndicator" style="display:none">
+        <div class="typing-bubble">
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+        <div class="typing-label">Sari sedang mengetik...</div>
+    </div>
+
     {{-- ── Ticket banner (dynamic) ── --}}
     <div id="ticketBannerDynamic" style="display:none">
         <div class="ticket-banner">
-            <div class="ticket-icon">📋</div>
+            <div class="ticket-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#92400E" stroke-width="1.5"><use href="#icon-document"/></svg></div>
             <div class="ticket-banner-body">
-                <strong>Aduan Memerlukan Perhatian Lanjut</strong>
-                <p>Sari tidak dapat menjawab soalan ini sepenuhnya. Hantar tiket supaya kakitangan desa dapat membantu anda terus.</p>
-                <a href="#" class="ticket-btn">Hantar Tiket Aduan</a>
+                <strong>Tindak lanjut aduan</strong>
+                <p>Permasalahan ini dengan baik.Kirim tiket pengaduan supaya aparat desa dapat membantu anda selanjutnya.</p>
+                <a href="{{ route('ticket.create') }}" class="ticket-btn">Kirim Tiket Aduan</a>
             </div>
         </div>
     </div>
@@ -516,13 +667,15 @@
     {{-- ── Input ── --}}
     <div class="chat-input-area">
         <div class="input-row">
-            <input type="text" id="messageInput" placeholder="Tanya Sari sesuatu..." autocomplete="off">
+            <input type="text" id="messageInput" data-lang-key="chat-input-ph" data-lang-attr="placeholder" placeholder="Tanya Sari sesuatu..." autocomplete="off">
             <button class="send-btn" id="sendBtn" onclick="sendMessage()">
                 <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
-                Hantar
+                <span class="send-btn-label">Kirim</span>
             </button>
         </div>
-        <div class="input-hint">Tekan Enter untuk hantar · Desa Punggul © 2026</div>
+        <div class="input-hint">Tekan Enter untuk kirim · Desa Punggul © 2026</div>
+    </div>
+    </div>
     </div>
 </div>
 
@@ -606,7 +759,7 @@ function appendMessage(role, content, confidence, suggestTicket) {
         }
 
         const row = document.createElement('div');
-        row.className = 'msg-row';
+        row.className = 'msg-row enter-left';
 
         const avatarDiv = document.createElement('div');
         avatarDiv.className = 'sari-avatar-sm' + (lastRole === 'assistant' ? ' hidden' : '');
@@ -635,7 +788,7 @@ function appendMessage(role, content, confidence, suggestTicket) {
 
     } else {
         const row = document.createElement('div');
-        row.className = 'msg-row user-row';
+        row.className = 'msg-row user-row enter-right';
         const bubble = document.createElement('div');
         bubble.className = 'message user';
         bubble.textContent = content;
@@ -647,31 +800,6 @@ function appendMessage(role, content, confidence, suggestTicket) {
     container.scrollTop = container.scrollHeight;
 }
 
-function showTyping() {
-    const container = document.getElementById('chatMessages');
-    const row = document.createElement('div');
-    row.className = 'typing-row';
-    row.id = 'typingIndicator';
-
-    const avatarDiv = document.createElement('div');
-    avatarDiv.className = 'sari-avatar-sm';
-    avatarDiv.innerHTML = sariAvatarHTML();
-
-    const bubble = document.createElement('div');
-    bubble.className = 'typing-bubble';
-    bubble.innerHTML = '<div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>';
-
-    row.appendChild(avatarDiv);
-    row.appendChild(bubble);
-    container.appendChild(row);
-    container.scrollTop = container.scrollHeight;
-}
-
-function removeTyping() {
-    const el = document.getElementById('typingIndicator');
-    if (el) el.remove();
-}
-
 async function sendMessage() {
     const input  = document.getElementById('messageInput');
     const btn    = document.getElementById('sendBtn');
@@ -681,7 +809,7 @@ async function sendMessage() {
     appendMessage('user', message);
     input.value = '';
     btn.disabled = true;
-    showTyping();
+    document.getElementById('typingIndicator').style.display = 'flex';
 
     try {
         const res = await fetch('{{ route("chat.send") }}', {
@@ -694,10 +822,10 @@ async function sendMessage() {
             body: JSON.stringify({ message })
         });
         const data = await res.json();
-        removeTyping();
+        document.getElementById('typingIndicator').style.display = 'none';
         appendMessage('assistant', data.message, data.confidence, data.suggest_ticket);
     } catch (e) {
-        removeTyping();
+        document.getElementById('typingIndicator').style.display = 'none';
         appendMessage('assistant', 'Ralat rangkaian. Sila pastikan perkhidmatan AI sedang berjalan dan cuba lagi.', null, false);
     }
 
@@ -705,9 +833,22 @@ async function sendMessage() {
     input.focus();
 }
 
-function sendChip(text) {
-    document.getElementById('messageInput').value = text;
-    sendMessage();
+function fillAndSend(text) {
+    const input = document.getElementById('messageInput');
+    if (input) {
+        input.value = text;
+        input.focus();
+        // Brief delay so the user sees what was typed before it sends
+        setTimeout(() => sendMessage(), 300);
+    }
+}
+
+function fillChat(topic) {
+    const input = document.getElementById('messageInput');
+    if (input) {
+        input.value = topic;
+        input.focus();
+    }
 }
 
 document.getElementById('messageInput').addEventListener('keypress', function(e) {

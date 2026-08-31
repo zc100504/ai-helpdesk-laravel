@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    @include('layouts.head')
+    <title>Aduan Diterima — Desa Punggul</title>
+    <style>
+        body {
+            background: var(--cream);
+            background-image: radial-gradient(circle at 20% 80%, rgba(200,150,30,0.06) 0%, transparent 50%),
+                              radial-gradient(circle at 80% 20%, rgba(44,106,79,0.06) 0%, transparent 50%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px 16px;
+        }
+
+        .confirm-card {
+            width: 100%;
+            max-width: 460px;
+            background: var(--cream-card);
+            border: 1px solid var(--cream-border);
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 8px 40px rgba(44,26,14,0.10), 0 2px 8px rgba(44,26,14,0.06);
+            text-align: center;
+            animation: scaleIn 0.4s ease;
+        }
+
+        .confirm-header {
+            background: var(--forest);
+            padding: 36px 28px 30px;
+            position: relative;
+            overflow: hidden;
+        }
+        .confirm-header::after {
+            content: '';
+            position: absolute;
+            right: -20px; top: -20px;
+            width: 130px; height: 130px;
+            border-radius: 50%;
+            background: rgba(200,150,30,0.10);
+            pointer-events: none;
+        }
+        .confirm-header .lang-toggle { position: absolute; top: 16px; right: 16px; z-index: 2; }
+        .confirm-icon {
+            width: 60px; height: 60px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.12);
+            border: 2px solid var(--gold);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 28px;
+            margin: 0 auto 14px;
+            position: relative; z-index: 1;
+        }
+        .confirm-header h1 {
+            font-size: 19px;
+            font-weight: 700;
+            color: #fff;
+            position: relative; z-index: 1;
+        }
+
+        .confirm-body { padding: 26px 28px 30px; }
+
+        .ticket-ref {
+            display: inline-block;
+            background: #fff;
+            border: 1.5px solid var(--gold);
+            border-radius: 10px;
+            padding: 10px 22px;
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--forest);
+            letter-spacing: 1px;
+            margin-bottom: 18px;
+        }
+
+        .confirm-body p {
+            font-size: 13.5px;
+            color: var(--text-secondary);
+            line-height: 1.7;
+            margin-bottom: 14px;
+        }
+        .confirm-body p:last-of-type { margin-bottom: 0; }
+
+        .subject-recap {
+            background: #fff;
+            border: 1px solid var(--cream-border);
+            border-radius: 10px;
+            padding: 12px 16px;
+            margin: 18px 0;
+            text-align: left;
+        }
+        .subject-recap .label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+        .subject-recap .value {
+            font-size: 13.5px;
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        .home-btn {
+            display: inline-block;
+            margin-top: 20px;
+            background: var(--forest);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            padding: 12px 26px;
+            font-family: 'Nunito', sans-serif;
+            font-size: 14px;
+            font-weight: 700;
+            text-decoration: none;
+            transition: background 0.15s;
+        }
+        .home-btn:hover { background: var(--forest-mid); }
+    </style>
+</head>
+<body>
+    <div class="confirm-card">
+        <div class="confirm-header">
+            @include('partials.lang-toggle')
+            <div class="confirm-icon">✅</div>
+            <h1 data-lang-key="confirm-title">Aduan Anda Telah Diterima</h1>
+        </div>
+
+        <div class="confirm-body">
+            <div class="ticket-ref">#{{ str_pad($ticket->id, 3, '0', STR_PAD_LEFT) }}</div>
+
+            <p>Terima kasih, {{ $ticket->user_name }}. Aduan anda telah direkodkan dan akan disemak oleh kakitangan Desa Punggul.</p>
+
+            <div class="subject-recap">
+                <div class="label">Perkara Aduan</div>
+                <div class="value">{{ $ticket->subject }}</div>
+            </div>
+
+            <p>
+                @if($ticket->user_phone || $ticket->user_email)
+                    Kakitangan desa akan menghubungi anda melalui {{ $ticket->user_phone ? 'telefon' : 'emel' }} yang diberikan bagi tindakan selanjutnya.
+                @else
+                    Sila hubungi pejabat desa jika anda ingin menyemak status aduan ini.
+                @endif
+            </p>
+
+            <a href="{{ route('chat.index') }}" class="home-btn" data-lang-key="confirm-back">Kembali ke Sari</a>
+        </div>
+    </div>
+</body>
+</html>
