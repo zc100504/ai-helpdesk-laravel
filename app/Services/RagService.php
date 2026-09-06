@@ -28,7 +28,7 @@ class RagService
             }
 
             return [
-                'answer'         => 'Maaf, sistem sedang bermasalah. Sila cuba lagi.',
+                'answer'         => 'Maaf, sistem sedang bermasalah. Silakan coba lagi.',
                 'confidence'     => 0,
                 'suggest_ticket' => false,
                 'clarification'  => null,
@@ -37,7 +37,7 @@ class RagService
             ];
         } catch (\Exception $e) {
             return [
-                'answer'         => 'Tidak dapat menghubungi perkhidmatan AI. Sila pastikan perkhidmatan berjalan.',
+                'answer'         => 'Layanan AI tidak dapat dihubungi. Silakan coba lagi sebentar.',
                 'confidence'     => 0,
                 'suggest_ticket' => false,
                 'clarification'  => null,

@@ -219,22 +219,15 @@
             align-self: flex-end;
         }
 
-        .message .meta {
+        .message-source {
             font-size: 11px;
+            color: var(--text-muted);
             margin-top: 6px;
             display: flex;
             align-items: center;
-            gap: 5px;
-            color: var(--text-muted);
+            gap: 4px;
+            opacity: 0.7;
         }
-        .confidence-pip {
-            display: inline-block;
-            width: 6px; height: 6px;
-            border-radius: 50%;
-        }
-        .confidence-high { background: var(--success); }
-        .confidence-mid  { background: var(--warning); }
-        .confidence-low  { background: var(--danger); }
 
         /* ── Sari name label ── */
         .sari-label {
@@ -512,8 +505,8 @@
                     <button type="submit" class="sidebar-logout-btn">Log Out</button>
                 </form>
             @else
-                <a href="{{ route('login') }}" class="sidebar-login-btn">Log masuk / Daftar</a>
-                <div class="sidebar-login-hint">untuk jejak laporan anda</div>
+                <a href="{{ route('login') }}" class="sidebar-login-btn">Masuk / Daftar</a>
+                <div class="sidebar-login-hint">untuk melacak laporan Anda</div>
             @endauth
         </div>
     </aside>
@@ -565,7 +558,7 @@
                     {!! sariAvatarSVG() !!}
                 </div>
                 <h2>Halo! Saya Sari</h2>
-                <p>Asisten pintar Desa Punggul. Saya sedia membantu anda dengan maklumat desa, pengaduan, dan lebih banyak lagi.</p>
+                <p>Asisten pintar Desa Punggul. Saya siap membantu Anda dengan informasi desa, pengaduan, dan lebih banyak lagi.</p>
                 <div class="quick-suggestions" id="quickSuggestions">
                     <p class="suggestions-label" data-lang-key="chat-suggest-label">Tanya tentang:</p>
                     <div class="suggestions-grid">
@@ -610,14 +603,15 @@
                         </div>
                         <div class="message assistant">
                             {!! '<p>' . str_replace(["\n\n", "\n"], ['</p><p>', '<br>'], e($msg->content)) . '</p>' !!}
-                            @if($msg->confidence)
-                                @php
-                                    $pct = round($msg->confidence * 100);
-                                    $pip = $pct >= 70 ? 'confidence-high' : ($pct >= 50 ? 'confidence-mid' : 'confidence-low');
-                                @endphp
-                                <div class="meta">
-                                    <span class="confidence-pip {{ $pip }}"></span>
-                                    Keyakinan: {{ $pct }}%
+                            @if(!empty($msg->sources))
+                                <div class="message-source">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                        <use href="#icon-document"/>
+                                    </svg>
+                                    Sumber:
+                                    {{ collect($msg->sources)
+                                         ->map(fn($s) => pathinfo($s, PATHINFO_FILENAME))
+                                         ->join(', ') }}
                                 </div>
                             @endif
                         </div>
@@ -632,7 +626,7 @@
                         <div class="ticket-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#92400E" stroke-width="1.5"><use href="#icon-document"/></svg></div>
                         <div class="ticket-banner-body">
                             <strong>Tindak lanjut aduan</strong>
-                            <p>Permasalahan ini dengan baik.Kirim tiket pengaduan supaya aparat desa dapat membantu anda selanjutnya</p>
+                            <p>Kami akan membantu menyelesaikan masalah Anda. Silakan kirim tiket pengaduan.</p>
                             <a href="{{ route('ticket.create') }}" class="ticket-btn">Kirim Tiket Aduan</a>
                         </div>
                     </div>
@@ -658,7 +652,7 @@
             <div class="ticket-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#92400E" stroke-width="1.5"><use href="#icon-document"/></svg></div>
             <div class="ticket-banner-body">
                 <strong>Tindak lanjut aduan</strong>
-                <p>Permasalahan ini dengan baik.Kirim tiket pengaduan supaya aparat desa dapat membantu anda selanjutnya.</p>
+                <p>Kami akan membantu menyelesaikan masalah Anda. Silakan kirim tiket pengaduan.</p>
                 <a href="{{ route('ticket.create') }}" class="ticket-btn">Kirim Tiket Aduan</a>
             </div>
         </div>
@@ -742,7 +736,7 @@ function formatContent(text) {
     return '<p>' + escaped.replace(/\n\n/g,'</p><p>').replace(/\n/g,'<br>') + '</p>';
 }
 
-function appendMessage(role, content, confidence, suggestTicket) {
+function appendMessage(role, content, suggestTicket, sources) {
     const container = document.getElementById('chatMessages');
 
     // Remove welcome screen on first message
@@ -769,13 +763,15 @@ function appendMessage(role, content, confidence, suggestTicket) {
         bubble.className = 'message assistant';
         bubble.innerHTML = formatContent(content);
 
-        if (confidence) {
-            const pct = Math.round(confidence * 100);
-            const pip = pct >= 70 ? 'confidence-high' : (pct >= 50 ? 'confidence-mid' : 'confidence-low');
-            const meta = document.createElement('div');
-            meta.className = 'meta';
-            meta.innerHTML = `<span class="confidence-pip ${pip}"></span> Keyakinan: ${pct}%`;
-            bubble.appendChild(meta);
+        if (sources && sources.length > 0) {
+            const sourceDiv = document.createElement('div');
+            sourceDiv.className = 'message-source';
+            sourceDiv.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-document"/></svg>';
+            const sourceText = document.createElement('span');
+            const sourceNames = sources.map(s => s.replace(/\.[^/.]+$/, ''));
+            sourceText.textContent = 'Sumber: ' + sourceNames.join(', ');
+            sourceDiv.appendChild(sourceText);
+            bubble.appendChild(sourceDiv);
         }
 
         row.appendChild(avatarDiv);
@@ -823,10 +819,10 @@ async function sendMessage() {
         });
         const data = await res.json();
         document.getElementById('typingIndicator').style.display = 'none';
-        appendMessage('assistant', data.message, data.confidence, data.suggest_ticket);
+        appendMessage('assistant', data.message, data.suggest_ticket, data.sources);
     } catch (e) {
         document.getElementById('typingIndicator').style.display = 'none';
-        appendMessage('assistant', 'Ralat rangkaian. Sila pastikan perkhidmatan AI sedang berjalan dan cuba lagi.', null, false);
+        appendMessage('assistant', 'Layanan AI tidak dapat dihubungi. Silakan coba lagi sebentar.', false, []);
     }
 
     btn.disabled = false;

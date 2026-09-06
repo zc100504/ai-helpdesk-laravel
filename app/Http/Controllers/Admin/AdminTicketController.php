@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
+use App\Models\MlPrediction;
 use App\Models\Ticket;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -28,17 +29,67 @@ class AdminTicketController extends Controller
         $tickets = $query->paginate(20)
                          ->withQueryString();
 
+        // ── Analytics ──────────────────────────
+
+        // Status counts
         $statusCounts = [
-            'all'        => Ticket::count(),
-            'open'       => Ticket::where('status','open')->count(),
-            'in_progress'=> Ticket::where('status','in_progress')->count(),
-            'resolved'   => Ticket::where('status','resolved')->count(),
+            'all'         => Ticket::count(),
+            'open'        => Ticket::where('status', 'open')->count(),
+            'in_progress' => Ticket::where('status', 'in_progress')->count(),
+            'resolved'    => Ticket::where('status', 'resolved')->count(),
+            'on_hold'     => Ticket::where('status', 'Ditangguhkan')->count(),
         ];
 
+        // ML agreement rate — how often admin approves without overriding
+        $totalDecided = MlPrediction::whereIn('status', ['approved', 'overridden'])->count();
+        $totalApproved = MlPrediction::where('status', 'approved')->count();
+        $mlAgreementRate = $totalDecided > 0
+            ? round(($totalApproved / $totalDecided) * 100)
+            : null;
+
+        // Average resolution time in days
+        $avgResolutionDays = Ticket::whereNotNull('resolved_at')
+            ->whereNotNull('created_at')
+            ->selectRaw('AVG(EXTRACT(EPOCH FROM (resolved_at - created_at)) / 86400) as avg_days')
+            ->value('avg_days');
+        $avgResolutionDays = $avgResolutionDays ? round($avgResolutionDays, 1) : null;
+
+        // Priority distribution
+        $priorityDist = MlPrediction::selectRaw(
+                'COALESCE(admin_priority, predicted_priority) as priority, COUNT(*) as count'
+            )
+            ->whereNotNull('predicted_priority')
+            ->groupBy('priority')
+            ->pluck('count', 'priority')
+            ->toArray();
+
+        // Most common category
+        $topCategory = MlPrediction::selectRaw(
+                'COALESCE(admin_category, predicted_category) as category, COUNT(*) as count'
+            )
+            ->whereNotNull('predicted_category')
+            ->groupBy('category')
+            ->orderByDesc('count')
+            ->first();
+
+        // Tickets this month
+        $thisMonthCount = Ticket::whereMonth('created_at', now()->month)
+            ->whereYear('created_at', now()->year)
+            ->count();
+
+        // Pending review count (for sidebar badge)
         $openCount = $statusCounts['open'];
 
-        return view('admin.tickets.index',
-                    compact('tickets', 'statusCounts', 'openCount'));
+        return view('admin.tickets.index', compact(
+            'tickets',
+            'statusCounts',
+            'mlAgreementRate',
+            'avgResolutionDays',
+            'priorityDist',
+            'topCategory',
+            'thisMonthCount',
+            'openCount'
+        ));
     }
 
     public function show(Ticket $ticket)

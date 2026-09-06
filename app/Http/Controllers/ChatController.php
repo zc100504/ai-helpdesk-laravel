@@ -120,6 +120,7 @@ class ChatController extends Controller
             'confidence'     => $result['confidence'],
             'suggest_ticket' => $result['suggest_ticket'],
             'attempt'        => $attempt,
+            'sources'        => $result['sources'] ?? [],
         ]);
 
         // Update conversation status if ticket suggested
@@ -129,7 +130,6 @@ class ChatController extends Controller
 
         return response()->json([
             'message'        => $content,
-            'confidence'     => $result['confidence'],
             'suggest_ticket' => $result['suggest_ticket'],
             'clarification'  => $result['clarification'],
             'sources'        => $result['sources'] ?? [],

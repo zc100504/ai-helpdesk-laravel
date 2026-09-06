@@ -49,6 +49,129 @@
         </form>
     </div>
 
+    {{-- ── Analytics Cards ── --}}
+    <div class="analytics-grid">
+
+        {{-- Total tickets --}}
+        <div class="analytics-card">
+            <div class="analytics-icon analytics-icon-total">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                    <line x1="8" y1="13" x2="16" y2="13"/>
+                    <line x1="8" y1="17" x2="12" y2="17"/>
+                </svg>
+            </div>
+            <div class="analytics-content">
+                <div class="analytics-number">{{ $statusCounts['all'] }}</div>
+                <div class="analytics-label">Total Tickets</div>
+                <div class="analytics-sub">{{ $thisMonthCount }} this month</div>
+            </div>
+        </div>
+
+        {{-- Pending review --}}
+        <div class="analytics-card {{ $statusCounts['open'] > 0 ? 'analytics-card-warning' : '' }}">
+            <div class="analytics-icon analytics-icon-pending">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <circle cx="12" cy="12" r="10"/>
+                    <polyline points="12 6 12 12 16 14"/>
+                </svg>
+            </div>
+            <div class="analytics-content">
+                <div class="analytics-number">{{ $statusCounts['open'] }}</div>
+                <div class="analytics-label">Pending Review</div>
+                <div class="analytics-sub">{{ $statusCounts['in_progress'] }} in progress</div>
+            </div>
+        </div>
+
+        {{-- ML agreement rate --}}
+        <div class="analytics-card">
+            <div class="analytics-icon analytics-icon-ml">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M12 2a10 10 0 100 20 10 10 0 000-20z"/>
+                    <path d="M12 6v6l4 2"/>
+                </svg>
+            </div>
+            <div class="analytics-content">
+                <div class="analytics-number">
+                    @if($mlAgreementRate !== null)
+                        {{ $mlAgreementRate }}%
+                    @else
+                        —
+                    @endif
+                </div>
+                <div class="analytics-label">ML Agreement Rate</div>
+                <div class="analytics-sub">Admin approved AI recommendation</div>
+            </div>
+        </div>
+
+        {{-- Average resolution --}}
+        <div class="analytics-card">
+            <div class="analytics-icon analytics-icon-resolve">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/>
+                    <polyline points="22 4 12 14.01 9 11.01"/>
+                </svg>
+            </div>
+            <div class="analytics-content">
+                <div class="analytics-number">
+                    @if($avgResolutionDays !== null)
+                        {{ $avgResolutionDays }}d
+                    @else
+                        —
+                    @endif
+                </div>
+                <div class="analytics-label">Avg Resolution Time</div>
+                <div class="analytics-sub">
+                    @if($statusCounts['resolved'] > 0)
+                        {{ $statusCounts['resolved'] }} resolved
+                    @else
+                        No resolved tickets yet
+                    @endif
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    {{-- Priority distribution bar --}}
+    @if(array_sum($priorityDist) > 0)
+        <div class="priority-dist-card">
+            <div class="priority-dist-header">
+                <span class="priority-dist-title">Priority Distribution</span>
+                @if($topCategory)
+                    <span class="priority-dist-sub">Top category: <strong>{{ $topCategory->category }}</strong></span>
+                @endif
+            </div>
+            <div class="priority-dist-bars">
+                @php
+                    $total = array_sum($priorityDist);
+                    $priorityConfig = [
+                        'darurat' => ['label' => 'Darurat', 'color' => 'var(--danger)'],
+                        'tinggi'  => ['label' => 'Tinggi',  'color' => 'var(--warning)'],
+                        'sedang'  => ['label' => 'Sedang',  'color' => 'var(--info)'],
+                        'rendah'  => ['label' => 'Rendah',  'color' => 'var(--text-muted)'],
+                    ];
+                @endphp
+                @foreach($priorityConfig as $key => $config)
+                    @php $count = $priorityDist[$key] ?? 0; @endphp
+                    @if($count > 0)
+                        <div class="dist-row">
+                            <span class="dist-label">{{ $config['label'] }}</span>
+                            <div class="dist-bar-track">
+                                <div class="dist-bar-fill" style="width: {{ round(($count / $total) * 100) }}%; background: {{ $config['color'] }}"></div>
+                            </div>
+                            <span class="dist-count">
+                                {{ $count }}
+                                <span class="dist-pct">({{ round(($count / $total) * 100) }}%)</span>
+                            </span>
+                        </div>
+                    @endif
+                @endforeach
+            </div>
+        </div>
+    @endif
+
     {{-- ── Filters ── --}}
     @php
         // Preserve the other filter param when switching tabs / dropdown.

@@ -84,6 +84,26 @@
             line-height: 1.4;
         }
 
+        .ai-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: linear-gradient(135deg, var(--sage) 0%, #D1EAD9 100%);
+            color: var(--forest);
+            font-size: 11px;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: var(--radius-full);
+            margin-left: 8px;
+            letter-spacing: 0.3px;
+        }
+        .ai-summary-hint {
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-style: italic;
+            margin-bottom: 8px;
+        }
+
         .form-input, .form-textarea {
             width: 100%;
             font-family: 'Nunito', sans-serif;
@@ -153,7 +173,7 @@
             @include('partials.lang-toggle')
             <span class="form-badge"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-1px;margin-right:3px"><use href="#icon-home"/></svg>DESA PUNGGUL</span>
             <h1 data-lang-key="ticket-title">Hantar Aduan</h1>
-            <p>Sila lengkapkan maklumat di bawah supaya kakitangan desa dapat membantu anda.</p>
+            <p>Silakan lengkapi informasi di bawah ini.</p>
         </div>
 
         <div class="form-body">
@@ -203,12 +223,21 @@
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label" for="description"><span data-lang-key="ticket-desc">Butiran Aduan</span><span class="required">*</span></label>
-                    <div class="form-hint">Kami dah isikan berdasarkan perbualan anda dengan Sari — boleh ubah jika perlu.</div>
+                    <label class="form-label" for="description">
+                        <span data-lang-key="ticket-desc">Butiran Aduan</span><span class="required">*</span>
+                        @if($aiSummary)
+                            <span class="ai-badge">✦ AI summarised</span>
+                        @endif
+                    </label>
+                    @if($aiSummary)
+                        <p class="ai-summary-hint">We've summarised your conversation below. Feel free to edit or add more details.</p>
+                    @else
+                        <div class="form-hint">Kami dah isikan berdasarkan perbualan anda dengan Sari — boleh ubah jika perlu.</div>
+                    @endif
                     <textarea id="description" name="description"
                               class="form-textarea {{ $errors->has('description') ? 'has-error' : '' }}"
                               placeholder="Terangkan isu anda dengan lebih lanjut"
-                              required>{{ old('description', $descriptionPrefill) }}</textarea>
+                              required>{{ old('description', $aiSummary ?? $descriptionPrefill) }}</textarea>
                     @error('description') <div class="field-error">{{ $message }}</div> @enderror
                 </div>
 

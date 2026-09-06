@@ -32,7 +32,41 @@ class TicketController extends Controller
             return "{$speaker}: {$msg->content}";
         })->implode("\n\n");
 
-        return view('ticket.create', compact('subjectPrefill', 'descriptionPrefill'));
+        // Ask the RAG service to condense the conversation into a concise
+        // ticket description. $descriptionPrefill (the raw transcript above)
+        // stays as the fallback the view uses when this is unavailable —
+        // the form must still work without the AI service running.
+        $aiSummary = null;
+
+        if ($messages->count() > 0) {
+            try {
+                $ragUrl = env('RAG_SERVICE_URL', 'http://127.0.0.1:8001');
+
+                $msgData = $messages->map(fn ($m) => [
+                    'role'    => $m->role,
+                    'content' => $m->content,
+                ])->toArray();
+
+                $response = Http::timeout(15)
+                    ->post($ragUrl . '/summarise', [
+                        'messages' => $msgData,
+                        'language' => 'id',
+                    ]);
+
+                if ($response->successful()) {
+                    $result = $response->json();
+                    if (($result['status'] ?? null) === 'success' && !empty($result['summary'])) {
+                        $aiSummary = $result['summary'];
+                    }
+                }
+            } catch (\Exception $e) {
+                // Silently fail — form still works without the AI summary,
+                // falling back to the raw transcript prefill above.
+                Log::warning('AI summarise failed: ' . $e->getMessage());
+            }
+        }
+
+        return view('ticket.create', compact('subjectPrefill', 'descriptionPrefill', 'aiSummary'));
     }
 
     public function store(Request $request)

@@ -99,7 +99,7 @@
                 </div>
 
                 <h1 data-en="Welcome back" data-id="Selamat Kembali">Welcome back</h1>
-                <p class="sub" data-en="Log in to track your reports" data-id="Log masuk untuk menjejaki laporan anda">Log in to track your reports</p>
+                <p class="sub" data-en="Log in to track your reports" data-id="Masuk untuk melacak laporan anda">Log in to track your reports</p>
 
                 @if ($errors->any())
                     <div class="alert-error">{{ $errors->first() }}</div>
