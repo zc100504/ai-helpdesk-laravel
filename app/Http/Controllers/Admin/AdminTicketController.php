@@ -113,6 +113,9 @@ class AdminTicketController extends Controller
                 'No ML prediction found.');
         }
 
+        $oldTicketStatus = $ticket->status;
+        $oldPredictionStatus = $prediction->status;
+
         $prediction->update(['status' => 'approved']);
 
         // Determine escalation from priority
@@ -122,6 +125,13 @@ class AdminTicketController extends Controller
             'status'       => 'in_progress',
             'escalated_to' => $escalation,
         ]);
+
+        \App\Models\AuditLog::log(
+            'ticket.approved',
+            $ticket,
+            ['status' => $oldTicketStatus, 'ml_status' => $oldPredictionStatus],
+            ['status' => 'in_progress', 'ml_status' => 'approved', 'escalated_to' => $escalation]
+        );
 
         return back()->with('success',
             'Recommendation approved.' .
@@ -143,6 +153,11 @@ class AdminTicketController extends Controller
             'admin_pic'      => 'required|string',
         ]);
 
+        $oldPrediction = [
+            'predicted_category' => $ticket->mlPrediction->predicted_category,
+            'predicted_priority' => $ticket->mlPrediction->predicted_priority,
+        ];
+
         $ticket->mlPrediction->update(array_merge(
             $validated,
             ['status' => 'overridden']
@@ -155,6 +170,13 @@ class AdminTicketController extends Controller
             'status'       => 'in_progress',
             'escalated_to' => $escalation,
         ]);
+
+        \App\Models\AuditLog::log(
+            'ticket.overridden',
+            $ticket,
+            $oldPrediction,
+            $validated
+        );
 
         return back()->with('success',
             'Recommendation overridden successfully.' .
@@ -181,6 +203,14 @@ class AdminTicketController extends Controller
             if ($response->successful()) {
                 $result = $response->json();
                 $jobId = $result['job_id'] ?? 'unknown';
+
+                \App\Models\AuditLog::log(
+                    'knowledge.synced',
+                    null,
+                    [],
+                    ['job_id' => $jobId]
+                );
+
                 return back()->with('success',
                     'Knowledge base sync started. ' .
                     'Job ID: ' . $jobId . '. ' .

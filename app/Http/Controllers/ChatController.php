@@ -34,7 +34,20 @@ class ChatController extends Controller
 
     public function send(Request $request)
     {
-        $request->validate(['message' => 'required|string|max:1000']);
+        $message = $request->validate([
+            'message' => [
+                'required',
+                'string',
+                'max:1000',
+                'not_regex:/(<script|javascript:|on\w+=)/i',
+            ],
+        ])['message'];
+
+        $message = trim(strip_tags($message));
+
+        if ($message === '') {
+            return response()->json(['error' => 'Invalid message'], 422);
+        }
 
         $sessionId    = session()->get('chat_session_id', Str::uuid());
         $conversation = Conversation::firstOrCreate(
@@ -65,7 +78,7 @@ class ChatController extends Controller
 
         // Enrich short replies (e.g. "ya", "ok", "betul") with the last
         // substantive user question so the RAG embedding has enough context.
-        $rawMessage = $request->message;
+        $rawMessage = $message;
         $wordCount  = str_word_count($rawMessage);
 
         if (\strlen($rawMessage) < 15 || $wordCount < 3) {

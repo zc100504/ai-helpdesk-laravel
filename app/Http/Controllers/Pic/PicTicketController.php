@@ -118,12 +118,21 @@ class PicTicketController extends Controller
             'resolution_notes' => 'required|string|min:10',
         ]);
 
+        $oldStatus = $ticket->status;
+
         $ticket->update([
             'status'           => 'resolved',
             'resolved_by'      => auth()->id(),
             'resolved_at'      => now(),
             'resolution_notes' => $validated['resolution_notes'],
         ]);
+
+        \App\Models\AuditLog::log(
+            'ticket.resolved',
+            $ticket,
+            ['status' => $oldStatus],
+            ['status' => 'resolved', 'resolution_notes' => $validated['resolution_notes']]
+        );
 
         return back()->with('success',
             'Ticket marked as resolved.');

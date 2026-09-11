@@ -42,7 +42,7 @@ class StaffController extends Controller
             'password'   => 'required|min:8|confirmed',
         ]);
 
-        User::create([
+        $user = User::create([
             'name'       => $validated['name'],
             'phone'      => $validated['phone'],
             'email'      => $validated['email'] ?? null,
@@ -50,6 +50,13 @@ class StaffController extends Controller
             'role'       => $validated['role'],
             'password'   => Hash::make($validated['password']),
         ]);
+
+        \App\Models\AuditLog::log(
+            'staff.created',
+            $user,
+            [],
+            ['name' => $user->name, 'role' => $user->role, 'department' => $user->department]
+        );
 
         return redirect()
             ->route('admin.staff.index')
@@ -64,6 +71,14 @@ class StaffController extends Controller
             return back()->with('error',
                 'Cannot delete admin accounts.');
         }
+
+        \App\Models\AuditLog::log(
+            'staff.deleted',
+            $user,
+            ['name' => $user->name, 'role' => $user->role, 'department' => $user->department],
+            []
+        );
+
         $user->delete();
         return back()->with('success',
             'Staff account removed.');

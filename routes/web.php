@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminTicketController;
+use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Auth\AuthController;
@@ -16,16 +17,16 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 
 // Chatbot — accessible without login; login is only needed to track tickets.
 Route::get('/chat', [ChatController::class, 'index'])->name('chat.index');
-Route::post('/chat/send', [ChatController::class, 'send'])->name('chat.send');
+Route::post('/chat/send', [ChatController::class, 'send'])->name('chat.send')->middleware('throttle:30,1');
 Route::get('/chat/reset', [ChatController::class, 'reset'])->name('chat.reset');
 
 Route::get('/ticket/create', [TicketController::class, 'create'])->name('ticket.create');
-Route::post('/ticket/store', [TicketController::class, 'store'])->name('ticket.store');
+Route::post('/ticket/store', [TicketController::class, 'store'])->name('ticket.store')->middleware('throttle:10,1');
 
 // Villager auth (public)
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register']);
 });
@@ -37,7 +38,7 @@ Route::post('/logout', [AuthController::class, 'logout'])
 Route::prefix('admin')->name('admin.')->group(function () {
     Route::middleware('guest')->group(function () {
         Route::get('/login', [AdminAuthController::class, 'showLogin'])->name('login');
-        Route::post('/login', [AdminAuthController::class, 'login'])->name('login.attempt');
+        Route::post('/login', [AdminAuthController::class, 'login'])->name('login.attempt')->middleware('throttle:5,1');
     });
 
     Route::middleware(['auth', 'role:admin'])->group(function () {
@@ -48,12 +49,14 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/tickets/{ticket}/approve', [AdminTicketController::class, 'approve'])->name('tickets.approve');
         Route::post('/tickets/{ticket}/override', [AdminTicketController::class, 'override'])->name('tickets.override');
 
-        Route::post('/sync-drive', [AdminTicketController::class, 'syncDrive'])->name('sync.drive');
+        Route::post('/sync-drive', [AdminTicketController::class, 'syncDrive'])->name('sync.drive')->middleware('throttle:3,60');
 
         Route::get('/staff', [StaffController::class, 'index'])->name('staff.index');
         Route::get('/staff/create', [StaffController::class, 'create'])->name('staff.create');
         Route::post('/staff', [StaffController::class, 'store'])->name('staff.store');
         Route::delete('/staff/{user}', [StaffController::class, 'destroy'])->name('staff.destroy');
+
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit.index');
     });
 });
 
