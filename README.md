@@ -162,7 +162,7 @@ resources/views/
 ## Related Repository
 
 Python RAG + ML Backend:
-[ai-helpdesk-rag](https://github.com/YOUR_USERNAME/ai-helpdesk-rag)
+[ai-helpdesk-rag](https://github.com/zc100504/ai-helpdesk-rag)
 
 ## Academic Context
 
