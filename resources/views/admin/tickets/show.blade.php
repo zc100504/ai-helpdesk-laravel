@@ -224,25 +224,25 @@
 
                         <div class="form-group">
                             <label class="form-label">Category</label>
+                            {{-- 9 consolidated categories — must match the fine-tuned
+                                 model's label encoder (services/category_mapping.py) --}}
                             <select name="admin_category" class="form-select" required>
-                                <option>Desa Tanpa Kemiskinan</option>
-                                <option>Desa Tanpa Kelaparan</option>
-                                <option>Desa Sehat dan Sejahtera</option>
-                                <option>Pendidikan Desa Berkualitas</option>
-                                <option>Keterlibatan Perempuan Desa</option>
-                                <option>Desa Layak Air Bersih dan Sanitasi</option>
-                                <option>Desa Berenergi Bersih dan Terbarukan</option>
-                                <option>Pertumbuhan Ekonomi Desa Merata</option>
-                                <option>Infrastruktur dan Inovasi Desa</option>
-                                <option>Desa Tanpa Kesenjangan</option>
-                                <option>Kawasan Pemukiman Desa Aman dan Nyaman</option>
-                                <option>Konsumsi dan Produksi Desa Sadar Lingkungan</option>
-                                <option>Desa Tanggap Pertumbuhan Iklim</option>
-                                <option>Desa Peduli Lingkungan Laut</option>
-                                <option>Desa Peduli Lingkungan Darat</option>
-                                <option>Desa Damai Berkeadilan</option>
-                                <option>Kemitraan untuk Pembangunan Desa</option>
-                                <option>Kelembagaan Desa Dinamis dan Budaya Adaptif</option>
+                                @foreach ([
+                                    'Infrastruktur dan Pemukiman Desa',
+                                    'Air Bersih dan Sanitasi',
+                                    'Energi dan Penerangan',
+                                    'Lingkungan Hidup',
+                                    'Kesehatan dan Kesejahteraan',
+                                    'Tata Kelola dan Keadilan',
+                                    'Ekonomi dan Koperasi',
+                                    'Pendidikan dan Pemberdayaan',
+                                    'Kelembagaan Desa',
+                                ] as $category)
+                                    <option value="{{ $category }}"
+                                        @selected($category === $ticket->mlPrediction?->predicted_category)>
+                                        {{ $category }}
+                                    </option>
+                                @endforeach
                             </select>
                         </div>
 
