@@ -1,13 +1,21 @@
 <?php
 namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\MlPrediction;
 use App\Models\Ticket;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class AdminTicketController extends Controller
 {
+    // Labelled-ticket counts (approved + overridden) that trigger an
+    // automatic retrain on the Python service, each at most once.
+    private const AUTO_RETRAIN_THRESHOLDS = [50, 100, 200, 500, 1000];
+    private const AUTO_RETRAIN_CACHE_KEY  = 'ml.auto_retrain_threshold';
+
     public function index(Request $request)
     {
         $query = Ticket::with('mlPrediction')
@@ -133,6 +141,8 @@ class AdminTicketController extends Controller
             ['status' => 'in_progress', 'ml_status' => 'approved', 'escalated_to' => $escalation]
         );
 
+        $this->checkAutoRetrain();
+
         return back()->with('success',
             'Recommendation approved.' .
             ($escalation === 'kepala_desa'
@@ -177,6 +187,8 @@ class AdminTicketController extends Controller
             $oldPrediction,
             $validated
         );
+
+        $this->checkAutoRetrain();
 
         return back()->with('success',
             'Recommendation overridden successfully.' .
@@ -224,6 +236,68 @@ class AdminTicketController extends Controller
         } catch (\Exception $e) {
             return back()->with('error',
                 'Sync error: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Start a background retrain when the labelled-ticket count crosses
+     * a threshold. Uses "highest threshold reached" rather than an exact
+     * count match, so re-deciding an already-labelled ticket can't fire
+     * the same threshold twice and concurrent approvals can't skip one.
+     * The threshold is only marked done once Python actually starts a
+     * job, so if the service is down or busy the next decision retries.
+     * Never throws — an approval must not fail because ML is offline.
+     */
+    private function checkAutoRetrain(): void
+    {
+        $total = MlPrediction::whereIn('status', ['approved', 'overridden'])->count();
+
+        $reached = collect(self::AUTO_RETRAIN_THRESHOLDS)
+            ->filter(fn ($threshold) => $threshold <= $total)
+            ->max();
+        if (!$reached || $reached <= Cache::get(self::AUTO_RETRAIN_CACHE_KEY, 0)) {
+            return;
+        }
+
+        $lock = Cache::lock('ml.auto_retrain', 15);
+        if (!$lock->get()) {
+            return; // another request is triggering it right now
+        }
+
+        try {
+            if ($reached <= Cache::get(self::AUTO_RETRAIN_CACHE_KEY, 0)) {
+                return;
+            }
+
+            $ragUrl = rtrim(env('RAG_SERVICE_URL', 'http://127.0.0.1:8001'), '/');
+            $response = Http::connectTimeout(2)->timeout(5)
+                ->post($ragUrl . '/retrain');
+            $status = $response->json('status');
+
+            if ($status !== 'started') {
+                Log::warning('Auto-retrain not started', [
+                    'threshold' => $reached,
+                    'status'    => $status,
+                    'error'     => $response->json('error'),
+                ]);
+                return;
+            }
+
+            Cache::forever(self::AUTO_RETRAIN_CACHE_KEY, $reached);
+            AuditLog::log('ml.retrain_auto', null, [], [
+                'threshold'     => $reached,
+                'total_tickets' => $total,
+                'job_id'        => $response->json('job_id'),
+            ]);
+            Log::info('Auto-retrain triggered', [
+                'threshold'     => $reached,
+                'total_tickets' => $total,
+                'job_id'        => $response->json('job_id'),
+            ]);
+        } catch (\Exception $e) {
+            Log::warning('Auto-retrain failed: ' . $e->getMessage());
+        } finally {
+            $lock->release();
         }
     }
 }

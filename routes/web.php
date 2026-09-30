@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminMlController;
 use App\Http\Controllers\Admin\AdminTicketController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
@@ -57,6 +58,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::delete('/staff/{user}', [StaffController::class, 'destroy'])->name('staff.destroy');
 
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit.index');
+
+        Route::get('/ml-settings', [AdminMlController::class, 'index'])->name('ml.index');
+        Route::post('/ml-settings/retrain', [AdminMlController::class, 'retrain'])->name('ml.retrain')->middleware('throttle:3,60');
+        Route::get('/ml-settings/status', [AdminMlController::class, 'status'])->name('ml.status');
     });
 });
 
