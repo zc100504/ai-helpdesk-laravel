@@ -40,6 +40,8 @@
                     'staff.created'     => 'Created Staff',
                     'staff.deleted'     => 'Deleted Staff',
                     'knowledge.synced'  => 'Synced Knowledge Base',
+                    'ml.retrain_started' => 'Started ML Retraining',
+                    'ml.retrain_auto'    => 'Auto ML Retraining',
                 ];
             @endphp
             <table class="admin-table">

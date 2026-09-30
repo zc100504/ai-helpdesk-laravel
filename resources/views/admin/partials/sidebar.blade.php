@@ -45,6 +45,15 @@
             </svg>
             <span>Audit Logs</span>
         </a>
+        <a href="{{ route('admin.ml.index') }}"
+           class="sidebar-nav-item {{ request()->routeIs('admin.ml.*') ? 'active' : '' }}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="5" y="5" width="14" height="14" rx="2"/>
+                <rect x="9" y="9" width="6" height="6"/>
+                <path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/>
+            </svg>
+            <span>ML Settings</span>
+        </a>
     </nav>
     <div class="sidebar-footer">
         <div style="font-weight:600">{{ auth()->user()->name }}</div>

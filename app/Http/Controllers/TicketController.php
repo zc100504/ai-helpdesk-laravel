@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Conversation;
 use App\Models\MlPrediction;
 use App\Models\Ticket;
+use App\Services\SlaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -149,6 +150,10 @@ class TicketController extends Controller
             // Admin will manually set via override.
             Log::warning('ML prediction failed for ticket ' . $ticket->id . ': ' . $e->getMessage());
         }
+
+        // Start the SLA clock from the predicted priority (sedang if ML
+        // was unavailable). An admin override recalculates it.
+        $ticket->update(['sla_deadline' => SlaService::deadlineFor($ticket)]);
 
         return view('ticket.confirmation', compact('ticket'));
     }

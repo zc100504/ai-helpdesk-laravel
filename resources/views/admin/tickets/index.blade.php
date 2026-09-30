@@ -50,7 +50,7 @@
     </div>
 
     {{-- ── Analytics Cards ── --}}
-    <div class="analytics-grid">
+    <div class="analytics-grid analytics-grid-5">
 
         {{-- Total tickets --}}
         <div class="analytics-card">
@@ -128,6 +128,25 @@
                     @else
                         No resolved tickets yet
                     @endif
+                </div>
+            </div>
+        </div>
+
+        {{-- SLA compliance --}}
+        <div class="analytics-card {{ $slaMetrics['currently_overdue'] > 0 ? 'analytics-card-warning' : '' }}">
+            <div class="analytics-icon analytics-icon-pending">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="13" r="8"/>
+                    <path d="M12 9v4l2 2M9 2h6M12 2v3"/>
+                </svg>
+            </div>
+            <div class="analytics-content">
+                <div class="analytics-number">
+                    {{ $slaMetrics['sla_percentage'] !== null ? $slaMetrics['sla_percentage'] . '%' : '—' }}
+                </div>
+                <div class="analytics-label">Resolved Within SLA</div>
+                <div class="analytics-sub">
+                    {{ $slaMetrics['currently_overdue'] }} overdue · {{ $slaMetrics['currently_at_risk'] }} at risk
                 </div>
             </div>
         </div>
@@ -230,6 +249,7 @@
                         <th>Category</th>
                         <th>Priority</th>
                         <th>ML Status</th>
+                        <th>SLA</th>
                         <th class="col-submitted">Submitted</th>
                         <th></th>
                     </tr>
@@ -271,6 +291,9 @@
                                 <span class="badge badge-ml-{{ $mlStatus }}">
                                     <span class="badge-dot"></span>{{ $mlStatusLabel }}
                                 </span>
+                            </td>
+                            <td data-label="SLA">
+                                @include('partials.sla-badge', ['ticket' => $ticket])
                             </td>
                             <td class="ticket-date col-submitted" data-label="Submitted">{{ $ticket->created_at->format('d M Y') }}</td>
                             <td data-label="Action">

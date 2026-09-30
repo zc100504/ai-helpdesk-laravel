@@ -4,6 +4,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\MlPrediction;
 use App\Models\Ticket;
+use App\Services\SlaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -85,6 +86,9 @@ class AdminTicketController extends Controller
             ->whereYear('created_at', now()->year)
             ->count();
 
+        // SLA compliance + currently overdue / at risk
+        $slaMetrics = SlaService::getMetrics();
+
         // Pending review count (for sidebar badge)
         $openCount = $statusCounts['open'];
 
@@ -96,6 +100,7 @@ class AdminTicketController extends Controller
             'priorityDist',
             'topCategory',
             'thisMonthCount',
+            'slaMetrics',
             'openCount'
         ));
     }
@@ -132,6 +137,9 @@ class AdminTicketController extends Controller
         $ticket->update([
             'status'       => 'in_progress',
             'escalated_to' => $escalation,
+            // Same priority, so normally unchanged — also re-arms a ticket
+            // whose deadline is missing or was set from an earlier override.
+            'sla_deadline' => SlaService::deadlineFor($ticket),
         ]);
 
         \App\Models\AuditLog::log(
@@ -173,12 +181,13 @@ class AdminTicketController extends Controller
             ['status' => 'overridden']
         ));
 
-        // Determine escalation from the (now-overridden) priority
+        // Determine escalation and SLA deadline from the (now-overridden) priority
         $escalation = $ticket->getEscalationLevel();
 
         $ticket->update([
             'status'       => 'in_progress',
             'escalated_to' => $escalation,
+            'sla_deadline' => SlaService::deadlineFor($ticket),
         ]);
 
         \App\Models\AuditLog::log(

@@ -71,6 +71,13 @@ class PicTicketController extends Controller
                            $request->status);
         }
 
+        // SLA filter — applied in SQL (before pagination)
+        if ($request->query('sla_filter') === 'overdue') {
+            $query->slaOverdue();
+        } elseif ($request->query('sla_filter') === 'at_risk') {
+            $query->slaAtRisk();
+        }
+
         $tickets = $query->paginate(20)
                           ->withQueryString();
 

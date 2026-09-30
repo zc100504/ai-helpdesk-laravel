@@ -1,5 +1,7 @@
 <?php
 namespace App\Models;
+use App\Services\SlaService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -13,12 +15,65 @@ class Ticket extends Model
         'chat_history',
         'resolved_by', 'resolved_at',
         'resolution_notes', 'escalated_to',
+        'sla_deadline', 'sla_breached',
     ];
 
     protected $casts = [
         'chat_history' => 'array',
         'resolved_at'  => 'datetime',
+        'sla_deadline' => 'datetime',
+        'sla_breached' => 'boolean',
     ];
+
+    protected static function booted(): void
+    {
+        // Keep sla_breached in sync wherever a ticket is resolved or
+        // reopened (PIC resolve, PIC status update, future paths).
+        static::saving(function (Ticket $ticket) {
+            if (!$ticket->isDirty(['status', 'resolved_at', 'sla_deadline'])) {
+                return;
+            }
+            $ticket->sla_breached =
+                in_array($ticket->status, SlaService::CLOSED_STATUSES, true)
+                && $ticket->resolved_at
+                && $ticket->sla_deadline
+                && $ticket->resolved_at->gt($ticket->sla_deadline);
+        });
+    }
+
+    // ── SLA ──────────────────────────────────
+
+    public function getSlaStatusAttribute(): string
+    {
+        return SlaService::getStatus($this);
+    }
+
+    public function getSlaLabelAttribute(): string
+    {
+        return SlaService::getTimeLabel($this);
+    }
+
+    /** Open tickets past their SLA deadline. */
+    public function scopeSlaOverdue(Builder $query): Builder
+    {
+        return $query->whereNotIn('status', SlaService::CLOSED_STATUSES)
+            ->where('sla_deadline', '<', now());
+    }
+
+    /**
+     * Open tickets not yet overdue but with less than
+     * SlaService::AT_RISK_FRACTION of their SLA window left —
+     * same rule as SlaService::getStatus().
+     */
+    public function scopeSlaAtRisk(Builder $query): Builder
+    {
+        return $query->whereNotIn('status', SlaService::CLOSED_STATUSES)
+            ->where('sla_deadline', '>=', now())
+            ->whereRaw(
+                'now() >= created_at + (sla_deadline - created_at) * ?',
+                [1 - SlaService::AT_RISK_FRACTION]
+            );
+    }
 
     public function conversation(): BelongsTo
     {

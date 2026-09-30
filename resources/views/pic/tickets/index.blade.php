@@ -79,6 +79,17 @@
                 Resolved <span class="tab-count">{{ $counts['resolved'] }}</span>
             </a>
         </div>
+
+        <form method="GET" action="{{ route('pic.tickets.index') }}">
+            @if($currentStatus)
+                <input type="hidden" name="status" value="{{ $currentStatus }}">
+            @endif
+            <select name="sla_filter" class="filter-select" onchange="this.form.submit()">
+                <option value="">All SLA</option>
+                <option value="overdue" {{ request('sla_filter') === 'overdue' ? 'selected' : '' }}>Overdue only</option>
+                <option value="at_risk" {{ request('sla_filter') === 'at_risk' ? 'selected' : '' }}>At risk only</option>
+            </select>
+        </form>
     </div>
 
     {{-- ── Tickets table ── --}}
@@ -86,8 +97,13 @@
         @if($tickets->isEmpty())
             <div class="empty-state">
                 <div class="empty-icon">📭</div>
-                <h3>No tickets yet</h3>
-                <p>No tickets assigned to your department yet.</p>
+                @if(request('sla_filter'))
+                    <h3>No matching tickets</h3>
+                    <p>No {{ request('sla_filter') === 'overdue' ? 'overdue' : 'at-risk' }} tickets — nice work.</p>
+                @else
+                    <h3>No tickets yet</h3>
+                    <p>No tickets assigned to your department yet.</p>
+                @endif
             </div>
         @else
             <table class="admin-table">
@@ -97,6 +113,7 @@
                         <th>Subject</th>
                         <th>Priority</th>
                         <th>Status</th>
+                        <th>SLA</th>
                         <th class="col-submitted">Submitted</th>
                         <th></th>
                     </tr>
@@ -143,6 +160,9 @@
                                 <span class="badge badge-{{ $ticket->status }}">
                                     <span class="badge-dot"></span>{{ $statusLabels[$ticket->status] ?? ucfirst($ticket->status) }}
                                 </span>
+                            </td>
+                            <td data-label="SLA">
+                                @include('partials.sla-badge', ['ticket' => $ticket])
                             </td>
                             <td class="ticket-date col-submitted" data-label="Submitted">{{ $ticket->created_at->format('d M Y') }}</td>
                             <td data-label="Action">
