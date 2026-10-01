@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\MyReportsController;
 use App\Http\Controllers\Pic\PicTicketController;
 use App\Http\Controllers\RatingController;
@@ -16,6 +17,12 @@ use Illuminate\Support\Facades\Route;
 
 // Homepage
 Route::get('/', [HomeController::class, 'index'])->name('home');
+
+// UI language (EN/ID) — stored in session, applied by SetLocale middleware
+Route::post('/language/{lang}', [LanguageController::class, 'switch'])
+    ->where('lang', 'en|id')
+    ->name('language.switch')
+    ->middleware('throttle:30,1');
 
 // Chatbot — accessible without login; login is only needed to track tickets.
 Route::get('/chat', [ChatController::class, 'index'])->name('chat.index');

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="{{ app()->getLocale() }}">
 <head>
     @include('layouts.head')
     <title>#{{ str_pad($ticket->id, 3, '0', STR_PAD_LEFT) }} — {{ $ticket->subject }} — Desa Punggul</title>
@@ -224,16 +224,17 @@
         Desa Punggul
     </a>
     <div class="nav-actions">
-        <a href="{{ route('chat.index') }}" class="btn-text">← Back to Chat</a>
+        @include('partials.lang-toggle')
+        <a href="{{ route('chat.index') }}" class="btn-text">← <x-t en="Back to Chat" id="Kembali ke Chat" /></a>
         <form method="POST" action="{{ route('logout') }}">
             @csrf
-            <button type="submit" class="btn-text">Log Out</button>
+            <button type="submit" class="btn-text"><x-t en="Log Out" id="Keluar" /></button>
         </form>
     </div>
 </nav>
 
 <div class="status-wrap">
-    <a href="{{ route('my.reports') }}" class="back-link">← My Reports</a>
+    <a href="{{ route('my.reports') }}" class="back-link">← <x-t en="My Reports" id="Laporan Saya" /></a>
 
     @if (session('success'))
         <div class="flash flash-success">✅ {{ session('success') }}</div>
@@ -258,19 +259,21 @@
                 ○
             @endif
         </div>
-        <div class="status-label">
-            @switch($ticket->status)
-                @case('open') Menunggu Verifikasi @break
-                @case('in_progress') Sedang Diproses @break
-                @case('resolved') Selesai @break
-                @case('Ditangguhkan') Ditangguhkan @break
-                @default {{ $ticket->status }}
-            @endswitch
-        </div>
+        @php
+            [$statusEn, $statusId] = [
+                'open'         => ['Awaiting Review', 'Menunggu Verifikasi'],
+                'in_progress'  => ['In Progress',     'Sedang Diproses'],
+                'resolved'     => ['Resolved',        'Selesai'],
+                'closed'       => ['Closed',          'Ditutup'],
+                'Ditangguhkan' => ['On Hold',         'Ditangguhkan'],
+            ][$ticket->status] ?? [$ticket->status, $ticket->status];
+            $resolvedOn = $ticket->resolved_at?->format('d M Y');
+        @endphp
+        <x-t tag="div" class="status-label" :en="$statusEn" :id="$statusId" />
         @if($ticket->status === 'resolved')
-            <div class="status-sub">
-                Diselesaikan pada {{ $ticket->resolved_at?->format('d M Y') }}
-            </div>
+            <x-t tag="div" class="status-sub"
+                 :en="'Resolved on ' . $resolvedOn"
+                 :id="'Diselesaikan pada ' . $resolvedOn" />
         @endif
     </div>
 
@@ -284,44 +287,44 @@
     <div class="progress-tracker">
         <div class="progress-step">
             <div class="step-dot complete">✓</div>
-            <div class="step-label">Submitted</div>
+            <x-t tag="div" class="step-label" en="Submitted" id="Diajukan" />
         </div>
         <div class="progress-step">
             <div class="step-dot {{ $isReviewed ? 'complete' : ($isOpen ? 'active' : '') }}">
                 {{ $isReviewed ? '✓' : '2' }}
             </div>
-            <div class="step-label">Under Review</div>
+            <x-t tag="div" class="step-label" en="Under Review" id="Diverifikasi" />
         </div>
         <div class="progress-step">
             <div class="step-dot {{ $isResolved ? 'complete' : ($isInProgress ? 'active' : '') }}">
                 {{ $isResolved ? '✓' : '3' }}
             </div>
-            <div class="step-label">In Progress</div>
+            <x-t tag="div" class="step-label" en="In Progress" id="Diproses" />
         </div>
         <div class="progress-step">
             <div class="step-dot {{ $isResolved ? 'complete' : '' }}">
                 {{ $isResolved ? '✓' : '4' }}
             </div>
-            <div class="step-label">Resolved</div>
+            <x-t tag="div" class="step-label" en="Resolved" id="Selesai" />
         </div>
     </div>
 
     {{-- ── Ticket details ── --}}
     <div class="details-card">
         <div class="field-row">
-            <div class="field-row-label">Reference</div>
+            <x-t tag="div" class="field-row-label" en="Reference" id="Nomor Laporan" />
             <div class="field-row-value">#{{ str_pad($ticket->id, 3, '0', STR_PAD_LEFT) }}</div>
         </div>
         <div class="field-row">
-            <div class="field-row-label">Subject</div>
+            <x-t tag="div" class="field-row-label" en="Subject" id="Perihal" />
             <div class="field-row-value">{{ $ticket->subject }}</div>
         </div>
         <div class="field-row">
-            <div class="field-row-label">Submitted</div>
+            <x-t tag="div" class="field-row-label" en="Submitted" id="Diajukan" />
             <div class="field-row-value">{{ $ticket->created_at->format('d M Y, H:i') }}</div>
         </div>
         <div class="field-row">
-            <div class="field-row-label">Description</div>
+            <x-t tag="div" class="field-row-label" en="Description" id="Deskripsi" />
             <div class="field-row-value">{{ $ticket->description }}</div>
         </div>
     </div>
@@ -329,9 +332,9 @@
     {{-- ── Resolution ── --}}
     @if($ticket->status === 'resolved')
         <div class="resolution-card public">
-            <h3>Tindakan Penyelesaian</h3>
+            <x-t tag="h3" en="Resolution" id="Tindakan Penyelesaian" />
             <div class="resolved-by">
-                Diselesaikan oleh: <strong>{{ $ticket->resolvedBy?->name }}</strong>
+                <x-t en="Resolved by:" id="Diselesaikan oleh:" /> <strong>{{ $ticket->resolvedBy?->name }}</strong>
                 ({{ $ticket->resolvedBy?->department }})
             </div>
             <div class="resolution-notes">{{ $ticket->resolution_notes }}</div>
@@ -347,7 +350,9 @@
                         <span class="{{ $i <= $ticket->rating ? 'star-filled' : 'star-empty' }}">★</span>
                     @endfor
                 </span>
-                <span class="rating-label">Your rating: {{ $ticket->rating }}/5</span>
+                <x-t class="rating-label"
+                     :en="'Your rating: ' . $ticket->rating . '/5'"
+                     :id="'Penilaian Anda: ' . $ticket->rating . '/5'" />
                 @if ($ticket->rating_comment)
                     <p class="rating-comment-display">"{{ $ticket->rating_comment }}"</p>
                 @endif
@@ -355,8 +360,12 @@
         </div>
     @elseif ($ticket->canBeRated())
         <div class="rating-section">
-            <p class="rating-prompt">How satisfied are you with the resolution?</p>
-            <p class="rating-hint">Seberapa puas Anda dengan penyelesaian ini?</p>
+            <x-t tag="p" class="rating-prompt"
+                 en="How satisfied are you with the resolution?"
+                 id="Seberapa puas Anda dengan penyelesaian ini?" />
+            <x-t tag="p" class="rating-hint"
+                 en="Your feedback helps the village team improve."
+                 id="Masukan Anda membantu tim desa menjadi lebih baik." />
             <form method="POST" action="{{ route('tickets.rate', $ticket) }}" id="rating-form">
                 @csrf
                 <div class="star-rating" role="radiogroup" aria-label="Rating">
@@ -368,9 +377,9 @@
                 </div>
                 <div class="star-caption" id="star-caption" aria-live="polite"></div>
                 <input type="hidden" name="rating" id="rating-value" value="{{ old('rating') }}">
-                <textarea name="rating_comment" class="rating-comment" maxlength="500" rows="3"
-                          placeholder="Optional: tell us more about your experience...">{{ old('rating_comment') }}</textarea>
-                <button type="submit" class="btn-rate" id="rating-submit" disabled>Submit Rating</button>
+                <textarea name="rating_comment" class="rating-comment" id="rating-comment" maxlength="500" rows="3"
+                          placeholder="{{ app()->getLocale() === 'en' ? 'Optional: tell us more about your experience...' : 'Opsional: ceritakan pengalaman Anda...' }}">{{ old('rating_comment') }}</textarea>
+                <button type="submit" class="btn-rate" id="rating-submit" disabled><x-t en="Submit Rating" id="Kirim Penilaian" /></button>
             </form>
         </div>
 
@@ -381,7 +390,20 @@
             const caption = document.getElementById('star-caption');
             const submit  = document.getElementById('rating-submit');
             const form    = document.getElementById('rating-form');
-            const words   = ['', 'Very dissatisfied', 'Dissatisfied', 'Okay', 'Satisfied', 'Very satisfied'];
+            const comment = document.getElementById('rating-comment');
+            const text = {
+                en: { words: ['', 'Very dissatisfied', 'Dissatisfied', 'Okay', 'Satisfied', 'Very satisfied'],
+                      placeholder: 'Optional: tell us more about your experience...' },
+                id: { words: ['', 'Sangat tidak puas', 'Tidak puas', 'Cukup', 'Puas', 'Sangat puas'],
+                      placeholder: 'Opsional: ceritakan pengalaman Anda...' },
+            };
+            // Server locale at first; lang.js may switch it (stored choice / toggle)
+            let lang = document.documentElement.lang === 'en' ? 'en' : 'id';
+
+            function relabel() {
+                caption.textContent = text[lang].words[Number(input.value)] || '';
+                comment.placeholder = text[lang].placeholder;
+            }
 
             function paint(value, cls) {
                 stars.forEach((s, i) => s.classList.toggle(cls, i < value));
@@ -391,9 +413,19 @@
                 input.value = value;
                 paint(value, 'active');
                 stars.forEach((s, i) => s.setAttribute('aria-checked', String(i + 1 === value)));
-                caption.textContent = words[value] || '';
+                relabel();
                 submit.disabled = false;
             }
+
+            // Follow lang.js: initial stored language, then toggle clicks
+            document.addEventListener('DOMContentLoaded', () => {
+                lang = document.documentElement.lang === 'en' ? 'en' : 'id';
+                relabel();
+            });
+            document.addEventListener('click', e => {
+                const btn = e.target.closest('[data-lang-toggle]');
+                if (btn) { lang = btn.getAttribute('data-lang-toggle'); relabel(); }
+            });
 
             stars.forEach(star => {
                 const value = Number(star.dataset.value);

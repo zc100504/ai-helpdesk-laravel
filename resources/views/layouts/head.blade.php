@@ -15,5 +15,17 @@
 
 {{-- Villager-facing pages only — admin is always Indonesian, no toggle --}}
 @unless(request()->is('admin/*'))
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<meta name="app-locale" content="{{ app()->getLocale() }}">
+{{-- Anti-flash: hide the page until lang.js has swapped in the chosen
+     language (lang.js applies it at DOMContentLoaded, after first paint
+     would otherwise show the default text). lang-sync.js reveals it;
+     the timeout is a failsafe if the scripts fail to load. --}}
+<style>html.lang-pending body { visibility: hidden; }</style>
+<script>
+    document.documentElement.classList.add('lang-pending');
+    setTimeout(function () { document.documentElement.classList.remove('lang-pending'); }, 1500);
+</script>
 <script src="{{ asset('js/lang.js') }}" defer></script>
+<script src="{{ asset('js/lang-sync.js') }}" defer></script>
 @endunless

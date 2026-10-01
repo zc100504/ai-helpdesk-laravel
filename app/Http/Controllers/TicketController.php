@@ -51,6 +51,9 @@ class TicketController extends Controller
                 $response = Http::timeout(15)
                     ->post($ragUrl . '/summarise', [
                         'messages' => $msgData,
+                        // Always Indonesian, whatever the UI language: the
+                        // summary becomes the ticket description, read by
+                        // village staff and classified by IndoBERT.
                         'language' => 'id',
                     ]);
 
@@ -106,7 +109,7 @@ class TicketController extends Controller
             'subject'         => $validated['subject'],
             'description'     => $validated['description'],
             'status'          => 'open',
-            'language'        => 'id',
+            'language'        => app()->getLocale(), // villager's UI language (SetLocale)
             'chat_history'    => $chatHistory,
         ]);
 

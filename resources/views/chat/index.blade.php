@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="{{ app()->getLocale() }}">
 <head>
     @include('layouts.head')
     <meta name="csrf-token" content="{{ csrf_token() }}">

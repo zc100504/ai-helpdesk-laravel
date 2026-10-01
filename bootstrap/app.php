@@ -18,6 +18,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
 
+        // Needs the session, so it goes in the web group (after StartSession)
+        $middleware->web(append: [
+            \App\Http\Middleware\SetLocale::class,
+        ]);
+
         // Laravel's built-in `auth` middleware runs before our custom `role`
         // middleware and redirects guests to route('login') by default.
         // Send admin-area guests to admin.login and everyone else to the

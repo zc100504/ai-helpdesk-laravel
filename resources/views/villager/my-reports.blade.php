@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="{{ app()->getLocale() }}">
 <head>
     @include('layouts.head')
     <title>My Reports — Desa Punggul</title>
@@ -135,36 +135,48 @@
         Desa Punggul
     </a>
     <div class="nav-actions">
-        <a href="{{ route('chat.index') }}" class="btn-text">← Back to Chat</a>
+        @include('partials.lang-toggle')
+        <a href="{{ route('chat.index') }}" class="btn-text">← <x-t en="Back to Chat" id="Kembali ke Chat" /></a>
         <form method="POST" action="{{ route('logout') }}">
             @csrf
-            <button type="submit" class="btn-text">Log Out</button>
+            <button type="submit" class="btn-text"><x-t en="Log Out" id="Keluar" /></button>
         </form>
     </div>
 </nav>
 
+@php
+    $statusText = [
+        'open'         => ['Awaiting review', 'Menunggu Verifikasi'],
+        'in_progress'  => ['In progress',     'Sedang Diproses'],
+        'resolved'     => ['Resolved',        'Selesai'],
+        'closed'       => ['Closed',          'Ditutup'],
+        'Ditangguhkan' => ['On hold',         'Ditangguhkan'],
+    ];
+@endphp
+
 <div class="reports-wrap">
     <div class="reports-header">
-        <h1>My Reports</h1>
-        <p>Laporan yang anda ajukan</p>
-        <div class="welcome">Welcome, {{ auth()->user()->name }}</div>
+        <x-t tag="h1" en="My Reports" id="Laporan Saya" />
+        <x-t tag="p" en="Reports you have submitted" id="Laporan yang Anda ajukan" />
+        <x-t tag="div" class="welcome"
+             :en="'Welcome, ' . auth()->user()->name"
+             :id="'Selamat datang, ' . auth()->user()->name" />
     </div>
 
     @if($tickets->isEmpty())
         <div class="empty-state">
             <div class="empty-icon">📋</div>
-            <h3>No reports yet</h3>
-            <p>You haven't submitted any support tickets.</p>
-            <a href="{{ route('chat.index') }}" class="btn btn-primary">Ask a Question</a>
+            <x-t tag="h3" en="No reports yet" id="Belum ada laporan" />
+            <x-t tag="p" en="You haven't submitted any support tickets." id="Anda belum mengajukan laporan apa pun." />
+            <a href="{{ route('chat.index') }}" class="btn btn-primary"><x-t en="Ask a Question" id="Ajukan Pertanyaan" /></a>
         </div>
     @else
         @foreach($tickets as $ticket)
+            @php [$statusEn, $statusId] = $statusText[$ticket->status] ?? [ucfirst($ticket->status), ucfirst($ticket->status)]; @endphp
             <a href="{{ route('my.reports.show', $ticket) }}" class="report-card">
                 <div class="report-card-header">
                     <span class="report-id">#{{ str_pad($ticket->id, 3, '0', STR_PAD_LEFT) }}</span>
-                    <span class="report-status status-{{ $ticket->status }}">
-                        {{ ucfirst(str_replace('_', ' ', $ticket->status)) }}
-                    </span>
+                    <x-t class="report-status status-{{ $ticket->status }}" :en="$statusEn" :id="$statusId" />
                 </div>
                 <div class="report-subject">{{ $ticket->subject }}</div>
                 <div class="report-meta">
@@ -174,9 +186,9 @@
                             {{ str_repeat('★', $ticket->rating) }}<span class="star-empty">{{ str_repeat('★', 5 - $ticket->rating) }}</span>
                         </span>
                     @elseif($ticket->canBeRated())
-                        <span class="rate-prompt">✓ Selesai · ★ Rate this</span>
+                        <x-t class="rate-prompt" en="✓ Resolved · ★ Rate this" id="✓ Selesai · ★ Beri penilaian" />
                     @elseif($ticket->status === 'resolved')
-                        <span class="resolved-indicator">✓ Selesai</span>
+                        <x-t class="resolved-indicator" en="✓ Resolved" id="✓ Selesai" />
                     @endif
                 </div>
             </a>

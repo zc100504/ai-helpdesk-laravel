@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ app()->getLocale() }}">
 <head>
     @include('layouts.head')
     <title>Desa Punggul — Village Helpdesk</title>
