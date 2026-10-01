@@ -1060,7 +1060,26 @@
 .sla-resolved-late { background: #F3F4F6; color: #991B1B; border: 1px solid #FCA5A5; }
 .sla-resolved-late .badge-dot { background: var(--danger); }
 
-/* Admin dashboard with the SLA card: 5 cards on one row on wide screens */
-@media (min-width: 1280px) {
-    .analytics-grid-5 { grid-template-columns: repeat(5, 1fr); }
+/* Admin dashboard with SLA + rating cards: 6 cards as 3 + 3 on wide screens */
+@media (min-width: 1024px) {
+    .analytics-grid-6 { grid-template-columns: repeat(3, 1fr); }
 }
+
+.analytics-unit {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-left: 2px;
+}
+
+/* PIC header: department rating */
+.pic-rating {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-top: 6px;
+}
+.pic-rating strong { color: var(--text-primary); }
+.pic-rating .star  { color: var(--gold); }

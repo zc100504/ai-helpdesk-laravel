@@ -16,6 +16,7 @@ class Ticket extends Model
         'resolved_by', 'resolved_at',
         'resolution_notes', 'escalated_to',
         'sla_deadline', 'sla_breached',
+        'rating', 'rating_comment', 'rated_at',
     ];
 
     protected $casts = [
@@ -23,7 +24,16 @@ class Ticket extends Model
         'resolved_at'  => 'datetime',
         'sla_deadline' => 'datetime',
         'sla_breached' => 'boolean',
+        'rating'       => 'integer',
+        'rated_at'     => 'datetime',
     ];
+
+    /** Resolved/closed and not yet rated by the villager. */
+    public function canBeRated(): bool
+    {
+        return in_array($this->status, SlaService::CLOSED_STATUSES, true)
+            && $this->rated_at === null;
+    }
 
     protected static function booted(): void
     {

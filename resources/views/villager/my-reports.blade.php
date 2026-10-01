@@ -118,6 +118,12 @@
             color: var(--success);
             font-weight: 600;
         }
+        .rate-prompt {
+            color: var(--text-gold);
+            font-weight: 700;
+        }
+        .rating-stars { color: var(--gold); font-size: 14px; letter-spacing: 1px; }
+        .rating-stars .star-empty { color: var(--cream-border); }
     </style>
 </head>
 <body>
@@ -163,7 +169,13 @@
                 <div class="report-subject">{{ $ticket->subject }}</div>
                 <div class="report-meta">
                     <span>{{ $ticket->created_at->format('d M Y') }}</span>
-                    @if($ticket->status === 'resolved')
+                    @if($ticket->rated_at)
+                        <span class="rating-stars" aria-label="Rated {{ $ticket->rating }} out of 5">
+                            {{ str_repeat('★', $ticket->rating) }}<span class="star-empty">{{ str_repeat('★', 5 - $ticket->rating) }}</span>
+                        </span>
+                    @elseif($ticket->canBeRated())
+                        <span class="rate-prompt">✓ Selesai · ★ Rate this</span>
+                    @elseif($ticket->status === 'resolved')
                         <span class="resolved-indicator">✓ Selesai</span>
                     @endif
                 </div>

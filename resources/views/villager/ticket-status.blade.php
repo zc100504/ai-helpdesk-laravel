@@ -162,6 +162,57 @@
             font-size: 13.5px; color: var(--text-primary); line-height: 1.6;
             background: #fff; border-radius: var(--radius-sm); padding: 12px 14px;
         }
+
+        /* ── Flash messages ── */
+        .flash {
+            border-radius: var(--radius-md); padding: 12px 14px; font-size: 13px;
+            margin-bottom: 16px;
+        }
+        .flash-success { background: #F0FDF4; border: 1px solid #86EFAC; color: #166534; }
+        .flash-error   { background: var(--danger-bg); border: 1px solid #FCA5A5; color: #991B1B; }
+
+        /* ── Rating ── */
+        .rating-section {
+            background: var(--cream-card);
+            border: 1px solid var(--cream-border);
+            border-radius: var(--radius-lg);
+            padding: 20px 22px;
+            margin-top: 20px;
+        }
+        .rating-prompt { font-size: 15px; font-weight: 700; color: var(--text-primary); margin-bottom: 4px; }
+        .rating-hint   { font-size: 12.5px; color: var(--text-muted); margin-bottom: 12px; }
+        .star-rating { display: flex; gap: 6px; margin-bottom: 4px; }
+        .star-btn {
+            background: none; border: none; padding: 0; line-height: 1;
+            font-size: 32px; color: var(--cream-border); cursor: pointer;
+            transition: color 0.15s, transform 0.1s;
+        }
+        .star-btn:hover { transform: scale(1.1); }
+        .star-btn.active,
+        .star-rating:hover .star-btn.hover { color: var(--gold); }
+        .star-btn:focus-visible { outline: 2px solid var(--forest-mid); outline-offset: 2px; border-radius: 4px; }
+        .star-caption { font-size: 12.5px; color: var(--text-secondary); min-height: 18px; margin-bottom: 10px; }
+        .rating-comment {
+            width: 100%; font-family: var(--font-body); font-size: 13.5px;
+            border: 1.5px solid var(--cream-border); border-radius: var(--radius-sm);
+            padding: 10px 12px; resize: vertical; margin-bottom: 12px; outline: none;
+        }
+        .rating-comment:focus { border-color: var(--forest-mid); }
+        .btn-rate {
+            font-family: var(--font-body); font-weight: 700; font-size: 14px;
+            background: var(--forest); color: #fff; border: none;
+            border-radius: var(--radius-sm); padding: 10px 20px; cursor: pointer;
+        }
+        .btn-rate:disabled { opacity: 0.5; cursor: not-allowed; }
+        .rating-given { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .stars-display { font-size: 20px; letter-spacing: 2px; }
+        .star-filled { color: var(--gold); }
+        .star-empty  { color: var(--cream-border); }
+        .rating-label { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+        .rating-comment-display {
+            width: 100%; font-size: 13.5px; color: var(--text-secondary);
+            font-style: italic; margin-top: 8px;
+        }
     </style>
 </head>
 <body>
@@ -183,6 +234,16 @@
 
 <div class="status-wrap">
     <a href="{{ route('my.reports') }}" class="back-link">← My Reports</a>
+
+    @if (session('success'))
+        <div class="flash flash-success">✅ {{ session('success') }}</div>
+    @endif
+    @if (session('error'))
+        <div class="flash flash-error">⚠️ {{ session('error') }}</div>
+    @endif
+    @if ($errors->any())
+        <div class="flash flash-error">⚠️ {{ $errors->first() }}</div>
+    @endif
 
     {{-- ── Status hero ── --}}
     <div class="status-hero status-{{ $ticket->status }}">
@@ -275,6 +336,78 @@
             </div>
             <div class="resolution-notes">{{ $ticket->resolution_notes }}</div>
         </div>
+    @endif
+
+    {{-- ── Rating ── --}}
+    @if ($ticket->rated_at)
+        <div class="rating-section">
+            <div class="rating-given">
+                <span class="stars-display" aria-label="{{ $ticket->rating }} out of 5 stars">
+                    @for ($i = 1; $i <= 5; $i++)
+                        <span class="{{ $i <= $ticket->rating ? 'star-filled' : 'star-empty' }}">★</span>
+                    @endfor
+                </span>
+                <span class="rating-label">Your rating: {{ $ticket->rating }}/5</span>
+                @if ($ticket->rating_comment)
+                    <p class="rating-comment-display">"{{ $ticket->rating_comment }}"</p>
+                @endif
+            </div>
+        </div>
+    @elseif ($ticket->canBeRated())
+        <div class="rating-section">
+            <p class="rating-prompt">How satisfied are you with the resolution?</p>
+            <p class="rating-hint">Seberapa puas Anda dengan penyelesaian ini?</p>
+            <form method="POST" action="{{ route('tickets.rate', $ticket) }}" id="rating-form">
+                @csrf
+                <div class="star-rating" role="radiogroup" aria-label="Rating">
+                    @for ($i = 1; $i <= 5; $i++)
+                        <button type="button" class="star-btn" data-value="{{ $i }}"
+                                role="radio" aria-checked="false"
+                                aria-label="{{ $i }} star{{ $i > 1 ? 's' : '' }}">★</button>
+                    @endfor
+                </div>
+                <div class="star-caption" id="star-caption" aria-live="polite"></div>
+                <input type="hidden" name="rating" id="rating-value" value="{{ old('rating') }}">
+                <textarea name="rating_comment" class="rating-comment" maxlength="500" rows="3"
+                          placeholder="Optional: tell us more about your experience...">{{ old('rating_comment') }}</textarea>
+                <button type="submit" class="btn-rate" id="rating-submit" disabled>Submit Rating</button>
+            </form>
+        </div>
+
+        <script>
+        (function () {
+            const stars   = document.querySelectorAll('#rating-form .star-btn');
+            const input   = document.getElementById('rating-value');
+            const caption = document.getElementById('star-caption');
+            const submit  = document.getElementById('rating-submit');
+            const form    = document.getElementById('rating-form');
+            const words   = ['', 'Very dissatisfied', 'Dissatisfied', 'Okay', 'Satisfied', 'Very satisfied'];
+
+            function paint(value, cls) {
+                stars.forEach((s, i) => s.classList.toggle(cls, i < value));
+            }
+
+            function setRating(value) {
+                input.value = value;
+                paint(value, 'active');
+                stars.forEach((s, i) => s.setAttribute('aria-checked', String(i + 1 === value)));
+                caption.textContent = words[value] || '';
+                submit.disabled = false;
+            }
+
+            stars.forEach(star => {
+                const value = Number(star.dataset.value);
+                star.addEventListener('click', () => setRating(value));
+                star.addEventListener('mouseenter', () => paint(value, 'hover'));
+                star.addEventListener('mouseleave', () => paint(0, 'hover'));
+            });
+
+            // Restore the choice after a validation error
+            if (input.value) setRating(Number(input.value));
+
+            form.addEventListener('submit', () => { submit.disabled = true; });
+        })();
+        </script>
     @endif
 </div>
 </body>

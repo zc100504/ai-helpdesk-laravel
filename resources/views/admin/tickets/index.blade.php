@@ -50,7 +50,7 @@
     </div>
 
     {{-- ── Analytics Cards ── --}}
-    <div class="analytics-grid analytics-grid-5">
+    <div class="analytics-grid analytics-grid-6">
 
         {{-- Total tickets --}}
         <div class="analytics-card">
@@ -147,6 +147,32 @@
                 <div class="analytics-label">Resolved Within SLA</div>
                 <div class="analytics-sub">
                     {{ $slaMetrics['currently_overdue'] }} overdue · {{ $slaMetrics['currently_at_risk'] }} at risk
+                </div>
+            </div>
+        </div>
+
+        {{-- Villager satisfaction --}}
+        <div class="analytics-card">
+            <div class="analytics-icon analytics-icon-pending">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                </svg>
+            </div>
+            <div class="analytics-content">
+                <div class="analytics-number">
+                    @if($ratingData?->total_rated)
+                        {{ $ratingData->avg_rating }}<span class="analytics-unit">/5</span>
+                    @else
+                        —
+                    @endif
+                </div>
+                <div class="analytics-label">Average Satisfaction</div>
+                <div class="analytics-sub">
+                    @if($ratingData?->total_rated)
+                        {{ $ratingData->total_rated }} ratings · {{ $ratingData->satisfied }} satisfied · {{ $ratingData->unsatisfied }} unsatisfied
+                    @else
+                        No ratings yet
+                    @endif
                 </div>
             </div>
         </div>

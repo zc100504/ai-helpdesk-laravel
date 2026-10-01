@@ -97,8 +97,17 @@ class PicTicketController extends Controller
                                    ->count(),
         ];
 
+        // Average villager rating across the tickets this PIC sees.
+        // (No assigned_pic column — department comes from the prediction,
+        // so reuse baseQuery's visibility rules.)
+        $rating = $this->baseQuery()
+            ->whereNotNull('rating')
+            ->toBase()
+            ->selectRaw('ROUND(AVG(rating)::numeric, 1) AS avg, COUNT(*) AS total')
+            ->first();
+
         return view('pic.tickets.index',
-                    compact('tickets', 'counts'));
+                    compact('tickets', 'counts', 'rating'));
     }
 
     public function show(Ticket $ticket)

@@ -89,6 +89,16 @@ class AdminTicketController extends Controller
         // SLA compliance + currently overdue / at risk
         $slaMetrics = SlaService::getMetrics();
 
+        // Villager satisfaction ratings
+        $ratingData = Ticket::whereNotNull('rating')
+            ->selectRaw('
+                COUNT(*) AS total_rated,
+                ROUND(AVG(rating)::numeric, 1) AS avg_rating,
+                COUNT(*) FILTER (WHERE rating >= 4) AS satisfied,
+                COUNT(*) FILTER (WHERE rating <= 2) AS unsatisfied
+            ')
+            ->first();
+
         // Pending review count (for sidebar badge)
         $openCount = $statusCounts['open'];
 
@@ -101,6 +111,7 @@ class AdminTicketController extends Controller
             'topCategory',
             'thisMonthCount',
             'slaMetrics',
+            'ratingData',
             'openCount'
         ));
     }

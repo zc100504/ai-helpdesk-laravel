@@ -37,6 +37,14 @@
                 {{ auth()->user()->department }}
                 — {{ $counts['all'] }} tickets assigned
             </p>
+            <div class="pic-rating">
+                <span class="star">★</span>
+                @if($rating?->total)
+                    <strong>{{ $rating->avg }}/5</strong> villager rating ({{ $rating->total }} {{ \Illuminate\Support\Str::plural('rating', $rating->total) }})
+                @else
+                    No villager ratings yet
+                @endif
+            </div>
         </div>
     </div>
 

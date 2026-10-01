@@ -23,8 +23,9 @@ class MyReportsController extends Controller
     {
         // Security: villager can only see
         // their own tickets
-        if ($ticket->user_phone !==
-            auth()->user()->phone) {
+        // (an empty phone must never match a phone-less ticket)
+        $phone = auth()->user()->phone;
+        if (!$phone || $ticket->user_phone !== $phone) {
             abort(403);
         }
 
