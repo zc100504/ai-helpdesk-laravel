@@ -114,6 +114,21 @@
                 </div>
             </div>
 
+            {{-- Resolution summary --}}
+            @if($ticket->status === 'resolved')
+                <div class="resolution-card">
+                    <div class="resolution-header">✓ Resolved</div>
+                    <div class="resolution-meta">
+                        By: {{ $ticket->resolvedBy?->name ?? '—' }}
+                        @if($ticket->resolvedBy?->department)({{ $ticket->resolvedBy->department }})@endif
+                        <br>
+                        At: {{ $ticket->resolved_at?->format('d M Y, H:i') ?? '—' }}
+                    </div>
+                    <div class="resolution-notes">{{ $ticket->resolution_notes }}</div>
+                    @include('partials.resolution-doc', ['ticket' => $ticket])
+                </div>
+            @endif
+
         </div>
 
         {{-- ══════════════════════ RIGHT COLUMN ══════════════════════ --}}

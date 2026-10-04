@@ -200,6 +200,7 @@
                         At: {{ $ticket->resolved_at?->format('d M Y, H:i') }}
                     </div>
                     <div class="resolution-notes">{{ $ticket->resolution_notes }}</div>
+                    @include('partials.resolution-doc', ['ticket' => $ticket])
                 </div>
             @endif
 

@@ -152,6 +152,8 @@ class PicTicketController extends Controller
             ['status' => 'resolved', 'resolution_notes' => $validated['resolution_notes']]
         );
 
+        $this->syncResolution($ticket);
+
         return back()->with('success',
             'Ticket marked as resolved.');
     }
@@ -178,6 +180,10 @@ class PicTicketController extends Controller
         }
 
         $ticket->update($update);
+
+        if ($validated['status'] === 'resolved') {
+            $this->syncResolution($ticket);
+        }
 
         return back()->with('success',
             'Status updated.');
@@ -214,7 +220,7 @@ class PicTicketController extends Controller
                                ?? $prediction?->predicted_priority
                                ?? 'sedang',
                     'resolution_note' => $request->input('resolution_note') ?? '',
-                    'language' => session('locale', 'id'),
+                    'language' => $ticket->language ?? 'id',
                 ]);
 
             if ($response->successful()) {
@@ -241,6 +247,91 @@ class PicTicketController extends Controller
                 'error' => 'AI service unavailable'
             ], 503);
         }
+    }
+
+    /**
+     * Resolution knowledge base (Python POST /resolve-sync): Gemini writes an
+     * anonymised resolution summary, uploads it to Drive Resolutions/{YYYY-MM}/
+     * and ingests it into the chatbot KB. Runs after the response is sent so
+     * the PIC isn't kept waiting; failures only log — the ticket is resolved.
+     */
+    private function syncResolution(Ticket $ticket): void
+    {
+        $ticketId   = $ticket->id;
+        $department = auth()->user()->department;
+
+        dispatch(function () use ($ticketId, $department) {
+            // Gemini + Drive + embeddings can take a while; Windows counts
+            // wall-clock time towards max_execution_time.
+            @set_time_limit(150);
+
+            $ticket = Ticket::with('mlPrediction')->find($ticketId);
+            if (!$ticket || $ticket->status !== 'resolved') {
+                return;
+            }
+            $prediction = $ticket->mlPrediction;
+
+            try {
+                $ragUrl = rtrim(env('RAG_SERVICE_URL', 'http://127.0.0.1:8001'), '/');
+
+                $response = Http::timeout(120)
+                    ->post($ragUrl . '/resolve-sync', [
+                        'ticket_id'        => (string) $ticket->id,
+                        'subject'          => $ticket->subject ?: 'Pengaduan Warga',
+                        'description'      => $ticket->description ?? '',
+                        'category'         => $prediction?->admin_category
+                                           ?? $prediction?->predicted_category
+                                           ?? 'Umum',
+                        'priority'         => $prediction?->admin_priority
+                                           ?? $prediction?->predicted_priority
+                                           ?? 'sedang',
+                        // Department only — the document is public KB content
+                        'pic'              => $department ?? 'Perangkat Desa',
+                        'resolution_notes' => $ticket->resolution_notes ?? '',
+                        'resolved_at'      => ($ticket->resolved_at ?? now())->toDateTimeString(),
+                        'created_at'       => $ticket->created_at?->toDateTimeString() ?? '',
+                        'language'         => $ticket->language ?? 'id',
+                        'auto_sync'        => true,
+                        'existing_file_id' => $ticket->drive_resolution_file_id,
+                    ]);
+
+                if (!$response->successful()) {
+                    Log::warning('Resolution sync failed', [
+                        'ticket_id' => $ticket->id,
+                        'status'    => $response->status(),
+                        'error'     => $response->json('error'),
+                    ]);
+                    return;
+                }
+
+                $update = [];
+                if ($response->json('file_id')) {
+                    $update['drive_resolution_file_id'] = $response->json('file_id');
+                    $update['drive_resolution_link']    = $response->json('web_link');
+                }
+                if ($response->json('synced')) {
+                    $update['kb_synced_at'] = now();
+                }
+                // saveQuietly: metadata only — skip the SLA saving hook
+                if ($update) {
+                    $ticket->forceFill($update)->saveQuietly();
+                }
+
+                if ($response->json('drive') !== 'uploaded') {
+                    Log::info('Resolution saved to KB without Drive upload', [
+                        'ticket_id' => $ticket->id,
+                        'drive'     => $response->json('drive'),
+                        'error'     => $response->json('drive_error'),
+                    ]);
+                }
+
+            } catch (\Exception $e) {
+                // Non-fatal — ticket is already resolved
+                Log::warning('Resolution sync failed: ' . $e->getMessage(), [
+                    'ticket_id' => $ticketId,
+                ]);
+            }
+        })->afterResponse();
     }
 
     private function authorizeTicket(Ticket $ticket)

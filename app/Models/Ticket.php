@@ -17,6 +17,8 @@ class Ticket extends Model
         'resolution_notes', 'escalated_to',
         'sla_deadline', 'sla_breached',
         'rating', 'rating_comment', 'rated_at',
+        'drive_resolution_link', 'drive_resolution_file_id',
+        'kb_synced_at',
     ];
 
     protected $casts = [
@@ -26,6 +28,7 @@ class Ticket extends Model
         'sla_breached' => 'boolean',
         'rating'       => 'integer',
         'rated_at'     => 'datetime',
+        'kb_synced_at' => 'datetime',
     ];
 
     /** Resolved/closed and not yet rated by the villager. */
