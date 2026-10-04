@@ -89,12 +89,15 @@
                                 <td data-label="Email" style="color:var(--text-secondary)">{{ $member->email ?? '—' }}</td>
                                 <td data-label="Action">
                                     @if($member->id !== auth()->id())
-                                        <form method="POST" action="{{ route('admin.staff.destroy', $member) }}"
-                                              onsubmit="return confirm('Remove {{ $member->name }}? This cannot be undone.')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="btn-danger-sm">Remove</button>
-                                        </form>
+                                        <div class="staff-actions">
+                                            <a href="{{ route('admin.staff.edit', $member) }}" class="btn-review">Edit</a>
+                                            <form method="POST" action="{{ route('admin.staff.destroy', $member) }}"
+                                                  onsubmit="return confirm(@js('Remove ' . $member->name . '? This cannot be undone.'))">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn-danger-sm">Remove</button>
+                                            </form>
+                                        </div>
                                     @endif
                                 </td>
                             </tr>

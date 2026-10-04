@@ -1047,6 +1047,10 @@
 
 @keyframes ml-spin { to { transform: rotate(360deg); } }
 
+/* ── Staff table actions (Edit + Remove side by side) ── */
+.staff-actions { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.staff-actions form { margin: 0; }
+
 /* ── SLA ── */
 /* Used with .badge: <span class="badge sla-overdue"><span class="badge-dot"></span>…</span> */
 .sla-overdue       { background: #FFEBEE; color: #C62828; border: 1px solid #EF9A9A; }
