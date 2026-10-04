@@ -356,3 +356,4 @@ class PicTicketController extends Controller
         if (!$canAccess) abort(403);
     }
 }
+
