@@ -37,6 +37,8 @@
                     'ticket.approved'   => 'Approved Ticket',
                     'ticket.overridden' => 'Overridden Ticket',
                     'ticket.resolved'   => 'Resolved Ticket',
+                    'ticket.sla_updated' => 'SLA Deadline Updated',
+                    'tickets.exported'   => 'Exported Tickets (CSV)',
                     'staff.created'     => 'Created Staff',
                     'staff.deleted'     => 'Deleted Staff',
                     'staff.updated'     => 'Updated Staff',

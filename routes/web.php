@@ -90,6 +90,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/tickets/{ticket}', [AdminTicketController::class, 'show'])->name('tickets.show');
         Route::post('/tickets/{ticket}/approve', [AdminTicketController::class, 'approve'])->name('tickets.approve');
         Route::post('/tickets/{ticket}/override', [AdminTicketController::class, 'override'])->name('tickets.override');
+        Route::put('/tickets/{ticket}/sla', [AdminTicketController::class, 'updateSla'])->name('tickets.update-sla')->middleware('throttle:10,1');
 
         Route::post('/sync-drive', [AdminTicketController::class, 'syncDrive'])->name('sync.drive')->middleware('throttle:3,60');
 

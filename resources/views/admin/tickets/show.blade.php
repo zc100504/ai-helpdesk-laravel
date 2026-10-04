@@ -317,6 +317,60 @@
                 </div>
             @endif
 
+            {{-- SLA — deadline shown/entered in Bali time (WITA); stored UTC --}}
+            @php
+                $wita = \App\Http\Controllers\Admin\AdminTicketController::LOCAL_TZ;
+                $slaLocked = in_array($ticket->status, \App\Services\SlaService::CLOSED_STATUSES, true);
+            @endphp
+            <div class="detail-card">
+                <h2>SLA</h2>
+                <div class="field-row">
+                    <div class="field-row-label">Status</div>
+                    <div class="field-row-value">@include('partials.sla-badge', ['ticket' => $ticket])</div>
+                </div>
+                <div class="field-row">
+                    <div class="field-row-label">Deadline</div>
+                    <div class="field-row-value">
+                        {{ $ticket->sla_deadline ? $ticket->sla_deadline->copy()->setTimezone($wita)->format('d M Y, H:i') . ' WITA' : '—' }}
+                    </div>
+                </div>
+
+                @if($slaLocked)
+                    <p class="field-hint sla-edit-note">Deadline is locked once a ticket is resolved or closed.</p>
+                @else
+                    <form method="POST" action="{{ route('admin.tickets.update-sla', $ticket) }}" class="sla-edit-form">
+                        @csrf
+                        @method('PUT')
+
+                        <div class="form-group">
+                            <label class="form-label" for="sla_deadline">New Deadline (WITA)</label>
+                            <input type="datetime-local" id="sla_deadline" name="sla_deadline"
+                                   class="form-input @error('sla_deadline') has-error @enderror"
+                                   value="{{ old('sla_deadline', $ticket->sla_deadline?->copy()->setTimezone($wita)->format('Y-m-d\TH:i')) }}"
+                                   min="{{ now($wita)->format('Y-m-d\TH:i') }}"
+                                   required>
+                            @error('sla_deadline') <div class="field-error">{{ $message }}</div> @enderror
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="sla_reason">Reason for Change</label>
+                            <input type="text" id="sla_reason" name="sla_reason"
+                                   class="form-input @error('sla_reason') has-error @enderror"
+                                   value="{{ old('sla_reason') }}"
+                                   placeholder="e.g. Extended due to public holiday"
+                                   maxlength="255" required>
+                            @error('sla_reason') <div class="field-error">{{ $message }}</div> @enderror
+                        </div>
+
+                        @if($prediction && $prediction->status === 'pending')
+                            <p class="field-hint sla-edit-note">Approving or overriding the AI recommendation will recalculate this deadline from the priority.</p>
+                        @endif
+
+                        <button type="submit" class="btn btn-secondary btn-block">Update SLA Deadline</button>
+                    </form>
+                @endif
+            </div>
+
         </div>
     </div>
 

@@ -6,6 +6,7 @@ use App\Models\MlPrediction;
 use App\Models\Ticket;
 use App\Services\NotificationService;
 use App\Services\SlaService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -22,6 +23,9 @@ class AdminTicketController extends Controller
     public const STATUSES    = ['open', 'in_progress', 'Ditangguhkan', 'resolved', 'closed'];
     public const PRIORITIES  = ['darurat', 'tinggi', 'sedang', 'rendah'];
     public const SLA_FILTERS = ['overdue', 'at_risk', 'on_track'];
+
+    // Admins enter / read SLA deadlines in Bali time (WITA)
+    public const LOCAL_TZ = 'Asia/Makassar';
 
     public function index(Request $request)
     {
@@ -361,6 +365,58 @@ class AdminTicketController extends Controller
                 ? ' Notified Sekretaris Desa.'
                 : '')
         );
+    }
+
+    /**
+     * Manually move a ticket's SLA deadline (e.g. public holiday), with a
+     * required reason for the audit log. The form sends local Bali time
+     * (WITA); the app stores UTC. Closed tickets are locked so their
+     * sla_breached outcome can't be rewritten after the fact. Note that a
+     * later approve/override recalculates the deadline from priority.
+     */
+    public function updateSla(Request $request, Ticket $ticket)
+    {
+        if (in_array($ticket->status, SlaService::CLOSED_STATUSES, true)) {
+            return back()->with('error', 'SLA deadline cannot be changed on a resolved or closed ticket.');
+        }
+
+        $validated = $request->validate([
+            'sla_deadline' => 'required|date_format:Y-m-d\TH:i',
+            'sla_reason'   => 'required|string|max:255',
+        ]);
+
+        $newDeadline = Carbon::createFromFormat('Y-m-d\TH:i', $validated['sla_deadline'], self::LOCAL_TZ)
+            ->utc();
+
+        if ($newDeadline->lte(now())) {
+            return back()->withInput()
+                ->withErrors(['sla_deadline' => 'The new deadline must be in the future.']);
+        }
+        if ($newDeadline->gt($ticket->created_at->copy()->addYear())) {
+            return back()->withInput()
+                ->withErrors(['sla_deadline' => 'The deadline cannot be more than a year after the ticket was submitted.']);
+        }
+
+        $oldDeadline = $ticket->sla_deadline;
+        if ($oldDeadline && $oldDeadline->equalTo($newDeadline)) {
+            return back()->with('success', 'SLA deadline unchanged.');
+        }
+
+        $ticket->update(['sla_deadline' => $newDeadline]);
+
+        AuditLog::log(
+            'ticket.sla_updated',
+            $ticket,
+            ['sla_deadline' => $oldDeadline?->toIso8601String()],
+            [
+                'sla_deadline' => $newDeadline->toIso8601String(),
+                'reason'       => strip_tags($validated['sla_reason']),
+            ]
+        );
+
+        return back()->with('success',
+            'SLA deadline updated to ' .
+            $newDeadline->copy()->setTimezone(self::LOCAL_TZ)->format('d M Y, H:i') . ' WITA.');
     }
 
     public function syncDrive()
