@@ -39,6 +39,10 @@
         .form-input:focus { border-color: var(--forest); box-shadow: 0 0 0 3px rgba(26,71,49,0.12); }
         .form-input.has-error { border-color: var(--danger); }
         .alert-error { background: var(--danger-bg); border: 1px solid #FCA5A5; color: #991B1B; border-radius: var(--radius-md); padding: 12px 14px; font-size: 13px; margin-bottom: 18px; }
+        .alert-success { background: var(--success-bg); border: 1px solid #86EFAC; color: #166534; border-radius: var(--radius-md); padding: 12px 14px; font-size: 13px; margin-bottom: 18px; }
+        .forgot-password-link { text-align: right; margin: -8px 0 18px; font-size: 13px; }
+        .forgot-password-link a { color: var(--forest); font-weight: 600; text-decoration: none; }
+        .forgot-password-link a:hover { text-decoration: underline; }
 
         .submit-btn {
             width: 100%; height: 48px; background: var(--forest); color: #fff; border: none; border-radius: var(--radius-lg);
@@ -105,6 +109,10 @@
                     <div class="alert-error">{{ $errors->first() }}</div>
                 @endif
 
+                @if (session('success'))
+                    <div class="alert-success">{{ session('success') }}</div>
+                @endif
+
                 <form method="POST" action="{{ route('login') }}" novalidate>
                     @csrf
                     <div class="form-group">
@@ -118,6 +126,9 @@
                         <label class="form-label" for="password" data-en="Password" data-id="Kata Laluan">Password</label>
                         <input type="password" id="password" name="password" class="form-input {{ $errors->has('password') ? 'has-error' : '' }}"
                                placeholder="••••••••" autocomplete="current-password" required>
+                    </div>
+                    <div class="forgot-password-link">
+                        <a href="{{ route('password.forgot') }}" data-en="Forgot password?" data-id="Lupa password?">Lupa password?</a>
                     </div>
                     <button type="submit" class="submit-btn" data-en="Log In" data-id="Log Masuk">Log In</button>
                 </form>

@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LanguageController;
@@ -38,6 +39,20 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register']);
+});
+
+// Forgot password (phone OR email) — no login required
+Route::middleware('guest')->group(function () {
+    Route::get('/forgot-password', [PasswordResetController::class, 'showForgotForm'])
+        ->name('password.forgot');
+    Route::post('/forgot-password', [PasswordResetController::class, 'sendResetToken'])
+        ->name('password.forgot.send')
+        ->middleware('throttle:5,1');
+    Route::get('/reset-password', [PasswordResetController::class, 'showResetForm'])
+        ->name('password.reset.form');
+    Route::post('/reset-password', [PasswordResetController::class, 'resetPassword'])
+        ->name('password.reset.submit')
+        ->middleware('throttle:5,1');
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])
