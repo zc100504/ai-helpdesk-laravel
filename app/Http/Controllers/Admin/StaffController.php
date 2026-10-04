@@ -7,13 +7,14 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class StaffController extends Controller
 {
     // Department list shared by create + edit (dropdown and validation)
-    private const DEPARTMENTS = [
+    public const DEPARTMENTS = [
         'Kasi Pelayanan',
         'Kasi Kesejahteraan',
         'Kasi Pemerintahan',
@@ -27,7 +28,7 @@ class StaffController extends Controller
         'kepala_desa',
     ];
 
-    private const KEPALA_DEPARTMENT = 'Kepala Desa';
+    public const KEPALA_DEPARTMENT = 'Kepala Desa';
 
     public function index()
     {
@@ -179,6 +180,39 @@ class StaffController extends Controller
                     ? " Now in {$user->department} — their ticket queue has changed."
                     : '') .
                 ($passwordChanged ? ' Password changed; they have been signed out.' : ''));
+    }
+
+    /**
+     * Admin-set password, e.g. for phone-only accounts that can't use the
+     * email-based forgot password flow. Separate error bag so its errors
+     * don't show on the main edit form's password field.
+     */
+    public function resetPassword(Request $request, User $user)
+    {
+        $this->ensureStaff($user);
+
+        $request->validateWithBag('resetPassword', [
+            'password' => 'required|string|min:8|confirmed',
+        ]);
+
+        $user->password = $request->password; // 'hashed' cast hashes it
+        // Rotating the remember token kills "remember me" cookies too
+        $user->setRememberToken(Str::random(60));
+        $user->save();
+
+        // Sign them out everywhere
+        DB::table('sessions')->where('user_id', $user->id)->delete();
+
+        AuditLog::log(
+            'staff.password_reset',
+            $user,
+            [],
+            ['reset_by' => auth()->user()->name]
+        );
+
+        return back()->with('success',
+            "Password for {$user->name} has been reset successfully. "
+            . 'They have been signed out of all devices.');
     }
 
     // ── Helpers ──────────────────────────────

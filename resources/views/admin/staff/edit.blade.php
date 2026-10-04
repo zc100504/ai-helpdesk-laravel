@@ -22,6 +22,13 @@
         <h1>Edit Staff — {{ $user->name }}</h1>
     </div>
 
+    @if (session('success'))
+        <div class="alert alert-success" style="max-width: 560px;">
+            <span>✅</span>
+            <span>{{ session('success') }}</span>
+        </div>
+    @endif
+
     <div class="detail-card" style="max-width: 560px;">
         <div class="alert alert-info">
             <span>ℹ️</span>
@@ -118,6 +125,32 @@
                 <button type="submit" class="btn btn-primary">Save Changes</button>
                 <a href="{{ route('admin.staff.index') }}" style="font-size:13px; font-weight:700; color:var(--text-secondary); text-decoration:none;">Cancel</a>
             </div>
+        </form>
+    </div>
+
+    {{-- ── Admin password reset (phone-only accounts / forgotten passwords) ── --}}
+    <div class="detail-card" style="max-width: 560px; margin-top: 20px;">
+        <h2>Reset Password</h2>
+        <p class="field-hint">
+            Use this to reset the password for phone-only accounts or forgotten passwords.
+            They will be signed out of all devices.
+        </p>
+        <form method="POST" action="{{ route('admin.staff.reset-password', $user) }}"
+              onsubmit="return confirm(@js('Reset password for ' . $user->name . '?'))">
+            @csrf
+            <div class="form-group">
+                <label class="form-label" for="reset_password">New Password</label>
+                <input type="password" id="reset_password" name="password"
+                       class="form-input {{ $errors->resetPassword->has('password') ? 'has-error' : '' }}"
+                       minlength="8" autocomplete="new-password" required>
+                @error('password', 'resetPassword') <div class="field-error">{{ $message }}</div> @enderror
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="reset_password_confirmation">Confirm Password</label>
+                <input type="password" id="reset_password_confirmation" name="password_confirmation"
+                       class="form-input" minlength="8" autocomplete="new-password" required>
+            </div>
+            <button type="submit" class="btn btn-warning">Reset Password</button>
         </form>
     </div>
 

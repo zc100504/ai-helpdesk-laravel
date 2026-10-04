@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminCreateTicketController;
 use App\Http\Controllers\Admin\AdminMlController;
 use App\Http\Controllers\Admin\AdminTicketController;
+use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
 use App\Http\Controllers\Admin\StaffController;
@@ -69,6 +71,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
 
         Route::get('/tickets', [AdminTicketController::class, 'index'])->name('tickets.index');
+        // Walk-in tickets — must stay above /tickets/{ticket} or "create-walkin" is taken as a ticket id
+        Route::get('/tickets/create-walkin', [AdminCreateTicketController::class, 'create'])->name('tickets.create-walkin');
+        Route::post('/tickets/create-walkin', [AdminCreateTicketController::class, 'store'])->name('tickets.store-walkin')->middleware('throttle:10,1');
         Route::get('/tickets/{ticket}', [AdminTicketController::class, 'show'])->name('tickets.show');
         Route::post('/tickets/{ticket}/approve', [AdminTicketController::class, 'approve'])->name('tickets.approve');
         Route::post('/tickets/{ticket}/override', [AdminTicketController::class, 'override'])->name('tickets.override');
@@ -81,6 +86,14 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::delete('/staff/{user}', [StaffController::class, 'destroy'])->name('staff.destroy');
         Route::get('/staff/{user}/edit', [StaffController::class, 'edit'])->name('staff.edit');
         Route::put('/staff/{user}', [StaffController::class, 'update'])->name('staff.update');
+        Route::post('/staff/{user}/reset-password', [StaffController::class, 'resetPassword'])->name('staff.reset-password');
+
+        // All accounts (villager, pic, kepala_desa, admin) — roles not editable here
+        Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
+        Route::get('/users/{user}/edit', [AdminUserController::class, 'edit'])->name('users.edit');
+        Route::put('/users/{user}', [AdminUserController::class, 'update'])->name('users.update');
+        Route::post('/users/{user}/reset-password', [AdminUserController::class, 'resetPassword'])->name('users.reset-password');
+        Route::delete('/users/{user}', [AdminUserController::class, 'destroy'])->name('users.destroy');
 
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit.index');
 

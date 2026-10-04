@@ -19,6 +19,7 @@ class Ticket extends Model
         'rating', 'rating_comment', 'rated_at',
         'drive_resolution_link', 'drive_resolution_file_id',
         'kb_synced_at',
+        'source', 'created_by_admin',
     ];
 
     protected $casts = [

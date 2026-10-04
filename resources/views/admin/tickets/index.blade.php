@@ -35,6 +35,10 @@
             <h1>Support Tickets</h1>
             <p class="page-subtitle">{{ $statusCounts['all'] }} tiket keseluruhan</p>
         </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <a href="{{ route('admin.tickets.create-walkin') }}" class="btn btn-primary">
+            + Create Walk-in Ticket
+        </a>
         <form method="POST"
               action="{{ route('admin.sync.drive') }}"
               style="display:inline">
@@ -47,6 +51,7 @@
                 Sync Knowledge Base
             </button>
         </form>
+        </div>
     </div>
 
     {{-- ── Analytics Cards ── --}}

@@ -30,6 +30,9 @@
 .btn-secondary { background: #fff; color: var(--forest); border: 1.5px solid var(--forest-mid); padding: 8.5px 18.5px; }
 .btn-secondary:hover:not(:disabled) { background: var(--forest); color: #fff; }
 
+.btn-warning { background: var(--gold); color: var(--forest-deep); }
+.btn-warning:hover:not(:disabled) { background: var(--gold-light); }
+
 .btn-block { width: 100%; }
 
 /* ── Form elements ─────────────────────────────────────────────────────── */
@@ -163,6 +166,8 @@
 /* Staff role badges */
 .badge-role-kepala_desa { background: var(--forest); color: #fff; }
 .badge-role-pic         { background: var(--gold-pale); color: var(--text-gold); }
+.badge-role-admin       { background: var(--forest-deep); color: var(--gold-light); }
+.badge-role-villager    { background: var(--sage); color: var(--forest); }
 
 /* ── Admin shell: navbar + page header ────────────────────────────────── */
 
@@ -1050,6 +1055,11 @@
 /* ── Staff table actions (Edit + Remove side by side) ── */
 .staff-actions { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
 .staff-actions form { margin: 0; }
+
+/* ── User management search (admin/users) ─────────────────────────────── */
+.user-search { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.user-search-input { cursor: text; background-image: none; padding: 0 14px; min-width: 220px; }
+.user-search-btn { height: 36px; padding: 0 16px; border-radius: var(--radius-full); }
 
 /* ── SLA ── */
 /* Used with .badge: <span class="badge sla-overdue"><span class="badge-dot"></span>…</span> */

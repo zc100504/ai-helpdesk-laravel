@@ -22,6 +22,12 @@
             <span>{{ session('success') }}</span>
         </div>
     @endif
+    @if (session('info'))
+        <div class="alert alert-info">
+            <span>ℹ️</span>
+            <span>{{ session('info') }}</span>
+        </div>
+    @endif
     @if (session('error'))
         <div class="alert alert-error">
             <span>⚠️</span>
