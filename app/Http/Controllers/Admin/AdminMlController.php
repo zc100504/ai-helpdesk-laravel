@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Ticket;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -67,6 +68,8 @@ class AdminMlController extends Controller
 
         $jobId = $data['job_id'] ?? null;
         AuditLog::log('ml.retrain_started', null, [], ['job_id' => $jobId]);
+        // Other admins (the one who clicked is skipped)
+        NotificationService::onRetrainTriggered(NotificationService::labelledTicketCount(), 'manual');
 
         return back()->with([
             'success' => 'Retraining started in the background.',

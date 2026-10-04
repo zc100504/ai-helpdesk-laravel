@@ -235,3 +235,42 @@ body {
 .stagger > *:nth-child(4) { animation-delay: 0.20s; }
 .stagger > *:nth-child(5) { animation-delay: 0.25s; }
 .stagger > *:nth-child(6) { animation-delay: 0.30s; }
+
+/* ── Notification bell (partials/notif-bell) — admin, PIC + villager pages ── */
+.notif-bell { position: relative; display: inline-flex; }
+.bell-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    text-decoration: none;
+    font-size: 18px;
+    line-height: 1;
+    transition: background 0.15s;
+}
+.bell-btn:hover { background: rgba(255,255,255,0.12); }
+.bell-btn:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 2px; }
+.notif-bell-dark .bell-btn:hover { background: rgba(0,0,0,0.05); }
+.bell-badge {
+    position: absolute;
+    top: 0;
+    right: 0;
+    background: #EF4444;
+    color: #fff;
+    font-family: var(--font-body);
+    font-size: 10px;
+    font-weight: 700;
+    min-width: 18px;
+    height: 18px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+    border: 2px solid #fff;
+    line-height: 1;
+}
+.bell-badge[hidden] { display: none; }

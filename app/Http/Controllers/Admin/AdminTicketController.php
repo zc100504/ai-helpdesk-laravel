@@ -4,6 +4,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\MlPrediction;
 use App\Models\Ticket;
+use App\Services\NotificationService;
 use App\Services\SlaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -160,6 +161,9 @@ class AdminTicketController extends Controller
             ['status' => 'in_progress', 'ml_status' => 'approved', 'escalated_to' => $escalation]
         );
 
+        // PIC dept, escalation recipient (Kepala Desa / Sekretaris Desa), villager
+        NotificationService::onTicketApproved($ticket);
+
         $this->checkAutoRetrain();
 
         return back()->with('success',
@@ -207,6 +211,9 @@ class AdminTicketController extends Controller
             $oldPrediction,
             $validated
         );
+
+        // Same recipients as approve, using the overridden PIC/priority
+        NotificationService::onTicketApproved($ticket);
 
         $this->checkAutoRetrain();
 
@@ -304,6 +311,7 @@ class AdminTicketController extends Controller
             }
 
             Cache::forever(self::AUTO_RETRAIN_CACHE_KEY, $reached);
+            NotificationService::onRetrainTriggered($total, 'auto');
             AuditLog::log('ml.retrain_auto', null, [], [
                 'threshold'     => $reached,
                 'total_tickets' => $total,

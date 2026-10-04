@@ -13,16 +13,20 @@
         <span style="display:flex"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-home"/></svg></span>
         <span style="font-weight:700;font-size:15px">PIC Panel</span>
     </div>
+    <div style="display:flex;align-items:center;gap:6px">
+    @include('partials.notif-bell')
     <div class="admin-hamburger" onclick="toggleAdminSidebar()" aria-label="Toggle menu">
         <span></span>
         <span></span>
         <span></span>
     </div>
+    </div>
 </div>
 <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleAdminSidebar()"></div>
 
 <aside class="admin-sidebar batik-pattern">
-    <div class="sidebar-logo">
+    <div class="sidebar-logo" style="position:relative">
+        <div style="position:absolute;top:18px;right:14px">@include('partials.notif-bell')</div>
         <div style="display:flex"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-home"/></svg></div>
         <div style="font-weight:700;font-size:15px;margin-top:4px">Desa Punggul</div>
         <div style="font-size:12px;opacity:0.6;margin-top:2px">PIC Panel</div>

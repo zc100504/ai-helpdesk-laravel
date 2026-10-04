@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\MlPrediction;
 use App\Models\Ticket;
+use App\Services\NotificationService;
 use App\Services\SlaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -83,6 +84,9 @@ class AdminCreateTicketController extends Controller
         // Override, else ML prediction, else sedang (SlaService::priorityOf)
         $ticket->setRelation('mlPrediction', $prediction);
         $ticket->update(['sla_deadline' => SlaService::deadlineFor($ticket)]);
+
+        // PIC department + other admins (the creating admin is skipped)
+        NotificationService::onTicketCreated($ticket);
 
         AuditLog::log(
             'ticket.walkin_created',

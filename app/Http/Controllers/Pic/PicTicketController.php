@@ -2,6 +2,7 @@
 namespace App\Http\Controllers\Pic;
 use App\Http\Controllers\Controller;
 use App\Models\Ticket;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -153,6 +154,7 @@ class PicTicketController extends Controller
         );
 
         $this->syncResolution($ticket);
+        NotificationService::onTicketResolved($ticket);
 
         return back()->with('success',
             'Ticket marked as resolved.');
@@ -183,6 +185,7 @@ class PicTicketController extends Controller
 
         if ($validated['status'] === 'resolved') {
             $this->syncResolution($ticket);
+            NotificationService::onTicketResolved($ticket);
         }
 
         return back()->with('success',

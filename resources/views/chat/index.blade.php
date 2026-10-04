@@ -544,6 +544,7 @@
             </div>
         </div>
         <div class="header-right">
+            @include('partials.notif-bell')
             @include('partials.lang-toggle')
             <span class="village-badge"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-2px;margin-right:3px"><use href="#icon-home"/></svg>DESA PUNGGUL</span>
             <a href="{{ route('chat.reset') }}" class="new-chat-btn">+ Baru</a>

@@ -224,6 +224,7 @@
         Desa Punggul
     </a>
     <div class="nav-actions">
+        @include('partials.notif-bell')
         @include('partials.lang-toggle')
         <a href="{{ route('chat.index') }}" class="btn-text">← <x-t en="Back to Chat" id="Kembali ke Chat" /></a>
         <form method="POST" action="{{ route('logout') }}">
