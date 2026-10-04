@@ -83,6 +83,9 @@ Route::middleware(['auth', 'role:pic,kepala_desa'])
         Route::get('/tickets/{ticket}', [PicTicketController::class, 'show'])->name('tickets.show');
         Route::post('/tickets/{ticket}/resolve', [PicTicketController::class, 'resolve'])->name('tickets.resolve');
         Route::post('/tickets/{ticket}/status', [PicTicketController::class, 'updateStatus'])->name('tickets.status');
+        Route::post('/tickets/{ticket}/ai-reply', [PicTicketController::class, 'generateReply'])
+            ->name('tickets.ai-reply')
+            ->middleware('throttle:10,1');
     });
 
 Route::middleware(['auth', 'role:villager'])

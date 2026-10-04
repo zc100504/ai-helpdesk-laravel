@@ -1087,3 +1087,87 @@
 }
 .pic-rating strong { color: var(--text-primary); }
 .pic-rating .star  { color: var(--gold); }
+
+/* ── AI reply generator (PIC ticket detail) ── */
+.ai-reply-section {
+    background: linear-gradient(135deg, #F0F9FF 0%, #E0F2FE 100%);
+    border: 1px solid #BAE6FD;
+    border-radius: 10px;
+    padding: 20px;
+    margin-top: 20px;
+}
+.ai-reply-section h3 {
+    color: #0369A1;
+    margin-bottom: 15px;
+    font-size: 15px;
+}
+.btn-ai {
+    background: linear-gradient(135deg, #7C3AED, #4F46E5);
+    color: white;
+    border: none;
+    padding: 8px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 13px;
+    transition: opacity 0.2s;
+}
+.btn-ai:hover { opacity: 0.9; }
+.btn-ai:disabled { opacity: 0.5; cursor: wait; }
+
+.sentiment-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    margin: 10px 0;
+}
+.sentiment-sangat_marah { background: #FEE2E2; color: #991B1B; }
+.sentiment-kecewa       { background: #FEF3C7; color: #92400E; }
+.sentiment-netral       { background: #F3F4F6; color: #374151; }
+.sentiment-sopan        { background: #D1FAE5; color: #065F46; }
+.sentiment-sangat_sopan { background: #DBEAFE; color: #1E40AF; }
+
+.tone-note {
+    font-size: 12px;
+    color: #6B7280;
+    font-style: italic;
+    margin-bottom: 10px;
+}
+.reply-textarea {
+    width: 100%;
+    margin-top: 6px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    border-radius: 6px;
+    border: 1px solid #D1D5DB;
+    padding: 10px;
+    resize: vertical;
+}
+.reply-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+}
+.reply-loading {
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    font-size: 13px;
+    color: #0369A1;
+}
+.ai-reply-section .alert { margin-top: 12px; margin-bottom: 0; }
+.spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid #BAE6FD;
+    border-top-color: #0369A1;
+    border-radius: 50%;
+    display: inline-block;
+    animation: ai-spin 0.8s linear infinite;
+}
+@keyframes ai-spin { to { transform: rotate(360deg); } }

@@ -3,6 +3,8 @@ namespace App\Http\Controllers\Pic;
 use App\Http\Controllers\Controller;
 use App\Models\Ticket;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class PicTicketController extends Controller
 {
@@ -179,6 +181,66 @@ class PicTicketController extends Controller
 
         return back()->with('success',
             'Status updated.');
+    }
+
+    /**
+     * AI reply draft + sentiment for a ticket (Python POST /ai-reply).
+     * Returns JSON for the AI Reply Generator on the PIC detail page;
+     * nothing is saved — the PIC copies the draft into the resolve form.
+     */
+    public function generateReply(Request $request,
+                                  Ticket $ticket)
+    {
+        // Only the assigned PIC department can reply
+        $this->authorizeTicket($ticket);
+
+        $request->validate([
+            'resolution_note' => 'nullable|string|max:2000',
+        ]);
+
+        $prediction = $ticket->mlPrediction;
+
+        try {
+            $ragUrl = rtrim(env('RAG_SERVICE_URL', 'http://127.0.0.1:8001'), '/');
+
+            $response = Http::timeout(30)
+                ->post($ragUrl . '/ai-reply', [
+                    'ticket_description' => trim(
+                        $ticket->subject . "\n\n" . $ticket->description),
+                    'category' => $prediction?->admin_category
+                               ?? $prediction?->predicted_category
+                               ?? 'Umum',
+                    'priority' => $prediction?->admin_priority
+                               ?? $prediction?->predicted_priority
+                               ?? 'sedang',
+                    'resolution_note' => $request->input('resolution_note') ?? '',
+                    'language' => session('locale', 'id'),
+                ]);
+
+            if ($response->successful()) {
+                return response()->json($response->json());
+            }
+
+            Log::warning('AI reply failed', [
+                'ticket_id' => $ticket->id,
+                'status'    => $response->status(),
+                'body'      => $response->json('error'),
+            ]);
+
+            return response()->json([
+                'error' => 'AI service unavailable'
+            ], 503);
+
+        } catch (\Exception $e) {
+            Log::error('AI reply exception', [
+                'ticket_id' => $ticket->id,
+                'error'     => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'error' => 'AI service unavailable'
+            ], 503);
+        }
     }
 
     private function authorizeTicket(Ticket $ticket)

@@ -117,6 +117,78 @@
                 </div>
             </div>
 
+            {{-- AI reply generator (sentiment + tone-matched draft) --}}
+            @if($ticket->status !== 'resolved')
+                <div class="ai-reply-section">
+                    <h3>✨ AI Reply Generator</h3>
+
+                    {{-- Optional resolution note for context --}}
+                    <div class="form-group">
+                        <label class="form-label" for="resolution-context">
+                            Resolution note (optional context for AI)
+                        </label>
+                        <textarea id="resolution-context"
+                                  rows="2"
+                                  maxlength="2000"
+                                  placeholder="e.g. Pipa sudah diperbaiki hari ini..."
+                                  class="form-input"></textarea>
+                    </div>
+
+                    <button type="button"
+                            id="generate-reply-btn"
+                            class="btn-ai"
+                            onclick="generateAiReply()">
+                        ✨ Generate AI Reply
+                    </button>
+
+                    {{-- Sentiment result --}}
+                    <div id="sentiment-result"
+                         class="sentiment-badge"
+                         style="display:none"></div>
+
+                    {{-- Loading state --}}
+                    <div id="reply-loading" class="reply-loading" style="display:none">
+                        <span class="spinner"></span>
+                        Analysing complaint and generating reply...
+                    </div>
+
+                    {{-- Error state --}}
+                    <div id="reply-error"
+                         class="alert alert-error"
+                         style="display:none"></div>
+
+                    {{-- Generated reply --}}
+                    <div id="reply-output" style="display:none">
+                        <div class="tone-note" id="tone-note"></div>
+
+                        <label class="form-label" for="reply-id">Reply in Indonesian:</label>
+                        <textarea id="reply-id"
+                                  class="form-input reply-textarea"
+                                  rows="4"></textarea>
+
+                        <div id="reply-en-section" style="display:none">
+                            <label class="form-label" for="reply-en">Reply in English:</label>
+                            <textarea id="reply-en"
+                                      class="form-input reply-textarea"
+                                      rows="4"></textarea>
+                        </div>
+
+                        <div class="reply-actions">
+                            <button type="button"
+                                    class="btn btn-primary"
+                                    onclick="sendReply()">
+                                📤 Use This Reply
+                            </button>
+                            <button type="button"
+                                    class="btn btn-secondary"
+                                    onclick="regenerateReply()">
+                                🔄 Regenerate
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             {{-- Resolution summary --}}
             @if($ticket->status === 'resolved')
                 <div class="resolution-card">
@@ -222,5 +294,88 @@
     </div>
     </main>
 </div>
+
+@if($ticket->status !== 'resolved')
+<script>
+const AI_REPLY_URL = @json(route('pic.tickets.ai-reply', $ticket));
+const CSRF_TOKEN   = @json(csrf_token());
+
+async function generateAiReply() {
+    const btn       = document.getElementById('generate-reply-btn');
+    const loading   = document.getElementById('reply-loading');
+    const output    = document.getElementById('reply-output');
+    const error     = document.getElementById('reply-error');
+    const sentiment = document.getElementById('sentiment-result');
+
+    btn.disabled = true;
+    loading.style.display   = 'flex';
+    output.style.display    = 'none';
+    error.style.display     = 'none';
+    sentiment.style.display = 'none';
+
+    const context = document.getElementById('resolution-context').value;
+
+    try {
+        const response = await fetch(AI_REPLY_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': CSRF_TOKEN,
+            },
+            body: JSON.stringify({ resolution_note: context }),
+        });
+
+        let data = {};
+        try { data = await response.json(); } catch (_) {}
+
+        if (response.status === 429) {
+            throw new Error('Too many requests — please wait a minute and try again.');
+        }
+        if (!response.ok || data.error) {
+            throw new Error(data.error || data.message || 'Failed to generate reply');
+        }
+
+        // Sentiment badge (textContent — never inject model output as HTML)
+        sentiment.textContent   = data.sentiment_emoji + ' ' + data.sentiment_label;
+        sentiment.className     = 'sentiment-badge sentiment-' + data.sentiment;
+        sentiment.style.display = 'inline-flex';
+
+        document.getElementById('tone-note').textContent = data.tone_note || '';
+        document.getElementById('reply-id').value = data.reply_id || '';
+
+        const enSection = document.getElementById('reply-en-section');
+        document.getElementById('reply-en').value = data.reply_en || '';
+        enSection.style.display = data.reply_en ? 'block' : 'none';
+
+        output.style.display = 'block';
+
+    } catch (err) {
+        error.textContent   = '❌ ' + err.message;
+        error.style.display = 'block';
+    } finally {
+        btn.disabled = false;
+        loading.style.display = 'none';
+    }
+}
+
+function regenerateReply() {
+    generateAiReply();
+}
+
+// Copy the draft into the existing resolve form's notes field
+function sendReply() {
+    const reply = document.getElementById('reply-id').value.trim();
+    if (!reply) return;
+
+    const resolutionField = document.querySelector('textarea[name="resolution_notes"]');
+    if (resolutionField) {
+        resolutionField.value = reply;
+        resolutionField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        resolutionField.focus();
+    }
+}
+</script>
+@endif
 </body>
 </html>
