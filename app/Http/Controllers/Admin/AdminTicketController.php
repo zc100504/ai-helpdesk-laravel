@@ -18,26 +18,25 @@ class AdminTicketController extends Controller
     private const AUTO_RETRAIN_THRESHOLDS = [50, 100, 200, 500, 1000];
     private const AUTO_RETRAIN_CACHE_KEY  = 'ml.auto_retrain_threshold';
 
+    // Filter dropdown values (keys are what the query string carries)
+    public const STATUSES    = ['open', 'in_progress', 'Ditangguhkan', 'resolved', 'closed'];
+    public const PRIORITIES  = ['darurat', 'tinggi', 'sedang', 'rendah'];
+    public const SLA_FILTERS = ['overdue', 'at_risk', 'on_track'];
+
     public function index(Request $request)
     {
-        $query = Ticket::with('mlPrediction')
-                       ->latest();
+        $filters = $this->filtersFrom($request);
 
-        // Filter by status if provided
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
+        $tickets = $this->filteredQuery($filters)
+                        ->paginate(20)
+                        ->withQueryString();
 
-        // Filter by priority if provided
-        if ($request->filled('priority')) {
-            $query->whereHas('mlPrediction', function($q) use ($request) {
-                $q->where('predicted_priority', $request->priority)
-                  ->orWhere('admin_priority', $request->priority);
-            });
-        }
-
-        $tickets = $query->paginate(20)
-                         ->withQueryString();
+        // Effective categories (admin override, else ML) for the dropdown
+        $categories = MlPrediction::selectRaw('DISTINCT COALESCE(admin_category, predicted_category) AS cat')
+            ->pluck('cat')
+            ->filter()
+            ->sort()
+            ->values();
 
         // ── Analytics ──────────────────────────
 
@@ -113,8 +112,144 @@ class AdminTicketController extends Controller
             'thisMonthCount',
             'slaMetrics',
             'ratingData',
-            'openCount'
+            'openCount',
+            'filters',
+            'categories'
         ));
+    }
+
+    /**
+     * Download the tickets matching the dashboard's current filters as CSV.
+     * Streams in chunks of 200 via lazy() (unlike cursor() it still
+     * eager-loads mlPrediction), so a large export isn't held in memory.
+     */
+    public function export(Request $request)
+    {
+        $filters = $this->filtersFrom($request);
+        $query   = $this->filteredQuery($filters);
+
+        AuditLog::log('tickets.exported', null, [], array_filter($filters));
+
+        $filename = 'tickets_' . now()->format('Y-m-d_His') . '.csv';
+        $date = fn ($value) => $value ? $value->format('Y-m-d H:i') : '';
+
+        return response()->streamDownload(function () use ($query, $date) {
+            $handle = fopen('php://output', 'w');
+
+            // UTF-8 BOM so Excel shows Indonesian characters correctly
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            fputcsv($handle, [
+                'ID', 'Subject', 'Description',
+                'Villager Name', 'Phone', 'Email',
+                'Status', 'Priority', 'Category', 'PIC Department',
+                'ML Status', 'Source',
+                'SLA Deadline', 'SLA Status', 'SLA Breached',
+                'Rating', 'Created At', 'Resolved At',
+            ]);
+
+            foreach ($query->lazy(200) as $ticket) {
+                $pred = $ticket->mlPrediction;
+
+                fputcsv($handle, array_map([$this, 'csvSafe'], [
+                    $ticket->id,
+                    $ticket->subject,
+                    $ticket->description,
+                    $ticket->user_name,
+                    $ticket->user_phone,
+                    $ticket->user_email,
+                    $ticket->status,
+                    SlaService::priorityOf($ticket) ?? '',
+                    $pred?->admin_category ?? $pred?->predicted_category ?? '',
+                    $pred?->admin_pic ?? $pred?->predicted_pic ?? '',
+                    $pred?->status ?? '',
+                    $ticket->source ?? 'online',
+                    $date($ticket->sla_deadline),
+                    SlaService::getStatus($ticket),
+                    $ticket->sla_breached ? 'yes' : 'no',
+                    $ticket->rating ?? '',
+                    $date($ticket->created_at),
+                    $date($ticket->resolved_at),
+                ]));
+            }
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type'  => 'text/csv; charset=UTF-8',
+            'Cache-Control' => 'no-store',
+        ]);
+    }
+
+    /** Normalised dashboard filters; unknown dropdown values are dropped. */
+    private function filtersFrom(Request $request): array
+    {
+        $date = fn (string $key) =>
+            preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query($key)) ? $request->query($key) : '';
+        $oneOf = fn (string $key, array $allowed) =>
+            in_array($request->query($key), $allowed, true) ? $request->query($key) : '';
+
+        return [
+            'search'    => trim(mb_substr((string) $request->query('search', ''), 0, 100)),
+            'status'    => $oneOf('status', self::STATUSES),
+            'priority'  => $oneOf('priority', self::PRIORITIES),
+            'category'  => trim(mb_substr((string) $request->query('category', ''), 0, 100)),
+            'sla'       => $oneOf('sla', self::SLA_FILTERS),
+            'date_from' => $date('date_from'),
+            'date_to'   => $date('date_to'),
+        ];
+    }
+
+    /**
+     * Ticket query for the given filters — shared by index() and export()
+     * so the CSV always matches what the admin sees. Priority/category use
+     * the effective value (admin override, else ML prediction) and the SLA
+     * filter uses the Ticket SLA scopes, so it all stays in SQL.
+     */
+    private function filteredQuery(array $f)
+    {
+        $effective = fn (string $field, string $value) => fn ($q) =>
+            $q->whereRaw("COALESCE(admin_{$field}, predicted_{$field}) = ?", [$value]);
+
+        return Ticket::with('mlPrediction')
+            ->when($f['search'] !== '', function ($q) use ($f) {
+                $like = '%' . addcslashes($f['search'], '%_\\') . '%';
+                $id   = ltrim($f['search'], '#');
+                $q->where(fn ($q2) => $q2
+                    ->where('subject', 'ilike', $like)
+                    ->orWhere('description', 'ilike', $like)
+                    ->orWhere('user_name', 'ilike', $like)
+                    ->orWhere('user_phone', 'ilike', $like)
+                    ->orWhere('user_email', 'ilike', $like)
+                    ->when(ctype_digit($id) && strlen($id) <= 9, fn ($q3) => $q3->orWhere('id', (int) $id)));
+            })
+            ->when($f['status'], fn ($q) => $q->where('status', $f['status']))
+            ->when($f['priority'], fn ($q) => $q->whereHas('mlPrediction', $effective('priority', $f['priority'])))
+            ->when($f['category'], fn ($q) => $q->whereHas('mlPrediction', $effective('category', $f['category'])))
+            ->when($f['sla'] === 'overdue', fn ($q) => $q->slaOverdue())
+            ->when($f['sla'] === 'at_risk', fn ($q) => $q->slaAtRisk())
+            ->when($f['sla'] === 'on_track', fn ($q) => $q
+                ->whereNotIn('status', SlaService::CLOSED_STATUSES)
+                ->where('sla_deadline', '>=', now())
+                ->whereRaw(
+                    'now() < created_at + (sla_deadline - created_at) * ?',
+                    [1 - SlaService::AT_RISK_FRACTION]
+                ))
+            ->when($f['date_from'], fn ($q) => $q->whereDate('created_at', '>=', $f['date_from']))
+            ->when($f['date_to'], fn ($q) => $q->whereDate('created_at', '<=', $f['date_to']))
+            ->latest();
+    }
+
+    /**
+     * Neutralise CSV/formula injection: a cell starting with = + - @ (or
+     * tab/CR) would run as a formula in Excel, and villagers control the
+     * subject/description/name text.
+     */
+    private function csvSafe($value)
+    {
+        if (is_string($value) && $value !== '' && str_contains("=+-@\t\r", $value[0])) {
+            return "'" . $value;
+        }
+        return $value;
     }
 
     public function show(Ticket $ticket)

@@ -85,6 +85,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // Walk-in tickets — must stay above /tickets/{ticket} or "create-walkin" is taken as a ticket id
         Route::get('/tickets/create-walkin', [AdminCreateTicketController::class, 'create'])->name('tickets.create-walkin');
         Route::post('/tickets/create-walkin', [AdminCreateTicketController::class, 'store'])->name('tickets.store-walkin')->middleware('throttle:10,1');
+        // CSV export of the filtered dashboard — also above /tickets/{ticket}
+        Route::get('/tickets/export', [AdminTicketController::class, 'export'])->name('tickets.export')->middleware('throttle:10,1');
         Route::get('/tickets/{ticket}', [AdminTicketController::class, 'show'])->name('tickets.show');
         Route::post('/tickets/{ticket}/approve', [AdminTicketController::class, 'approve'])->name('tickets.approve');
         Route::post('/tickets/{ticket}/override', [AdminTicketController::class, 'override'])->name('tickets.override');

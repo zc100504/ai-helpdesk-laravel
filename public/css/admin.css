@@ -1061,6 +1061,29 @@
 .user-search-input { cursor: text; background-image: none; padding: 0 14px; min-width: 220px; }
 .user-search-btn { height: 36px; padding: 0 16px; border-radius: var(--radius-full); }
 
+/* ── Ticket queue search + filters (admin/tickets) ───────────────────── */
+.queue-filters { display: flex; flex-direction: column; gap: 10px; margin: -6px 0 14px; }
+.queue-search { display: flex; align-items: center; gap: 8px; }
+.queue-search-input { flex: 1; max-width: 420px; }
+.queue-filter-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.queue-date { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.queue-date .filter-select { min-width: 0; padding: 0 12px; background-image: none; cursor: text; }
+.export-btn { height: 36px; padding: 0 16px; border-radius: var(--radius-full); white-space: nowrap; flex-shrink: 0; text-decoration: none; display: inline-flex; align-items: center; }
+.filter-summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    font-size: 12px; color: var(--text-secondary);
+    background: var(--sage); border: 1px solid var(--cream-border); border-radius: var(--radius-md, 8px);
+    padding: 8px 12px; margin-bottom: 14px;
+}
+.filter-summary a { color: var(--forest); font-weight: 700; }
+
+@media (max-width: 767px) {
+    .queue-search-input { max-width: none; }
+    .queue-date { width: 100%; }
+    .queue-date .filter-select { flex: 1; }
+    .export-btn { justify-content: center; height: 40px; }
+}
+
 /* ── SLA ── */
 /* Used with .badge: <span class="badge sla-overdue"><span class="badge-dot"></span>…</span> */
 .sla-overdue       { background: #FFEBEE; color: #C62828; border: 1px solid #EF9A9A; }

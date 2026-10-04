@@ -249,27 +249,91 @@
             </a>
         </div>
 
-        <form method="GET" action="{{ route('admin.tickets.index') }}">
-            @if($currentStatus)
-                <input type="hidden" name="status" value="{{ $currentStatus }}">
-            @endif
-            <select name="priority" class="filter-select" onchange="this.form.submit()">
-                <option value="">All Priorities</option>
-                <option value="darurat" {{ request('priority') === 'darurat' ? 'selected' : '' }}>Emergency (Darurat)</option>
-                <option value="tinggi"  {{ request('priority') === 'tinggi'  ? 'selected' : '' }}>High (Tinggi)</option>
-                <option value="sedang"  {{ request('priority') === 'sedang'  ? 'selected' : '' }}>Medium (Sedang)</option>
-                <option value="rendah"  {{ request('priority') === 'rendah'  ? 'selected' : '' }}>Low (Rendah)</option>
-            </select>
-        </form>
+        <a href="{{ route('admin.tickets.export', array_filter($filters)) }}"
+           class="btn btn-secondary export-btn">
+            ⬇ Export CSV
+        </a>
     </div>
+
+    {{-- Search + filters; the status tab above is carried as a hidden field --}}
+    <form method="GET" action="{{ route('admin.tickets.index') }}" class="queue-filters" role="search">
+        @if($currentStatus)
+            <input type="hidden" name="status" value="{{ $currentStatus }}">
+        @endif
+
+        <div class="queue-search">
+            <input type="search" name="search" class="filter-select user-search-input queue-search-input"
+                   value="{{ $filters['search'] }}"
+                   placeholder="Search ID, name, phone, email, subject…"
+                   aria-label="Search tickets">
+            <button type="submit" class="btn btn-primary user-search-btn">Search</button>
+        </div>
+
+        <div class="queue-filter-row">
+            <select name="priority" class="filter-select" onchange="this.form.submit()" aria-label="Priority">
+                <option value="">All Priorities</option>
+                <option value="darurat" {{ $filters['priority'] === 'darurat' ? 'selected' : '' }}>Emergency (Darurat)</option>
+                <option value="tinggi"  {{ $filters['priority'] === 'tinggi'  ? 'selected' : '' }}>High (Tinggi)</option>
+                <option value="sedang"  {{ $filters['priority'] === 'sedang'  ? 'selected' : '' }}>Medium (Sedang)</option>
+                <option value="rendah"  {{ $filters['priority'] === 'rendah'  ? 'selected' : '' }}>Low (Rendah)</option>
+            </select>
+
+            <select name="category" class="filter-select" onchange="this.form.submit()" aria-label="Category">
+                <option value="">All Categories</option>
+                @foreach($categories as $cat)
+                    <option value="{{ $cat }}" {{ $filters['category'] === $cat ? 'selected' : '' }}>{{ $cat }}</option>
+                @endforeach
+            </select>
+
+            <select name="sla" class="filter-select" onchange="this.form.submit()" aria-label="SLA status">
+                <option value="">All SLA</option>
+                <option value="overdue"  {{ $filters['sla'] === 'overdue'  ? 'selected' : '' }}>Overdue</option>
+                <option value="at_risk"  {{ $filters['sla'] === 'at_risk'  ? 'selected' : '' }}>At Risk</option>
+                <option value="on_track" {{ $filters['sla'] === 'on_track' ? 'selected' : '' }}>On Track</option>
+            </select>
+
+            <label class="queue-date">
+                <span>From</span>
+                <input type="date" name="date_from" class="filter-select" value="{{ $filters['date_from'] }}"
+                       max="{{ $filters['date_to'] ?: '' }}" onchange="this.form.submit()">
+            </label>
+            <label class="queue-date">
+                <span>To</span>
+                <input type="date" name="date_to" class="filter-select" value="{{ $filters['date_to'] }}"
+                       min="{{ $filters['date_from'] ?: '' }}" onchange="this.form.submit()">
+            </label>
+        </div>
+    </form>
+
+    @php $activeFilters = array_filter(\Illuminate\Support\Arr::except($filters, 'status')); @endphp
+    @if($activeFilters)
+        <div class="filter-summary">
+            <span>
+                {{ $tickets->total() }} matching {{ \Illuminate\Support\Str::plural('ticket', $tickets->total()) }}
+                @if($filters['search']) · “{{ $filters['search'] }}”@endif
+                @if($filters['priority']) · Priority: {{ ucfirst($filters['priority']) }}@endif
+                @if($filters['category']) · {{ $filters['category'] }}@endif
+                @if($filters['sla']) · SLA: {{ str_replace('_', ' ', $filters['sla']) }}@endif
+                @if($filters['date_from'] || $filters['date_to'])
+                    · {{ $filters['date_from'] ?: '…' }} → {{ $filters['date_to'] ?: '…' }}
+                @endif
+            </span>
+            <a href="{{ route('admin.tickets.index', array_filter(['status' => $currentStatus])) }}">Clear filters</a>
+        </div>
+    @endif
 
     {{-- ── Tickets table ── --}}
     <div class="table-card">
         @if($tickets->isEmpty())
             <div class="empty-state">
                 <div class="empty-icon">📭</div>
-                <h3>No tickets yet</h3>
-                <p>Tiket aduan akan dipaparkan di sini apabila ada.</p>
+                @if(array_filter($filters))
+                    <h3>No matching tickets</h3>
+                    <p>Try a different search or <a href="{{ route('admin.tickets.index') }}">clear all filters</a>.</p>
+                @else
+                    <h3>No tickets yet</h3>
+                    <p>Tiket aduan akan dipaparkan di sini apabila ada.</p>
+                @endif
             </div>
         @else
             <table class="admin-table">
@@ -306,8 +370,9 @@
                         <tr style="animation-delay: {{ min($loop->index, 12) * 0.05 }}s">
                             <td class="ticket-id" data-label="ID">#{{ str_pad($ticket->id, 3, '0', STR_PAD_LEFT) }}</td>
                             <td class="ticket-subject" data-label="Subject">{{ \Illuminate\Support\Str::limit($ticket->subject, 60) }}</td>
-                            <td class="{{ $prediction?->predicted_category ? '' : 'text-muted-cell' }}" data-label="Category">
-                                {{ $prediction?->predicted_category ?? 'Pending' }}
+                            @php $category = $prediction?->admin_category ?? $prediction?->predicted_category; @endphp
+                            <td class="{{ $category ? '' : 'text-muted-cell' }}" data-label="Category">
+                                {{ $category ?? 'Pending' }}
                             </td>
                             <td data-label="Priority">
                                 @if($priorityKey)
