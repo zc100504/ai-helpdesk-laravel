@@ -36,20 +36,6 @@
                     <div class="alert-success">{{ session('success') }}</div>
                 @endif
 
-                @if (session('reset_url'))
-                    {{-- Development fallback only (APP_ENV=local) — see PasswordResetController --}}
-                    <div class="dev-reset-box">
-                        <a href="{{ session('reset_url') }}" class="submit-btn reset-link-btn"
-                           data-en="Click here to reset your password"
-                           data-id="Klik di sini untuk reset password anda">Click here to reset your password</a>
-                        <p class="dev-note"
-                           data-en="For phone users, a WhatsApp message would be sent in the production version."
-                           data-id="Untuk pengguna nomor HP, pesan WhatsApp akan dikirim pada versi produksi.">
-                            For phone users, a WhatsApp message would be sent in the production version.
-                        </p>
-                    </div>
-                @endif
-
                 <form method="POST" action="{{ route('password.forgot.send') }}" novalidate>
                     @csrf
                     <div class="form-group">
@@ -58,7 +44,13 @@
                         <input type="text" id="identifier" name="identifier"
                                class="form-input {{ $errors->has('identifier') ? 'has-error' : '' }}"
                                placeholder="08xxxxxxxxxx or email@example.com"
-                               value="{{ old('identifier') }}" autocomplete="username" autofocus required>
+                               value="{{ old('identifier') }}" autocomplete="username"
+                               aria-describedby="identifier-help" autofocus required>
+                        <p class="dev-note" id="identifier-help"
+                           data-en="Enter your email or phone number. Phone-only accounts must visit the village office to reset passwords."
+                           data-id="Masukkan email atau nomor HP anda. Akun yang hanya terdaftar dengan nomor HP harus datang ke kantor desa untuk reset password.">
+                            Enter your email or phone number. Phone-only accounts must visit the village office to reset passwords.
+                        </p>
                     </div>
                     <button type="submit" class="submit-btn"
                             data-en="Send Reset Instructions" data-id="Kirim Instruksi Reset">Send Reset Instructions</button>

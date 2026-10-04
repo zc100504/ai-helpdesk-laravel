@@ -28,15 +28,12 @@ class PasswordResetController extends Controller
     }
 
     /**
-     * Send reset token to user.
-     * Strategy:
-     *   email provided → send email
-     *   phone provided → SMS/WhatsApp not configured yet; in local dev
-     *     the reset link is shown on screen instead.
-     *
-     * The on-screen link is ONLY shown when APP_ENV=local. Showing it in
-     * production would let anyone who knows a phone number take over
-     * that account.
+     * Send reset token to user. Reset links are ONLY ever delivered by
+     * email — never shown on screen — so knowing someone's phone number
+     * is not enough to take over their account.
+     *   email entered → send to that email
+     *   phone entered → send to the email registered with that phone;
+     *     phone-only accounts must reset in person at the village office
      */
     public function sendResetToken(Request $request)
     {
@@ -59,14 +56,24 @@ class PasswordResetController extends Controller
             return back()->with('success', $generic);
         }
 
+        if (! $isEmail && ! $user->email) {
+            return back()->with('success',
+                'This account was registered with phone only. '
+                . 'Please visit the village office in person to reset '
+                . 'your password, or contact admin at admin@desapunggul.id');
+        }
+
+        // Token is always keyed by the email it is delivered to
+        // (resetPassword() looks the user up by identifier + type).
+        $email   = $user->email;
         $token   = Str::random(64);
         $expires = Carbon::now()->addMinutes(self::EXPIRY_MINUTES);
 
         DB::table(self::TABLE)->updateOrInsert(
-            ['identifier' => $identifier],
+            ['identifier' => $email],
             [
                 'token'      => Hash::make($token),
-                'type'       => $isEmail ? 'email' : 'phone',
+                'type'       => 'email',
                 'expires_at' => $expires,
                 'created_at' => Carbon::now(),
             ]
@@ -74,43 +81,36 @@ class PasswordResetController extends Controller
 
         $url = route('password.reset.form', [
             'token'      => $token,
-            'identifier' => $identifier,
+            'identifier' => $email,
         ]);
 
-        if ($isEmail) {
-            try {
-                Mail::send(
-                    'emails.password-reset',
-                    [
-                        'user'    => $user,
-                        'expires' => $expires,
-                        'url'     => $url,
-                    ],
-                    function ($mail) use ($user) {
-                        $mail->to($user->email)
-                             ->subject('Reset Password — Desa Punggul Helpdesk');
-                    }
-                );
+        try {
+            Mail::send(
+                'emails.password-reset',
+                [
+                    'user'    => $user,
+                    'expires' => $expires,
+                    'url'     => $url,
+                ],
+                function ($mail) use ($email) {
+                    $mail->to($email)
+                         ->subject('Reset Password — Desa Punggul Helpdesk');
+                }
+            );
+        } catch (\Exception $e) {
+            Log::error('Password reset email failed: ' . $e->getMessage());
 
-                return back()->with('success', $generic);
-            } catch (\Exception $e) {
-                Log::error('Password reset email failed: ' . $e->getMessage());
-                // Falls through: on local the link is shown below,
-                // elsewhere the user just sees the generic message.
-            }
-        }
-
-        // Phone users OR email send failed.
-        // In production: send $url via SMS/WhatsApp here.
-        if (app()->environment('local')) {
-            return back()->with([
-                'success'   => 'Password reset code generated. '
-                    . 'Use the link below to reset your password.',
-                'reset_url' => $url,
+            return back()->withErrors([
+                'identifier' => 'We could not send the reset email right now. '
+                    . 'Please try again later or contact admin at '
+                    . 'admin@desapunggul.id',
             ]);
         }
 
-        return back()->with('success', $generic);
+        return back()->with('success', $isEmail
+            ? $generic
+            : 'Reset instructions sent to the email address '
+                . 'registered with this phone number.');
     }
 
     /**
