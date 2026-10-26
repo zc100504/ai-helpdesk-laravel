@@ -1,447 +1,266 @@
-<!DOCTYPE html>
-<html lang="{{ app()->getLocale() }}">
-<head>
-    @include('layouts.head')
-    <title>#{{ str_pad($ticket->id, 3, '0', STR_PAD_LEFT) }} — {{ $ticket->subject }} — Desa Punggul</title>
-    <style>
-        body {
-            background: var(--cream);
-            background-image: radial-gradient(circle at 20% 80%, rgba(200,150,30,0.06) 0%, transparent 50%),
-                              radial-gradient(circle at 80% 20%, rgba(44,106,79,0.06) 0%, transparent 50%);
-            min-height: 100vh;
-        }
+@extends('layouts.villager')
 
-        .public-nav {
-            background: var(--forest);
-            padding: 14px 24px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-        .public-nav .nav-brand {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            color: #fff;
-            font-family: var(--font-display);
-            font-weight: 700;
-            font-size: 16px;
-            text-decoration: none;
-        }
-        .public-nav .nav-brand svg { flex-shrink: 0; }
-        .nav-actions { display: flex; align-items: center; gap: 16px; }
-        .btn-text {
-            background: none;
-            border: none;
-            color: rgba(255,255,255,0.75);
-            font-family: var(--font-body);
-            font-size: 13px;
-            font-weight: 700;
-            text-decoration: none;
-            cursor: pointer;
-            transition: var(--transition-fast);
-        }
-        .btn-text:hover { color: #fff; }
+@section('title', '#' . str_pad($ticket->id, 3, '0', STR_PAD_LEFT) . ' ' . $ticket->subject)
 
-        .status-wrap { max-width: 560px; margin: 0 auto; padding: 32px 20px 60px; }
+@php
+    $back  = [route('my.reports'), 'My Reports', 'Laporan Saya'];
+    $focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A6B4B]';
+    $card  = 'rounded-2xl border border-gray-200/80 dark:border-white/10 bg-white dark:bg-[#161E1A] p-5 shadow-[0_1px_2px_rgba(15,26,18,0.04)] sm:p-6';
+    $wita  = fn ($date) => $date?->copy()->setTimezone('Asia/Makassar');
 
-        .back-link {
-            display: inline-flex; align-items: center; gap: 6px;
-            font-size: 13px; font-weight: 700; color: var(--text-secondary);
-            text-decoration: none; margin-bottom: 16px; transition: color 0.15s;
-        }
-        .back-link:hover { color: var(--forest); }
+    // Progress: Submitted → Under review → In progress → Resolved
+    $isReviewed = in_array($ticket->status, ['in_progress', 'resolved', 'Ditangguhkan'], true);
+    $isResolved = $ticket->status === 'resolved';
+    $steps = [
+        ['Submitted',    'Diajukan',     'done'],
+        ['Under review', 'Diverifikasi', $isReviewed ? 'done' : ($ticket->status === 'open' ? 'current' : 'todo')],
+        ['In progress',  'Diproses',     $isResolved ? 'done' : ($isReviewed ? 'current' : 'todo')],
+        ['Resolved',     'Selesai',      $isResolved ? 'done' : 'todo'],
+    ];
+    // Stepper animation plays only the latest change: from the last
+    // finished step to the step the staff just moved it to ($target =
+    // the current step, or the last ✓ once resolved)
+    $states = array_column($steps, 2);
+    $target = array_search('current', $states, true);
+    if ($target === false) {
+        $target = (int) array_key_last(array_filter($states, fn ($s) => $s === 'done'));
+    }
+    $from = max(0, $target - 1);
 
-        /* ── Status hero ── */
-        .status-hero {
-            background: var(--cream-card);
-            border: 1.5px solid var(--cream-border);
-            border-radius: var(--radius-xl);
-            padding: 32px 24px;
-            text-align: center;
-            margin-bottom: 20px;
-            box-shadow: var(--shadow-md);
-        }
-        .status-icon {
-            width: 56px; height: 56px;
-            border-radius: 50%;
-            background: var(--sage);
-            color: var(--forest);
-            display: flex; align-items: center; justify-content: center;
-            font-size: 26px; font-weight: 700;
-            margin: 0 auto 14px;
-        }
-        .status-hero.status-resolved .status-icon { background: var(--success-bg); color: var(--success); }
-        .status-hero.status-in_progress .status-icon { background: #DBEAFE; color: #1E40AF; }
-        .status-hero.status-Ditangguhkan .status-icon { background: var(--danger-bg); color: var(--danger); }
-        .status-label { font-family: var(--font-display); font-size: 19px; font-weight: 700; color: var(--text-primary); }
-        .status-sub { font-size: 13px; color: var(--text-muted); margin-top: 6px; }
+    $flash = 'mb-5 flex gap-2.5 rounded-xl border px-4 py-3 text-sm';
+@endphp
 
-        /* ── Ticket details card ── */
-        .details-card {
-            background: var(--cream-card);
-            border: 1px solid var(--cream-border);
-            border-radius: var(--radius-lg);
-            padding: 20px 22px;
-            margin-bottom: 20px;
-        }
-        .field-row { margin-bottom: 14px; }
-        .field-row:last-child { margin-bottom: 0; }
-        .field-row-label {
-            font-size: 11px; font-weight: 700; text-transform: uppercase;
-            letter-spacing: 0.3px; color: var(--text-muted); margin-bottom: 4px;
-        }
-        .field-row-value { font-size: 14px; color: var(--text-primary); line-height: 1.6; }
-
-        /* ── Progress tracker ── */
-        .progress-tracker {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin: 24px 0;
-            position: relative;
-        }
-        .progress-tracker::before {
-            content: '';
-            position: absolute;
-            top: 16px;
-            left: 10%;
-            right: 10%;
-            height: 2px;
-            background: var(--cream-border);
-            z-index: 0;
-        }
-        .progress-step {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 8px;
-            position: relative;
-            z-index: 1;
-        }
-        .step-dot {
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            border: 2px solid var(--cream-border);
-            background: white;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 12px;
-            font-weight: 700;
-            transition: var(--transition-base);
-        }
-        .step-dot.complete {
-            background: var(--forest);
-            border-color: var(--forest);
-            color: white;
-        }
-        .step-dot.active {
-            background: var(--gold);
-            border-color: var(--gold);
-            color: white;
-        }
-        .step-label {
-            font-size: 11px;
-            color: var(--text-secondary);
-            text-align: center;
-            max-width: 70px;
-        }
-
-        /* ── Resolution card (public) ── */
-        .resolution-card.public {
-            background: #F0FDF4;
-            border: 1px solid #86EFAC;
-            border-radius: var(--radius-lg);
-            padding: 20px 22px;
-        }
-        .resolution-card.public h3 { font-size: 15px; font-weight: 700; color: #166534; margin-bottom: 10px; }
-        .resolved-by { font-size: 12.5px; color: var(--text-secondary); margin-bottom: 10px; }
-        .resolution-card.public .resolution-notes {
-            font-size: 13.5px; color: var(--text-primary); line-height: 1.6;
-            background: #fff; border-radius: var(--radius-sm); padding: 12px 14px;
-        }
-
-        /* ── Flash messages ── */
-        .flash {
-            border-radius: var(--radius-md); padding: 12px 14px; font-size: 13px;
-            margin-bottom: 16px;
-        }
-        .flash-success { background: #F0FDF4; border: 1px solid #86EFAC; color: #166534; }
-        .flash-error   { background: var(--danger-bg); border: 1px solid #FCA5A5; color: #991B1B; }
-
-        /* ── Rating ── */
-        .rating-section {
-            background: var(--cream-card);
-            border: 1px solid var(--cream-border);
-            border-radius: var(--radius-lg);
-            padding: 20px 22px;
-            margin-top: 20px;
-        }
-        .rating-prompt { font-size: 15px; font-weight: 700; color: var(--text-primary); margin-bottom: 4px; }
-        .rating-hint   { font-size: 12.5px; color: var(--text-muted); margin-bottom: 12px; }
-        .star-rating { display: flex; gap: 6px; margin-bottom: 4px; }
-        .star-btn {
-            background: none; border: none; padding: 0; line-height: 1;
-            font-size: 32px; color: var(--cream-border); cursor: pointer;
-            transition: color 0.15s, transform 0.1s;
-        }
-        .star-btn:hover { transform: scale(1.1); }
-        .star-btn.active,
-        .star-rating:hover .star-btn.hover { color: var(--gold); }
-        .star-btn:focus-visible { outline: 2px solid var(--forest-mid); outline-offset: 2px; border-radius: 4px; }
-        .star-caption { font-size: 12.5px; color: var(--text-secondary); min-height: 18px; margin-bottom: 10px; }
-        .rating-comment {
-            width: 100%; font-family: var(--font-body); font-size: 13.5px;
-            border: 1.5px solid var(--cream-border); border-radius: var(--radius-sm);
-            padding: 10px 12px; resize: vertical; margin-bottom: 12px; outline: none;
-        }
-        .rating-comment:focus { border-color: var(--forest-mid); }
-        .btn-rate {
-            font-family: var(--font-body); font-weight: 700; font-size: 14px;
-            background: var(--forest); color: #fff; border: none;
-            border-radius: var(--radius-sm); padding: 10px 20px; cursor: pointer;
-        }
-        .btn-rate:disabled { opacity: 0.5; cursor: not-allowed; }
-        .rating-given { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-        .stars-display { font-size: 20px; letter-spacing: 2px; }
-        .star-filled { color: var(--gold); }
-        .star-empty  { color: var(--cream-border); }
-        .rating-label { font-size: 13px; font-weight: 700; color: var(--text-primary); }
-        .rating-comment-display {
-            width: 100%; font-size: 13.5px; color: var(--text-secondary);
-            font-style: italic; margin-top: 8px;
-        }
-    </style>
-</head>
-<body>
-@include('partials.icons')
-
-<nav class="public-nav">
-    <a href="{{ url('/') }}" class="nav-brand">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-home"/></svg>
-        Desa Punggul
-    </a>
-    <div class="nav-actions">
-        @include('partials.notif-bell')
-        @include('partials.lang-toggle')
-        <a href="{{ route('chat.index') }}" class="btn-text">← <x-t en="Back to Chat" id="Kembali ke Chat" /></a>
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
-            <button type="submit" class="btn-text"><x-t en="Log Out" id="Keluar" /></button>
-        </form>
-    </div>
-</nav>
-
-<div class="status-wrap">
-    <a href="{{ route('my.reports') }}" class="back-link">← <x-t en="My Reports" id="Laporan Saya" /></a>
-
+@section('content')
     @if (session('success'))
-        <div class="flash flash-success">✅ {{ session('success') }}</div>
+        <div role="status" class="{{ $flash }} border-[#1A4731]/15 dark:border-[#8FD3AC]/20 bg-[#E8F0EA] dark:bg-[#1E3428] text-[#1A4731] dark:text-[#8FD3AC]">{{ session('success') }}</div>
     @endif
-    @if (session('error'))
-        <div class="flash flash-error">⚠️ {{ session('error') }}</div>
-    @endif
-    @if ($errors->any())
-        <div class="flash flash-error">⚠️ {{ $errors->first() }}</div>
+    @if (session('error') || $errors->any())
+        <div role="alert" class="{{ $flash }} border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-red-800 dark:text-red-300">{{ session('error') ?? $errors->first() }}</div>
     @endif
 
-    {{-- ── Status hero ── --}}
-    <div class="status-hero status-{{ $ticket->status }}">
-        <div class="status-icon">
-            @if($ticket->status === 'resolved')
-                ✓
-            @elseif($ticket->status === 'in_progress')
-                ⟳
-            @elseif($ticket->status === 'Ditangguhkan')
-                ⏸
-            @else
-                ○
-            @endif
+    {{-- ── Summary + progress ── --}}
+    <section class="{{ $card }}">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs text-gray-400 dark:text-[#6F8277]">
+                <span class="font-mono font-medium">#{{ str_pad($ticket->id, 3, '0', STR_PAD_LEFT) }}</span>
+                · {{ $wita($ticket->created_at)->format('d M Y, H:i') }} WITA
+            </p>
+            @include('partials.report-status', ['status' => $ticket->status])
         </div>
-        @php
-            [$statusEn, $statusId] = [
-                'open'         => ['Awaiting Review', 'Menunggu Verifikasi'],
-                'in_progress'  => ['In Progress',     'Sedang Diproses'],
-                'resolved'     => ['Resolved',        'Selesai'],
-                'closed'       => ['Closed',          'Ditutup'],
-                'Ditangguhkan' => ['On Hold',         'Ditangguhkan'],
-            ][$ticket->status] ?? [$ticket->status, $ticket->status];
-            $resolvedOn = $ticket->resolved_at?->format('d M Y');
-        @endphp
-        <x-t tag="div" class="status-label" :en="$statusEn" :id="$statusId" />
-        @if($ticket->status === 'resolved')
-            <x-t tag="div" class="status-sub"
-                 :en="'Resolved on ' . $resolvedOn"
-                 :id="'Diselesaikan pada ' . $resolvedOn" />
+        <h1 class="mt-2 text-xl font-bold tracking-[-0.02em] sm:text-2xl">{{ $ticket->subject }}</h1>
+        @if ($isResolved && $ticket->resolved_at)
+            <x-t tag="p" class="mt-1 text-sm text-[#2A6B4B] dark:text-[#8FD3AC]"
+                 :en="'Resolved on ' . $wita($ticket->resolved_at)->format('d M Y')"
+                 :id="'Diselesaikan pada ' . $wita($ticket->resolved_at)->format('d M Y')" />
         @endif
-    </div>
 
-    {{-- ── Progress tracker ── --}}
-    @php
-        $isOpen = $ticket->status === 'open';
-        $isReviewed = in_array($ticket->status, ['in_progress', 'resolved', 'Ditangguhkan']);
-        $isInProgress = in_array($ticket->status, ['in_progress', 'resolved', 'Ditangguhkan']);
-        $isResolved = $ticket->status === 'resolved';
-    @endphp
-    <div class="progress-tracker">
-        <div class="progress-step">
-            <div class="step-dot complete">✓</div>
-            <x-t tag="div" class="step-label" en="Submitted" id="Diajukan" />
-        </div>
-        <div class="progress-step">
-            <div class="step-dot {{ $isReviewed ? 'complete' : ($isOpen ? 'active' : '') }}">
-                {{ $isReviewed ? '✓' : '2' }}
+        {{-- Stepper — same idea as home #cara-guna: dashed connector, solid
+             fill + travelling dot driven by --p (0 → 1, step i sits at i/3).
+             Server renders the FINAL state (no-JS / reduced motion). The
+             script rewinds to the last finished step ($from) and plays only
+             the latest change: dot travels $from → $target, which then lights
+             up (current = amber pulse, or ✓ once resolved). Plays once. --}}
+        <ol id="bd-ticket-steps" data-from="{{ $from }}" data-target="{{ $target }}" aria-label="Progres laporan"
+            class="relative mt-7 grid grid-cols-4 before:absolute before:top-4 before:right-[12.5%] before:left-[12.5%] before:border-t-2 before:border-dashed before:border-[#1A4731]/25 before:content-[''] dark:before:border-[#8FD3AC]/25">
+            <div data-track aria-hidden="true" style="--p: {{ $target / 3 }}" class="pointer-events-none absolute top-4 right-[12.5%] left-[12.5%] h-0">
+                <div data-fill class="absolute top-0 left-0 h-0.5 w-[calc(var(--p)*100%)] -translate-y-1/2 rounded-full bg-[#1A4731] transition-[width] duration-[1200ms] ease-in-out dark:bg-[#8FD3AC]"></div>
+                <div data-dot class="absolute top-0 left-[calc(var(--p)*100%)] size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#1A4731] opacity-0 shadow-[0_0_0_5px_rgba(26,71,49,0.18)] transition-[left,opacity] duration-[1200ms] ease-in-out dark:bg-[#8FD3AC] dark:shadow-[0_0_0_5px_rgba(143,211,172,0.2)]"></div>
             </div>
-            <x-t tag="div" class="step-label" en="Under Review" id="Diverifikasi" />
-        </div>
-        <div class="progress-step">
-            <div class="step-dot {{ $isResolved ? 'complete' : ($isInProgress ? 'active' : '') }}">
-                {{ $isResolved ? '✓' : '3' }}
-            </div>
-            <x-t tag="div" class="step-label" en="In Progress" id="Diproses" />
-        </div>
-        <div class="progress-step">
-            <div class="step-dot {{ $isResolved ? 'complete' : '' }}">
-                {{ $isResolved ? '✓' : '4' }}
-            </div>
-            <x-t tag="div" class="step-label" en="Resolved" id="Selesai" />
-        </div>
-    </div>
+            @foreach ($steps as $i => [$en, $id, $state])
+                <li data-step data-state="{{ $state }}" class="group relative flex flex-col items-center text-center" @if ($state === 'current') aria-current="step" @endif>
+                    <span class="relative z-10 flex size-8 items-center justify-center rounded-full border-2 text-xs font-bold shadow-[0_0_0_4px_#fff] transition-all duration-300 dark:shadow-[0_0_0_4px_#161E1A]
+                                 border-gray-200 bg-white text-gray-400 dark:border-white/15 dark:bg-[#161E1A] dark:text-[#6F8277]
+                                 group-data-[state=done]:scale-105 group-data-[state=done]:border-[#1A4731] group-data-[state=done]:bg-[#1A4731] group-data-[state=done]:text-white dark:group-data-[state=done]:border-[#8FD3AC] dark:group-data-[state=done]:bg-[#8FD3AC] dark:group-data-[state=done]:text-[#0F1512]
+                                 group-data-[state=current]:scale-110 group-data-[state=current]:border-amber-500 group-data-[state=current]:bg-amber-500 group-data-[state=current]:text-white">
+                        {{-- "In progress" pulse on the current step --}}
+                        <span class="absolute inset-0 hidden rounded-full bg-amber-500/50 group-data-[state=current]:block motion-safe:animate-ping" aria-hidden="true"></span>
+                        <span class="relative transition-all duration-300 group-data-[state=done]:scale-50 group-data-[state=done]:opacity-0">{{ $i + 1 }}</span>
+                        <svg class="absolute scale-50 opacity-0 transition-all duration-300 group-data-[state=done]:scale-100 group-data-[state=done]:opacity-100" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>
+                    </span>
+                    <x-t class="mt-2 px-1 text-[11px] leading-tight text-gray-400 transition-colors duration-300 sm:text-xs dark:text-[#6F8277] group-data-[state=current]:font-semibold group-data-[state=current]:text-amber-700 dark:group-data-[state=current]:text-amber-300 group-data-[state=done]:font-semibold group-data-[state=done]:text-[#0F1A12] dark:group-data-[state=done]:text-[#E6ECE8]" :en="$en" :id="$id" />
+                </li>
+            @endforeach
+        </ol>
 
-    {{-- ── Ticket details ── --}}
-    <div class="details-card">
-        <div class="field-row">
-            <x-t tag="div" class="field-row-label" en="Reference" id="Nomor Laporan" />
-            <div class="field-row-value">#{{ str_pad($ticket->id, 3, '0', STR_PAD_LEFT) }}</div>
-        </div>
-        <div class="field-row">
-            <x-t tag="div" class="field-row-label" en="Subject" id="Perihal" />
-            <div class="field-row-value">{{ $ticket->subject }}</div>
-        </div>
-        <div class="field-row">
-            <x-t tag="div" class="field-row-label" en="Submitted" id="Diajukan" />
-            <div class="field-row-value">{{ $ticket->created_at->format('d M Y, H:i') }}</div>
-        </div>
-        <div class="field-row">
-            <x-t tag="div" class="field-row-label" en="Description" id="Deskripsi" />
-            <div class="field-row-value">{{ $ticket->description }}</div>
-        </div>
-    </div>
+        @if ($ticket->status === 'Ditangguhkan')
+            <x-t tag="p" class="mt-6 rounded-xl bg-rose-50 dark:bg-rose-500/10 px-4 py-3 text-[13px] text-rose-800 dark:text-rose-300"
+                 en="This report is on hold for now. The village officer will continue it as soon as possible."
+                 id="Laporan ini sedang ditangguhkan. Petugas desa akan melanjutkannya secepatnya." />
+        @endif
+    </section>
 
     {{-- ── Resolution ── --}}
-    @if($ticket->status === 'resolved')
-        <div class="resolution-card public">
-            <x-t tag="h3" en="Resolution" id="Tindakan Penyelesaian" />
-            <div class="resolved-by">
-                <x-t en="Resolved by:" id="Diselesaikan oleh:" /> <strong>{{ $ticket->resolvedBy?->name }}</strong>
-                ({{ $ticket->resolvedBy?->department }})
+    @if ($isResolved)
+        <section class="mt-4 rounded-2xl border border-[#1A4731]/15 dark:border-[#8FD3AC]/20 bg-[#E8F0EA] dark:bg-[#1E3428] p-5 sm:p-6">
+            <div class="flex items-center gap-2 text-[#1A4731] dark:text-[#8FD3AC]">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>
+                <x-t tag="h2" class="text-base font-bold" en="How it was resolved" id="Tindakan penyelesaian" />
             </div>
-            <div class="resolution-notes">{{ $ticket->resolution_notes }}</div>
-        </div>
+            @if ($ticket->resolvedBy)
+                <p class="mt-1 text-[13px] text-[#4A5E50] dark:text-[#9AAEA1]">
+                    <x-t en="By" id="Oleh" /> <span class="font-semibold text-[#0F1A12] dark:text-[#E6ECE8]">{{ $ticket->resolvedBy->name }}</span>@if ($ticket->resolvedBy->department) · {{ $ticket->resolvedBy->department }}@endif
+                </p>
+            @endif
+            <p class="mt-3 rounded-xl bg-white dark:bg-[#161E1A] px-4 py-3 text-sm leading-relaxed whitespace-pre-line">{{ $ticket->resolution_notes }}</p>
+        </section>
     @endif
 
     {{-- ── Rating ── --}}
     @if ($ticket->rated_at)
-        <div class="rating-section">
-            <div class="rating-given">
-                <span class="stars-display" aria-label="{{ $ticket->rating }} out of 5 stars">
-                    @for ($i = 1; $i <= 5; $i++)
-                        <span class="{{ $i <= $ticket->rating ? 'star-filled' : 'star-empty' }}">★</span>
-                    @endfor
-                </span>
-                <x-t class="rating-label"
-                     :en="'Your rating: ' . $ticket->rating . '/5'"
-                     :id="'Penilaian Anda: ' . $ticket->rating . '/5'" />
-                @if ($ticket->rating_comment)
-                    <p class="rating-comment-display">"{{ $ticket->rating_comment }}"</p>
-                @endif
-            </div>
-        </div>
+        <section class="mt-4 {{ $card }}">
+            <x-t tag="h2" class="text-base font-bold" en="Your rating" id="Penilaian Anda" />
+            <p class="mt-2 flex items-center gap-2">
+                <span class="text-2xl tracking-wider text-amber-400" aria-label="{{ $ticket->rating }} out of 5 stars">{{ str_repeat('★', $ticket->rating) }}<span class="text-gray-200 dark:text-white/15">{{ str_repeat('★', 5 - $ticket->rating) }}</span></span>
+                <span class="text-sm font-semibold">{{ $ticket->rating }}/5</span>
+            </p>
+            @if ($ticket->rating_comment)
+                <p class="mt-2 text-sm text-[#4A5E50] italic dark:text-[#9AAEA1]">"{{ $ticket->rating_comment }}"</p>
+            @endif
+        </section>
     @elseif ($ticket->canBeRated())
-        <div class="rating-section">
-            <x-t tag="p" class="rating-prompt"
-                 en="How satisfied are you with the resolution?"
-                 id="Seberapa puas Anda dengan penyelesaian ini?" />
-            <x-t tag="p" class="rating-hint"
-                 en="Your feedback helps the village team improve."
-                 id="Masukan Anda membantu tim desa menjadi lebih baik." />
-            <form method="POST" action="{{ route('tickets.rate', $ticket) }}" id="rating-form">
+        <section class="mt-4 {{ $card }}">
+            <x-t tag="h2" class="text-base font-bold" en="How satisfied are you with the resolution?" id="Seberapa puas Anda dengan penyelesaian ini?" />
+            <x-t tag="p" class="mt-1 text-[13px] text-[#4A5E50] dark:text-[#9AAEA1]" en="Your feedback helps the village team improve." id="Masukan Anda membantu tim desa menjadi lebih baik." />
+            <form method="POST" action="{{ route('tickets.rate', $ticket) }}" id="rating-form" class="mt-4">
                 @csrf
-                <div class="star-rating" role="radiogroup" aria-label="Rating">
+                <div class="star-rating flex gap-1.5" role="radiogroup" aria-label="Rating">
                     @for ($i = 1; $i <= 5; $i++)
-                        <button type="button" class="star-btn" data-value="{{ $i }}"
-                                role="radio" aria-checked="false"
+                        <button type="button" class="star-btn rounded text-[34px] leading-none text-gray-300 transition hover:scale-110 dark:text-white/15 [&.active]:text-amber-400 [&.hover]:text-amber-400 {{ $focus }}"
+                                data-value="{{ $i }}" role="radio" aria-checked="false"
                                 aria-label="{{ $i }} star{{ $i > 1 ? 's' : '' }}">★</button>
                     @endfor
                 </div>
-                <div class="star-caption" id="star-caption" aria-live="polite"></div>
+                <div class="mt-1 min-h-5 text-[13px] text-[#4A5E50] dark:text-[#9AAEA1]" id="star-caption" aria-live="polite"></div>
                 <input type="hidden" name="rating" id="rating-value" value="{{ old('rating') }}">
-                <textarea name="rating_comment" class="rating-comment" id="rating-comment" maxlength="500" rows="3"
+                <textarea name="rating_comment" id="rating-comment" maxlength="500" rows="3"
+                          class="mt-3 block w-full resize-y rounded-xl border border-gray-300 bg-white px-4 py-3 text-base outline-none transition placeholder:text-gray-400 hover:border-gray-400 focus:border-[#1A4731] focus:ring-4 focus:ring-[#1A4731]/10 sm:text-sm dark:border-white/20 dark:bg-[#0F1512] dark:placeholder:text-[#6F8277] dark:hover:border-white/30 dark:focus:border-[#8FD3AC] dark:focus:ring-[#8FD3AC]/15"
                           placeholder="{{ app()->getLocale() === 'en' ? 'Optional: tell us more about your experience...' : 'Opsional: ceritakan pengalaman Anda...' }}">{{ old('rating_comment') }}</textarea>
-                <button type="submit" class="btn-rate" id="rating-submit" disabled><x-t en="Submit Rating" id="Kirim Penilaian" /></button>
+                <div class="mt-4 flex justify-end">
+                    <button type="submit" id="rating-submit" disabled
+                            class="h-10 rounded-full bg-[#1A4731] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#2A6B4B] disabled:cursor-not-allowed disabled:opacity-40 {{ $focus }}">
+                        <x-t en="Submit rating" id="Kirim penilaian" />
+                    </button>
+                </div>
             </form>
-        </div>
-
-        <script>
-        (function () {
-            const stars   = document.querySelectorAll('#rating-form .star-btn');
-            const input   = document.getElementById('rating-value');
-            const caption = document.getElementById('star-caption');
-            const submit  = document.getElementById('rating-submit');
-            const form    = document.getElementById('rating-form');
-            const comment = document.getElementById('rating-comment');
-            const text = {
-                en: { words: ['', 'Very dissatisfied', 'Dissatisfied', 'Okay', 'Satisfied', 'Very satisfied'],
-                      placeholder: 'Optional: tell us more about your experience...' },
-                id: { words: ['', 'Sangat tidak puas', 'Tidak puas', 'Cukup', 'Puas', 'Sangat puas'],
-                      placeholder: 'Opsional: ceritakan pengalaman Anda...' },
-            };
-            // Server locale at first; lang.js may switch it (stored choice / toggle)
-            let lang = document.documentElement.lang === 'en' ? 'en' : 'id';
-
-            function relabel() {
-                caption.textContent = text[lang].words[Number(input.value)] || '';
-                comment.placeholder = text[lang].placeholder;
-            }
-
-            function paint(value, cls) {
-                stars.forEach((s, i) => s.classList.toggle(cls, i < value));
-            }
-
-            function setRating(value) {
-                input.value = value;
-                paint(value, 'active');
-                stars.forEach((s, i) => s.setAttribute('aria-checked', String(i + 1 === value)));
-                relabel();
-                submit.disabled = false;
-            }
-
-            // Follow lang.js: initial stored language, then toggle clicks
-            document.addEventListener('DOMContentLoaded', () => {
-                lang = document.documentElement.lang === 'en' ? 'en' : 'id';
-                relabel();
-            });
-            document.addEventListener('click', e => {
-                const btn = e.target.closest('[data-lang-toggle]');
-                if (btn) { lang = btn.getAttribute('data-lang-toggle'); relabel(); }
-            });
-
-            stars.forEach(star => {
-                const value = Number(star.dataset.value);
-                star.addEventListener('click', () => setRating(value));
-                star.addEventListener('mouseenter', () => paint(value, 'hover'));
-                star.addEventListener('mouseleave', () => paint(0, 'hover'));
-            });
-
-            // Restore the choice after a validation error
-            if (input.value) setRating(Number(input.value));
-
-            form.addEventListener('submit', () => { submit.disabled = true; });
-        })();
-        </script>
+        </section>
     @endif
-</div>
-</body>
-</html>
+
+    {{-- ── Details ── --}}
+    <section class="mt-4 {{ $card }}">
+        <x-t tag="h2" class="text-base font-bold" en="Report details" id="Detail laporan" />
+        <dl class="mt-4 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
+            <div>
+                <x-t tag="dt" class="text-xs font-semibold tracking-wide text-gray-400 uppercase dark:text-[#6F8277]" en="Reference" id="Nomor laporan" />
+                <dd class="mt-1 font-mono">#{{ str_pad($ticket->id, 3, '0', STR_PAD_LEFT) }}</dd>
+            </div>
+            <div>
+                <x-t tag="dt" class="text-xs font-semibold tracking-wide text-gray-400 uppercase dark:text-[#6F8277]" en="Submitted" id="Diajukan" />
+                <dd class="mt-1">{{ $wita($ticket->created_at)->format('d M Y, H:i') }} WITA</dd>
+            </div>
+            <div class="sm:col-span-2">
+                <x-t tag="dt" class="text-xs font-semibold tracking-wide text-gray-400 uppercase dark:text-[#6F8277]" en="Description" id="Deskripsi" />
+                <dd class="mt-1 leading-relaxed whitespace-pre-line text-[#0F1A12]/90 dark:text-[#E6ECE8]/90">{{ $ticket->description }}</dd>
+            </div>
+        </dl>
+    </section>
+@endsection
+
+@push('scripts')
+<script>
+// Progress stepper: rewind to the last finished step, then play the latest
+// change once when it scrolls into view (see #bd-ticket-steps comment).
+(function () {
+    var list = document.getElementById('bd-ticket-steps');
+    var from = Number(list.dataset.from), target = Number(list.dataset.target);
+    if (from === target || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    var steps = list.querySelectorAll('[data-step]');
+    var track = list.querySelector('[data-track]');
+    var fill  = track.querySelector('[data-fill]');
+    var dot   = track.querySelector('[data-dot]');
+    var finalState = steps[target].dataset.state;
+
+    // Rewind without animating backwards
+    for (var i = from + 1; i < steps.length; i++) steps[i].dataset.state = 'todo';
+    [fill, dot].forEach(function (el) { el.style.transition = 'none'; });
+    track.style.setProperty('--p', from / 3);
+    track.getBoundingClientRect();
+    [fill, dot].forEach(function (el) { el.style.transition = ''; });
+
+    function play() {
+        setTimeout(function () { dot.style.opacity = '1'; }, 300);
+        setTimeout(function () { track.style.setProperty('--p', target / 3); }, 700);
+        setTimeout(function () {
+            steps[target].dataset.state = finalState;
+            dot.style.opacity = '0';
+        }, 700 + 1200);
+    }
+    var io = new IntersectionObserver(function (entries) {
+        if (entries[0].isIntersecting) { io.disconnect(); play(); }
+    }, { threshold: 0.5 });
+    io.observe(list);
+})();
+</script>
+@endpush
+
+@if ($ticket->canBeRated() && ! $ticket->rated_at)
+@push('scripts')
+<script>
+(function () {
+    const stars   = document.querySelectorAll('#rating-form .star-btn');
+    const input   = document.getElementById('rating-value');
+    const caption = document.getElementById('star-caption');
+    const submit  = document.getElementById('rating-submit');
+    const form    = document.getElementById('rating-form');
+    const comment = document.getElementById('rating-comment');
+    const text = {
+        en: { words: ['', 'Very dissatisfied', 'Dissatisfied', 'Okay', 'Satisfied', 'Very satisfied'],
+              placeholder: 'Optional: tell us more about your experience...' },
+        id: { words: ['', 'Sangat tidak puas', 'Tidak puas', 'Cukup', 'Puas', 'Sangat puas'],
+              placeholder: 'Opsional: ceritakan pengalaman Anda...' },
+    };
+    // Server locale at first; lang.js may switch it (stored choice / toggle)
+    let lang = document.documentElement.lang === 'en' ? 'en' : 'id';
+
+    function relabel() {
+        caption.textContent = text[lang].words[Number(input.value)] || '';
+        comment.placeholder = text[lang].placeholder;
+    }
+
+    function paint(value, cls) {
+        stars.forEach((s, i) => s.classList.toggle(cls, i < value));
+    }
+
+    function setRating(value) {
+        input.value = value;
+        paint(value, 'active');
+        stars.forEach((s, i) => s.setAttribute('aria-checked', String(i + 1 === value)));
+        relabel();
+        submit.disabled = false;
+    }
+
+    // Follow lang.js: initial stored language, then toggle clicks
+    document.addEventListener('DOMContentLoaded', () => {
+        lang = document.documentElement.lang === 'en' ? 'en' : 'id';
+        relabel();
+    });
+    document.addEventListener('click', e => {
+        const btn = e.target.closest('[data-lang-toggle]');
+        if (btn) { lang = btn.getAttribute('data-lang-toggle'); relabel(); }
+    });
+
+    stars.forEach(star => {
+        const value = Number(star.dataset.value);
+        star.addEventListener('click', () => setRating(value));
+        star.addEventListener('mouseenter', () => paint(value, 'hover'));
+        star.addEventListener('mouseleave', () => paint(0, 'hover'));
+    });
+
+    // Restore the choice after a validation error
+    if (input.value) setRating(Number(input.value));
+
+    form.addEventListener('submit', () => { submit.disabled = true; });
+})();
+</script>
+@endpush
+@endif

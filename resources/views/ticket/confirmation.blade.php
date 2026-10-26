@@ -2,7 +2,7 @@
 <html lang="{{ app()->getLocale() }}">
 <head>
     @include('layouts.head')
-    <title>Aduan Diterima — Desa Punggul</title>
+    <title>Laporan Diterima | Bantu Desa</title>
     <style>
         body {
             background: var(--cream);

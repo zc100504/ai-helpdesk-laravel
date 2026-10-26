@@ -2,7 +2,7 @@
 <html lang="{{ app()->getLocale() }}">
 <head>
     @include('layouts.head')
-    <title>Set New Password — Desa Punggul</title>
+    <title>Atur Kata Sandi Baru | Bantu Desa</title>
     <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
     @include('auth.partials.reset-styles')
 </head>

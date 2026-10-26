@@ -1,251 +1,220 @@
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}">
 <head>
-    @include('layouts.head')
-    <title>Hantar Aduan — Desa Punggul</title>
+    {{-- Tailwind page (like chat/login): layouts/head is NOT included — its
+         design-system.css reset would override Tailwind's spacing utilities.
+         The language bits it provides are repeated below. --}}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kirim Laporan | Bantu Desa</title>
+    <meta name="theme-color" content="#1A4731">
+    @include('partials.theme-init')
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="32x32">
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    @vite(['resources/css/app.css'])
+
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="app-locale" content="{{ app()->getLocale() }}">
     <style>
-        body {
-            background: var(--cream);
-            background-image: radial-gradient(circle at 20% 80%, rgba(200,150,30,0.06) 0%, transparent 50%),
-                              radial-gradient(circle at 80% 20%, rgba(44,106,79,0.06) 0%, transparent 50%);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px 16px;
-        }
-
-        .form-card {
-            width: 100%;
-            max-width: 520px;
-            background: var(--cream-card);
-            border: 1px solid var(--cream-border);
-            border-radius: 20px;
-            overflow: hidden;
-            box-shadow: 0 8px 40px rgba(44,26,14,0.10), 0 2px 8px rgba(44,26,14,0.06);
-        }
-
-        .form-header {
-            background: var(--forest);
-            padding: 26px 28px 22px;
-            position: relative;
-            overflow: hidden;
-        }
-        .form-header .lang-toggle { position: absolute; top: 16px; right: 16px; z-index: 2; }
-        .form-header::after {
-            content: '';
-            position: absolute;
-            right: -20px; top: -20px;
-            width: 120px; height: 120px;
-            border-radius: 50%;
-            background: rgba(200,150,30,0.10);
-            pointer-events: none;
-        }
-        .form-badge {
-            font-size: 11px;
-            color: var(--gold-light);
-            font-weight: 700;
-            letter-spacing: 0.5px;
-            opacity: 0.9;
-            position: relative; z-index: 1;
-        }
-        .form-header h1 {
-            font-size: 20px;
-            font-weight: 700;
-            color: #fff;
-            margin-top: 8px;
-            position: relative; z-index: 1;
-        }
-        .form-header p {
-            font-size: 13px;
-            color: rgba(255,255,255,0.7);
-            margin-top: 4px;
-            line-height: 1.5;
-            position: relative; z-index: 1;
-        }
-
-        .form-body { padding: 26px 28px 28px; }
-
-        .form-group { margin-bottom: 20px; }
-        .form-group:last-of-type { margin-bottom: 0; }
-
-        .form-label {
-            display: block;
-            font-size: 14px;
-            font-weight: 700;
-            color: var(--text-primary);
-            margin-bottom: 4px;
-        }
-        .form-label .required { color: var(--danger); margin-left: 2px; }
-        .form-hint {
-            font-size: 12.5px;
-            color: var(--text-muted);
-            margin-bottom: 8px;
-            line-height: 1.4;
-        }
-
-        .ai-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            background: linear-gradient(135deg, var(--sage) 0%, #D1EAD9 100%);
-            color: var(--forest);
-            font-size: 11px;
-            font-weight: 600;
-            padding: 2px 8px;
-            border-radius: var(--radius-full);
-            margin-left: 8px;
-            letter-spacing: 0.3px;
-        }
-        .ai-summary-hint {
-            font-size: 12px;
-            color: var(--text-secondary);
-            font-style: italic;
-            margin-bottom: 8px;
-        }
-
-        .form-input, .form-textarea {
-            width: 100%;
-            font-family: 'Nunito', sans-serif;
-            font-size: 16px;
-            color: var(--text-primary);
-            background: #fff;
-            border: 1.5px solid var(--cream-border);
-            border-radius: 10px;
-            padding: 13px 15px;
-            outline: none;
-            transition: border-color 0.15s;
-        }
-        .form-input::placeholder, .form-textarea::placeholder { color: var(--text-muted); }
-        .form-input:focus, .form-textarea:focus { border-color: var(--forest-mid); }
-        .form-input.has-error, .form-textarea.has-error { border-color: var(--danger); }
-
-        .form-textarea { resize: vertical; min-height: 110px; line-height: 1.6; }
-
-        .field-error {
-            font-size: 12.5px;
-            color: var(--danger);
-            margin-top: 6px;
-        }
-
-        .alert-error {
-            background: var(--danger-bg);
-            border: 1px solid #FCA5A5;
-            color: #991B1B;
-            border-radius: 10px;
-            padding: 12px 14px;
-            font-size: 13px;
-            margin-bottom: 20px;
-        }
-
-        .submit-btn {
-            width: 100%;
-            background: var(--forest);
-            color: #fff;
-            border: none;
-            border-radius: 12px;
-            padding: 15px 20px;
-            font-family: 'Nunito', sans-serif;
-            font-size: 15.5px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: background 0.15s, transform 0.1s;
-            margin-top: 6px;
-        }
-        .submit-btn:hover { background: var(--forest-mid); }
-        .submit-btn:active { transform: scale(0.98); }
-
-        .back-link {
-            display: block;
-            text-align: center;
-            margin-top: 16px;
-            font-size: 13px;
-            color: var(--text-muted);
-            text-decoration: none;
-        }
-        .back-link:hover { color: var(--forest); }
+        html.lang-pending body { visibility: hidden; }
+        body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
     </style>
+    <script>
+        document.documentElement.classList.add('lang-pending');
+        setTimeout(function () { document.documentElement.classList.remove('lang-pending'); }, 1500);
+    </script>
+    <script src="{{ asset('js/lang.js') }}" defer></script>
+    <script src="{{ asset('js/lang-sync.js') }}" defer></script>
 </head>
-<body>
-    @include('partials.icons')
-    <div class="form-card">
-        <div class="form-header">
-            @include('partials.lang-toggle')
-            <span class="form-badge"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-1px;margin-right:3px"><use href="#icon-home"/></svg>DESA PUNGGUL</span>
-            <h1 data-lang-key="ticket-title">Hantar Aduan</h1>
-            <p>Silakan lengkapi informasi di bawah ini.</p>
+
+@php
+    $locale = app()->getLocale();
+    $user   = auth()->user();
+
+    // EN/ID sliding pill — same component as home/login/chat
+    $pill     = 'group/lang relative grid grid-cols-2 rounded-full border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 p-0.5';
+    $pillKnob = 'pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-[#1A4731] transition-all duration-200 group-has-[.lang-id.active]/lang:translate-x-full';
+    $pillBtn  = "relative z-10 rounded-full px-2.5 py-0.5 text-xs font-medium text-[#4A5E50] dark:text-[#9AAEA1] transition-all duration-200 before:absolute before:inset-x-0 before:-inset-y-3 before:content-[''] hover:text-[#1A4731] dark:hover:text-[#8FD3AC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A6B4B] [&.active]:text-white [&.active]:hover:text-white";
+    $focus    = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A6B4B]';
+
+    // 16px on mobile so iOS doesn't zoom into the field
+    $field = fn ($name) => 'block w-full rounded-xl border bg-white dark:bg-[#161E1A] px-4 py-3 text-base text-[#0F1A12] dark:text-[#E6ECE8] outline-none transition placeholder:text-gray-400 dark:placeholder:text-[#6F8277] focus:ring-4 sm:text-[15px] '
+        . ($errors->has($name) ? 'border-red-400 focus:border-red-400 focus:ring-red-100 dark:focus:ring-red-500/20' : 'border-gray-300 hover:border-gray-400 dark:border-white/20 dark:hover:border-white/30 focus:border-[#1A4731] dark:focus:border-[#8FD3AC] focus:ring-[#1A4731]/10 dark:focus:ring-[#8FD3AC]/15');
+    $label = 'block text-sm font-semibold text-[#0F1A12] dark:text-[#E6ECE8]';
+    $hint  = 'mt-1 text-[12.5px] leading-relaxed text-[#4A5E50] dark:text-[#9AAEA1]';
+    $err   = 'mt-1.5 text-[12.5px] text-red-600 dark:text-red-400';
+    $ph    = fn ($en, $id) => 'data-ph-en="' . e($en) . '" data-ph-id="' . e($id) . '" placeholder="' . e($locale === 'en' ? $en : $id) . '"';
+
+    $fromChat = filled($aiSummary) || filled($descriptionPrefill);
+@endphp
+
+<body class="min-h-dvh bg-[#F7F5F0] dark:bg-[#0F1512] text-[#0F1A12] dark:text-[#E6ECE8] antialiased">
+
+    {{-- Top bar --}}
+    <header class="sticky top-0 z-10 border-b border-gray-200/70 dark:border-white/10 bg-[#F7F5F0]/90 dark:bg-[#0F1512]/90 backdrop-blur">
+        <div class="mx-auto flex h-14 max-w-2xl items-center justify-between gap-3 px-4">
+            {{-- Same back link as auth/login + auth/register --}}
+            <a href="{{ route('chat.index') }}" class="-ml-1 inline-flex items-center gap-1 rounded-lg px-1 py-3 text-xs text-gray-400 dark:text-[#6F8277] transition-colors hover:text-gray-700 dark:hover:text-[#E6ECE8] {{ $focus }}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+                <x-t en="Back to chat" id="Kembali ke chat" />
+            </a>
+            <div role="group" aria-label="Language selector" class="{{ $pill }}">
+                <span class="{{ $pillKnob }}" aria-hidden="true"></span>
+                <button type="button" data-lang-toggle="en" aria-label="Switch to English" class="{{ $pillBtn }} {{ $locale === 'en' ? 'active' : '' }}">EN</button>
+                <button type="button" data-lang-toggle="id" aria-label="Switch to Indonesian" class="{{ $pillBtn }} lang-id {{ $locale === 'id' ? 'active' : '' }}">ID</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="mx-auto max-w-2xl px-4 pt-8 pb-12 sm:pt-10">
+
+        {{-- Heading --}}
+        <div class="mb-6 sm:mb-8">
+            <x-t tag="p" class="text-xs font-semibold tracking-wide text-[#2A6B4B] dark:text-[#8FD3AC] uppercase" en="Desa Punggul · Village office" id="Desa Punggul · Kantor desa" />
+            <h1 class="mt-1.5 text-2xl font-bold tracking-[-0.02em] sm:text-[28px]"><x-t en="Submit a report" id="Kirim laporan" /></h1>
+            <x-t tag="p" class="mt-2 max-w-lg text-sm leading-relaxed text-[#4A5E50] dark:text-[#9AAEA1]"
+                 en="Your report goes to the village office and is handled by the officer in charge. You'll get a report number to track it."
+                 id="Laporan Anda dikirim ke kantor desa dan ditangani petugas yang berwenang. Anda akan menerima nomor laporan untuk memantaunya." />
         </div>
 
-        <div class="form-body">
-            @if ($errors->any())
-                <div class="alert-error">{{ $errors->first() }}</div>
-            @endif
+        @if ($errors->any())
+            <div role="alert" class="mb-5 flex gap-2.5 rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-sm text-red-800 dark:text-red-300">
+                <svg class="mt-0.5 shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+                <span>{{ $errors->first() }}</span>
+            </div>
+        @endif
 
-            <form method="POST" action="{{ route('ticket.store') }}" novalidate>
-                @csrf
+        <form id="ticketForm" method="POST" action="{{ route('ticket.store') }}" novalidate class="space-y-5">
+            @csrf
 
-                <div class="form-group">
-                    <label class="form-label" for="user_name"><span data-lang-key="ticket-name">Nama</span><span class="required">*</span></label>
-                    <input type="text" id="user_name" name="user_name"
-                           class="form-input {{ $errors->has('user_name') ? 'has-error' : '' }}"
-                           placeholder="Nama penuh anda"
-                           value="{{ old('user_name') }}" required>
-                    @error('user_name') <div class="field-error">{{ $message }}</div> @enderror
+            {{-- ── Your report ── --}}
+            <section class="rounded-2xl border border-gray-200/80 dark:border-white/10 bg-white dark:bg-[#161E1A] p-5 shadow-[0_1px_2px_rgba(15,26,18,0.04)] sm:p-7">
+                <div class="mb-5 flex items-center gap-2.5">
+                    <span class="flex size-7 items-center justify-center rounded-full bg-[#E8F0EA] dark:bg-[#1E3428] text-xs font-bold text-[#1A4731] dark:text-[#8FD3AC]">1</span>
+                    <x-t tag="h2" class="text-base font-bold" en="Your report" id="Laporan Anda" />
                 </div>
 
-                <div class="form-group">
-                    <label class="form-label" for="user_phone" data-lang-key="ticket-phone">Nombor Telefon</label>
-                    <div class="form-hint">Supaya kakitangan desa boleh hubungi anda terus (jika perlu).</div>
-                    <input type="tel" id="user_phone" name="user_phone"
-                           class="form-input {{ $errors->has('user_phone') ? 'has-error' : '' }}"
-                           placeholder="Cth: 081234567890"
-                           value="{{ old('user_phone') }}">
-                    @error('user_phone') <div class="field-error">{{ $message }}</div> @enderror
-                </div>
+                <div class="space-y-5">
+                    <div>
+                        <label for="subject" class="{{ $label }}"><x-t en="Subject" id="Judul laporan" /> <span class="text-red-500">*</span></label>
+                        <input type="text" id="subject" name="subject" maxlength="255" required
+                               class="mt-2 {{ $field('subject') }}"
+                               {!! $ph('A short summary of the problem', 'Ringkasan singkat masalah Anda') !!}
+                               value="{{ old('subject', $subjectPrefill) }}">
+                        @error('subject') <p class="{{ $err }}">{{ $message }}</p> @enderror
+                    </div>
 
-                <div class="form-group">
-                    <label class="form-label" for="user_email" data-lang-key="ticket-email">Emel</label>
-                    <div class="form-hint">Pilihan sahaja — tidak semua warga mempunyai emel.</div>
-                    <input type="email" id="user_email" name="user_email"
-                           class="form-input {{ $errors->has('user_email') ? 'has-error' : '' }}"
-                           placeholder="nama@contoh.com"
-                           value="{{ old('user_email') }}">
-                    @error('user_email') <div class="field-error">{{ $message }}</div> @enderror
-                </div>
-
-                <div class="form-group">
-                    <label class="form-label" for="subject"><span data-lang-key="ticket-subject">Perkara Aduan</span><span class="required">*</span></label>
-                    <input type="text" id="subject" name="subject"
-                           class="form-input {{ $errors->has('subject') ? 'has-error' : '' }}"
-                           placeholder="Ringkasan pendek isu anda"
-                           value="{{ old('subject', $subjectPrefill) }}" required>
-                    @error('subject') <div class="field-error">{{ $message }}</div> @enderror
-                </div>
-
-                <div class="form-group">
-                    <label class="form-label" for="description">
-                        <span data-lang-key="ticket-desc">Butiran Aduan</span><span class="required">*</span>
-                        @if($aiSummary)
-                            <span class="ai-badge">✦ AI summarised</span>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label for="description" class="{{ $label }}"><x-t en="Details" id="Detail laporan" /> <span class="text-red-500">*</span></label>
+                            @if ($aiSummary)
+                                <span class="inline-flex items-center gap-1 rounded-full bg-[#E8F0EA] dark:bg-[#1E3428] px-2 py-0.5 text-[11px] font-semibold text-[#1A4731] dark:text-[#8FD3AC]">
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z"/></svg>
+                                    <x-t en="AI summary" id="Ringkasan AI" />
+                                </span>
+                            @endif
+                        </div>
+                        @if ($aiSummary)
+                            <x-t tag="p" class="{{ $hint }}" en="Sari summarised your conversation. Check it, and edit or add details if needed."
+                                 id="Sari sudah meringkas percakapan Anda. Periksa, lalu ubah atau tambahkan detail bila perlu." />
+                        @elseif ($fromChat)
+                            <x-t tag="p" class="{{ $hint }}" en="Filled in from your chat with Sari. Edit it if needed."
+                                 id="Diisi dari percakapan Anda dengan Sari. Ubah bila perlu." />
+                        @else
+                            <x-t tag="p" class="{{ $hint }}" en="What happened, where, and since when?"
+                                 id="Apa yang terjadi, di mana, dan sejak kapan?" />
                         @endif
-                    </label>
-                    @if($aiSummary)
-                        <p class="ai-summary-hint">We've summarised your conversation below. Feel free to edit or add more details.</p>
-                    @else
-                        <div class="form-hint">Kami dah isikan berdasarkan perbualan anda dengan Sari — boleh ubah jika perlu.</div>
-                    @endif
-                    <textarea id="description" name="description"
-                              class="form-textarea {{ $errors->has('description') ? 'has-error' : '' }}"
-                              placeholder="Terangkan isu anda dengan lebih lanjut"
-                              required>{{ old('description', $aiSummary ?? $descriptionPrefill) }}</textarea>
-                    @error('description') <div class="field-error">{{ $message }}</div> @enderror
+                        <textarea id="description" name="description" rows="7" required
+                                  class="mt-2 min-h-36 resize-y leading-relaxed {{ $field('description') }}"
+                                  {!! $ph('Describe the problem in more detail', 'Jelaskan masalah Anda lebih lengkap') !!}>{{ old('description', $aiSummary ?? $descriptionPrefill) }}</textarea>
+                        @error('description') <p class="{{ $err }}">{{ $message }}</p> @enderror
+                    </div>
+                </div>
+            </section>
+
+            {{-- ── Contact ── --}}
+            <section class="rounded-2xl border border-gray-200/80 dark:border-white/10 bg-white dark:bg-[#161E1A] p-5 shadow-[0_1px_2px_rgba(15,26,18,0.04)] sm:p-7">
+                <div class="mb-5 flex items-center gap-2.5">
+                    <span class="flex size-7 items-center justify-center rounded-full bg-[#E8F0EA] dark:bg-[#1E3428] text-xs font-bold text-[#1A4731] dark:text-[#8FD3AC]">2</span>
+                    <x-t tag="h2" class="text-base font-bold" en="How can we reach you?" id="Bagaimana kami menghubungi Anda?" />
                 </div>
 
-                <button type="submit" class="submit-btn" data-lang-key="ticket-btn">Hantar Aduan</button>
-            </form>
+                <div class="space-y-5">
+                    <div>
+                        <label for="user_name" class="{{ $label }}"><x-t en="Full name" id="Nama lengkap" /> <span class="text-red-500">*</span></label>
+                        <input type="text" id="user_name" name="user_name" maxlength="255" autocomplete="name" required
+                               class="mt-2 {{ $field('user_name') }}"
+                               {!! $ph('Your full name', 'Nama lengkap Anda') !!}
+                               value="{{ old('user_name', $user?->name) }}">
+                        @error('user_name') <p class="{{ $err }}">{{ $message }}</p> @enderror
+                    </div>
 
-            <a href="{{ route('chat.index') }}" class="back-link">← <span data-lang-key="ticket-back">Kembali ke perbualan</span></a>
-        </div>
-    </div>
+                    <div class="grid gap-5 sm:grid-cols-2">
+                        <div>
+                            <label for="user_phone" class="{{ $label }}"><x-t en="Phone number" id="Nomor HP" /></label>
+                            <input type="tel" id="user_phone" name="user_phone" maxlength="30" autocomplete="tel" inputmode="tel"
+                                   class="mt-2 {{ $field('user_phone') }}"
+                                   placeholder="081234567890"
+                                   value="{{ old('user_phone', $user?->phone) }}">
+                            @error('user_phone') <p class="{{ $err }}">{{ $message }}</p> @enderror
+                        </div>
+                        <div>
+                            <label for="user_email" class="{{ $label }}"><x-t en="Email" id="Email" /> <x-t class="font-normal text-gray-400 dark:text-[#6F8277]" en="(optional)" id="(opsional)" /></label>
+                            <input type="email" id="user_email" name="user_email" maxlength="255" autocomplete="email"
+                                   class="mt-2 {{ $field('user_email') }}"
+                                   placeholder="nama@contoh.com"
+                                   value="{{ old('user_email', $user?->email) }}">
+                            @error('user_email') <p class="{{ $err }}">{{ $message }}</p> @enderror
+                        </div>
+                    </div>
+
+                    {{-- Tickets link to a villager by phone (user_phone), not by account --}}
+                    <div class="flex gap-2.5 rounded-xl bg-[#F7F5F0] dark:bg-[#0F1512] px-4 py-3 text-[12.5px] leading-relaxed text-[#4A5E50] dark:text-[#9AAEA1]">
+                        <svg class="mt-0.5 shrink-0 text-[#2A6B4B] dark:text-[#8FD3AC]" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+                        @auth
+                            <x-t en="Use the phone number on your account so this report appears in My Reports."
+                                 id="Gunakan nomor HP akun Anda agar laporan ini muncul di Laporan Saya." />
+                        @else
+                            <x-t en="Village staff may call you about this report. Register later with the same number to track it in My Reports."
+                                 id="Petugas desa mungkin menghubungi Anda soal laporan ini. Daftar nanti dengan nomor yang sama untuk memantaunya di Laporan Saya." />
+                        @endauth
+                    </div>
+                </div>
+            </section>
+
+            <button type="submit" id="submitBtn"
+                    class="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1A4731] text-[15px] font-semibold text-white transition-colors hover:bg-[#2A6B4B] disabled:cursor-wait disabled:opacity-70 {{ $focus }}">
+                <svg data-spinner class="hidden size-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".3" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+                <x-t data-label en="Send report" id="Kirim laporan" />
+                <x-t data-sending class="hidden" en="Sending…" id="Mengirim…" />
+            </button>
+            <x-t tag="p" class="text-center text-xs text-gray-400 dark:text-[#6F8277]" en="Fields marked * are required." id="Kolom bertanda * wajib diisi." />
+        </form>
+    </main>
+
+<script>
+// Placeholders follow the EN/ID toggle (lang.js only swaps text)
+document.querySelectorAll('[data-lang-toggle]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        var key = btn.dataset.langToggle === 'en' ? 'phEn' : 'phId';
+        document.querySelectorAll('[data-ph-en]').forEach(function (el) { el.placeholder = el.dataset[key]; });
+    });
+});
+
+// Submitting runs ML triage server-side (a few seconds) — show progress and
+// block double submits
+document.getElementById('ticketForm').addEventListener('submit', function () {
+    var btn = document.getElementById('submitBtn');
+    btn.disabled = true;
+    btn.querySelector('[data-spinner]').classList.remove('hidden');
+    btn.querySelector('[data-label]').classList.add('hidden');
+    btn.querySelector('[data-sending]').classList.remove('hidden');
+});
+</script>
 </body>
 </html>

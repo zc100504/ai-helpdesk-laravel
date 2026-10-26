@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Services\RagService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -28,8 +29,75 @@ class ChatController extends Controller
         );
 
         $messages = $conversation->messages()->orderBy('created_at')->get();
+        $history  = $this->history((string) $sessionId);
 
-        return view('chat.index', compact('messages', 'sessionId'));
+        return view('chat.index', compact('messages', 'sessionId', 'history'));
+    }
+
+    /**
+     * Sidebar chat history for this browser session, grouped for display.
+     * Conversations have no user_id, so "history" = the session ids this
+     * browser has used (stored in session 'chat_history' by reset/open).
+     * It clears when the session ends (logout / expiry).
+     *
+     * @return array<string, array<int, array{id:int, title:string, active:bool}>>
+     */
+    private function history(string $currentSessionId): array
+    {
+        $ids = collect(session('chat_history', []))->push($currentSessionId)->unique()->values();
+
+        $conversations = Conversation::whereIn('session_id', $ids)
+            ->select('conversations.*')
+            ->addSelect([
+                'first_message' => Message::select('content')
+                    ->whereColumn('conversation_id', 'conversations.id')
+                    ->where('role', 'user')
+                    ->orderBy('created_at')
+                    ->limit(1),
+                'last_at' => Message::selectRaw('max(created_at)')
+                    ->whereColumn('conversation_id', 'conversations.id'),
+            ])
+            ->get()
+            ->filter(fn ($c) => $c->first_message !== null)
+            ->sortByDesc('last_at');
+
+        $groups = ['today' => [], 'week' => [], 'older' => []];
+        foreach ($conversations as $c) {
+            $at  = Carbon::parse($c->last_at)->setTimezone('Asia/Makassar');
+            $key = $at->isToday() ? 'today' : ($at->gt(now('Asia/Makassar')->subDays(7)) ? 'week' : 'older');
+            $groups[$key][] = [
+                'id'     => $c->id,
+                'title'  => Str::limit($c->first_message, 48),
+                'active' => $c->session_id === $currentSessionId,
+            ];
+        }
+
+        return $groups;
+    }
+
+    /** Re-open a past conversation — only one this browser session owns. */
+    public function open(Conversation $conversation)
+    {
+        $current = (string) session('chat_session_id');
+        $history = session('chat_history', []);
+
+        abort_unless(in_array($conversation->session_id, $history, true) || $conversation->session_id === $current, 404);
+
+        $this->remember($current);
+        session()->put('chat_session_id', $conversation->session_id);
+
+        return redirect()->route('chat.index');
+    }
+
+    /** Keep a session id in this browser's history (most recent 30). */
+    private function remember(?string $sessionId): void
+    {
+        if (! $sessionId) {
+            return;
+        }
+        $history   = session('chat_history', []);
+        $history[] = $sessionId;
+        session()->put('chat_history', array_slice(array_values(array_unique($history)), -30));
     }
 
     public function send(Request $request)
@@ -151,6 +219,9 @@ class ChatController extends Controller
 
     public function reset()
     {
+        // Keep the finished chat reachable from the sidebar history
+        $this->remember((string) session('chat_session_id'));
+
         $newSession = Str::uuid();
         session()->put('chat_session_id', $newSession);
         return redirect()->route('chat.index');

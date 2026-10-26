@@ -12,7 +12,7 @@
         <a href="{{ route('notifications.index') }}"
            class="bell-btn js-notif-bell"
            aria-label="Notifications{{ $unreadCount ? " ($unreadCount unread)" : '' }}">
-            <span aria-hidden="true">🔔</span>
+            <svg class="bell-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
             <span class="bell-badge js-notif-badge" @if(!$unreadCount) hidden @endif>
                 {{ $unreadCount > 99 ? '99+' : $unreadCount }}
             </span>

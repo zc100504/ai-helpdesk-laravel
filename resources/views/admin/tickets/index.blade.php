@@ -2,7 +2,7 @@
 <html lang="ms">
 <head>
     @include('layouts.head')
-    <title>Support Tickets — Admin Desa Punggul</title>
+    <title>Support Tickets | Admin Bantu Desa</title>
     <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
     <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
 </head>

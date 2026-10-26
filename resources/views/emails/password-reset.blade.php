@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Reset Password — Desa Punggul Helpdesk</title>
+    <title>Atur Ulang Kata Sandi | Bantu Desa</title>
 </head>
 {{-- Email clients ignore external CSS — inline styles only (forest #1A4731, gold #C8961E, cream #FDF6EE) --}}
 <body style="margin:0; padding:0; background:#FDF6EE; font-family:Nunito, Arial, sans-serif; color:#1F2937;">

@@ -2,7 +2,7 @@
 <html lang="ms">
 <head>
     @include('layouts.head')
-    <title>#{{ str_pad($ticket->id, 3, '0', STR_PAD_LEFT) }} — {{ $ticket->subject }} — PIC Desa Punggul</title>
+    <title>#{{ str_pad($ticket->id, 3, '0', STR_PAD_LEFT) }} {{ $ticket->subject }} | PIC Bantu Desa</title>
     <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
     <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
 </head>

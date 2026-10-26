@@ -15,7 +15,9 @@ use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\MyReportsController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Pic\PicTicketController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RatingController;
+use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\TicketController;
 use Illuminate\Support\Facades\Route;
 
@@ -32,6 +34,7 @@ Route::post('/language/{lang}', [LanguageController::class, 'switch'])
 Route::get('/chat', [ChatController::class, 'index'])->name('chat.index');
 Route::post('/chat/send', [ChatController::class, 'send'])->name('chat.send')->middleware('throttle:30,1');
 Route::get('/chat/reset', [ChatController::class, 'reset'])->name('chat.reset');
+Route::get('/chat/c/{conversation}', [ChatController::class, 'open'])->name('chat.open');
 
 Route::get('/ticket/create', [TicketController::class, 'create'])->name('ticket.create');
 Route::post('/ticket/store', [TicketController::class, 'store'])->name('ticket.store')->middleware('throttle:10,1');
@@ -135,4 +138,10 @@ Route::middleware(['auth', 'role:villager'])
         Route::get('/my-reports', [MyReportsController::class, 'index'])->name('my.reports');
         Route::get('/my-reports/{ticket}', [MyReportsController::class, 'show'])->name('my.reports.show');
         Route::post('/tickets/{ticket}/rate', [RatingController::class, 'store'])->name('tickets.rate')->middleware('throttle:10,1');
+
+        // Account (chat sidebar → account menu)
+        Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+        Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update')->middleware('throttle:10,1');
+        Route::get('/settings', [SettingsController::class, 'edit'])->name('settings.edit');
+        Route::put('/settings/password', [SettingsController::class, 'updatePassword'])->name('settings.password')->middleware('throttle:5,1');
     });

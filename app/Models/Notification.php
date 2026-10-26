@@ -48,6 +48,15 @@ class Notification extends Model
         return self::ICONS[$this->type] ?? '🔔';
     }
 
+    /**
+     * Title without a leading emoji — the pages draw their own icon per
+     * type. Older rows were stored as e.g. "✅ Pengaduan Diselesaikan".
+     */
+    public function getDisplayTitleAttribute(): string
+    {
+        return preg_replace('/^[\p{So}\p{Sk}\x{FE0F}\x{200D}\s]+/u', '', (string) $this->title);
+    }
+
     // Scopes
     public function scopeUnread($query)
     {

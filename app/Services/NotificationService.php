@@ -155,7 +155,7 @@ class NotificationService
                 self::notifyPicDepartment(
                     department: $department,
                     type: 'ticket.new',
-                    title: $isUrgent ? '🚨 DARURAT: Tiket Baru' : '📋 Tiket Baru',
+                    title: $isUrgent ? 'DARURAT: Tiket Baru' : 'Tiket Baru',
                     message: "[{$priorityLabel}] {$subject} — mohon segera ditangani.",
                     link: self::link('pic.tickets.show', $ticket),
                     priority: $isUrgent ? 'urgent' : 'normal',
@@ -190,7 +190,7 @@ class NotificationService
                 self::notifyPicDepartment(
                     department: $department,
                     type: 'ticket.assigned',
-                    title: '✅ Tiket Ditugaskan',
+                    title: 'Tiket Ditugaskan',
                     message: "Tiket #{$ticket->id} telah disetujui dan ditugaskan ke {$department}.",
                     link: $picLink,
                     priority: $ticket->escalated_to ? 'high' : 'normal',
@@ -201,7 +201,7 @@ class NotificationService
             if ($ticket->escalated_to === 'kepala_desa') {
                 self::sendToKepalaDesa(
                     type: 'ticket.escalated',
-                    title: '🚨 DARURAT — Perlu Perhatian Segera',
+                    title: 'DARURAT — Perlu Perhatian Segera',
                     message: "Tiket darurat #{$ticket->id}: {$subject}. Kepala Desa dimohon memantau penanganan.",
                     link: $picLink,
                     priority: 'urgent',
@@ -211,7 +211,7 @@ class NotificationService
                 self::notifyPicDepartment(
                     department: 'Sekretaris Desa',
                     type: 'ticket.escalated',
-                    title: '⚠️ Tiket Prioritas Tinggi',
+                    title: 'Tiket Prioritas Tinggi',
                     message: "Tiket #{$ticket->id}: {$subject}. Sekretaris Desa dimohon memantau penanganan.",
                     link: $picLink,
                     priority: 'high',
@@ -243,7 +243,7 @@ class NotificationService
                 self::send(
                     userId: $villager->id,
                     type: 'ticket.resolved',
-                    title: '✅ Pengaduan Diselesaikan',
+                    title: 'Pengaduan Diselesaikan',
                     message: 'Pengaduan Anda telah diselesaikan. Berikan penilaian '
                         . 'untuk membantu kami meningkatkan layanan.',
                     link: self::link('my.reports.show', $ticket),
@@ -265,7 +265,7 @@ class NotificationService
             $timeLabel = SlaService::getTimeLabel($ticket);
             $picLink   = self::link('pic.tickets.show', $ticket);
 
-            $title = $isOverdue ? '🔴 SLA Terlampaui' : '🟡 SLA Hampir Habis';
+            $title = $isOverdue ? 'SLA Terlampaui' : 'SLA Hampir Habis';
             $message = $isOverdue
                 ? "Tiket #{$ticket->id} telah melampaui batas waktu SLA ({$timeLabel})."
                 : "Tiket #{$ticket->id} — SLA tersisa {$timeLabel}.";
@@ -294,7 +294,7 @@ class NotificationService
             if ($isOverdue) {
                 self::sendToKepalaDesa(
                     type: 'sla.overdue',
-                    title: '🔴 SLA Terlampaui — Perlu Perhatian',
+                    title: 'SLA Terlampaui — Perlu Perhatian',
                     message: $message,
                     // Kepala Desa can only open tickets escalated to them
                     link: $ticket->escalated_to === 'kepala_desa' ? $picLink : null,
@@ -314,7 +314,7 @@ class NotificationService
         self::safely('onRetrainTriggered', function () use ($ticketCount, $trigger) {
             self::sendToAdmins(
                 type: 'ml.retrain',
-                title: '🤖 ML Retraining Dimulai',
+                title: 'ML Retraining Dimulai',
                 message: "Retraining model ML dimulai ({$trigger}) dengan {$ticketCount} "
                     . 'tiket berlabel. Hasil akan tersedia dalam 1-2 jam.',
                 link: self::link('admin.ml.index'),

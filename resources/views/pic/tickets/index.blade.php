@@ -2,7 +2,7 @@
 <html lang="ms">
 <head>
     @include('layouts.head')
-    <title>My Tickets — PIC Desa Punggul</title>
+    <title>My Tickets | PIC Bantu Desa</title>
     <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
     <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
 </head>

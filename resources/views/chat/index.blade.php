@@ -1,781 +1,468 @@
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}">
 <head>
-    @include('layouts.head')
+    {{-- Tailwind page (like home/login): layouts/head is NOT included — its
+         design-system.css reset would override Tailwind's spacing utilities.
+         The language bits it provides are repeated below. --}}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat dengan Sari | Bantu Desa</title>
+    <meta name="theme-color" content="#1A4731">
+    @include('partials.theme-init')
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="32x32">
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    @vite(['resources/css/app.css'])
+
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Helpdesk Desa Punggul</title>
-    <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
+    <meta name="app-locale" content="{{ app()->getLocale() }}">
     <style>
-        :root {
-            --cream-bubble: #F5EDE0;
-        }
-
-        body {
-            background: var(--cream);
-        }
-
-        .chat-main {
-            background: var(--cream);
-            background-image: radial-gradient(circle at 20% 80%, rgba(200,150,30,0.06) 0%, transparent 50%),
-                              radial-gradient(circle at 80% 20%, rgba(44,106,79,0.06) 0%, transparent 50%);
-            align-items: center;
-            justify-content: center;
-            width: 100%;
-            padding: 16px;
-        }
-
-        /* ── Chat sidebar content ── */
-        .sidebar-topics-label {
-            font-size: 12px; font-weight: 600; opacity: 0.5;
-            text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;
-        }
-        .sidebar-topic {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            background: rgba(255,255,255,0.08);
-            border-radius: 8px;
-            padding: 8px 12px;
-            font-size: 13px;
-            margin-bottom: 6px;
-            cursor: pointer;
-            transition: var(--transition-fast);
-        }
-        .sidebar-topic:hover { background: rgba(255,255,255,0.15); transform: translateX(4px); }
-        .topic-icon { flex-shrink: 0; opacity: 0.85; }
-        .sidebar-my-reports {
-            display: block; text-align: center;
-            background: rgba(200,150,30,0.2);
-            color: var(--gold-light);
-            border-radius: 8px; padding: 8px;
-            font-size: 13px; text-decoration: none;
-            margin-bottom: 6px;
-        }
-        .sidebar-logout-btn {
-            width: 100%; background: rgba(255,255,255,0.08); color: #fff;
-            border: none; padding: 6px; border-radius: 6px;
-            font-size: 12px; cursor: pointer; font-family: var(--font-body);
-        }
-        .sidebar-login-btn {
-            display: block; text-align: center;
-            background: var(--gold); color: #fff;
-            border-radius: 8px; padding: 8px;
-            font-size: 13px; text-decoration: none; font-weight: 600;
-            transition: var(--transition-fast);
-        }
-        .sidebar-login-btn:hover { background: var(--gold); color: #fff; transform: translateY(-1px); }
-        .sidebar-login-hint { font-size: 11px; opacity: 0.5; text-align: center; margin-top: 6px; }
-
-        .chat-container {
-            width: 100%;
-            max-width: 720px;
-            height: 92vh;
-            max-height: 780px;
-            background: var(--cream-card);
-            border-radius: 20px;
-            border: 1px solid var(--cream-border);
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            box-shadow: var(--shadow-xl);
-        }
-
-        /* ── Header ── */
-        .chat-header {
-            background: var(--forest);
-            padding: 14px 20px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-shrink: 0;
-            position: relative;
-            overflow: hidden;
-        }
-        .chat-header::after {
-            content: '';
-            position: absolute;
-            right: -20px; top: -20px;
-            width: 120px; height: 120px;
-            border-radius: 50%;
-            background: rgba(200,150,30,0.10);
-            pointer-events: none;
-            z-index: -1;
-        }
-        .header-left { display: flex; align-items: center; gap: 12px; }
-
-        .sari-avatar-lg {
-            width: 44px; height: 44px;
-            border-radius: 50%;
-            border: 2px solid var(--gold);
-            flex-shrink: 0;
-            overflow: hidden;
-            background: #C47D52;
-        }
-
-        .header-info h1 {
-            font-size: 16px;
-            font-weight: 700;
-            color: #fff;
-            letter-spacing: 0.2px;
-        }
-        .header-info .subtitle {
-            font-size: 12px;
-            color: rgba(255,255,255,0.65);
-            display: flex;
-            align-items: center;
-            gap: 5px;
-            margin-top: 1px;
-        }
-        .online-dot {
-            width: 7px; height: 7px;
-            border-radius: 50%;
-            background: #4ADE80;
-            display: inline-block;
-            animation: pulse 2s ease-in-out infinite;
-        }
-
-        .header-right { display: flex; align-items: center; gap: 8px; }
-        .village-badge {
-            font-size: 11px;
-            color: var(--gold-light);
-            font-weight: 600;
-            letter-spacing: 0.5px;
-            opacity: 0.85;
-        }
-        .new-chat-btn {
-            background: rgba(255,255,255,0.12);
-            color: #fff;
-            border: 1px solid rgba(255,255,255,0.2);
-            border-radius: var(--radius-sm);
-            padding: 5px 12px;
-            font-size: 12px;
-            font-family: var(--font-body);
-            font-weight: 600;
-            cursor: pointer;
-            text-decoration: none;
-            transition: var(--transition-fast);
-            position: relative;
-        }
-        .new-chat-btn:hover { background: rgba(255,255,255,0.22); }
-
-        /* ── Messages area ── */
-        .chat-messages {
-            flex: 1;
-            overflow-y: auto;
-            padding: 20px 16px;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            scroll-behavior: smooth;
-        }
-        .chat-messages::-webkit-scrollbar { width: 4px; }
-        .chat-messages::-webkit-scrollbar-track { background: transparent; }
-        .chat-messages::-webkit-scrollbar-thumb { background: var(--cream-border); border-radius: 4px; }
-
-        /* ── Message row ── */
-        .msg-row {
-            display: flex;
-            gap: 8px;
-            align-items: flex-end;
-        }
-        .msg-row.user-row { flex-direction: row-reverse; }
-        .msg-row.enter-right { animation: slideInRight 0.25s ease; }
-        .msg-row.enter-left { animation: slideInLeft 0.25s ease; }
-
-        .sari-avatar-sm {
-            width: 30px; height: 30px;
-            border-radius: 50%;
-            flex-shrink: 0;
-            overflow: hidden;
-            background: #C47D52;
-            border: 1.5px solid var(--gold);
-            margin-bottom: 2px;
-        }
-        .sari-avatar-sm.hidden { visibility: hidden; }
-
-        /* ── Bubbles ── */
-        .message {
-            max-width: 72%;
-            padding: 10px 14px;
-            border-radius: 16px;
-            font-size: 14px;
-            line-height: 1.65;
-            color: var(--text-primary);
-            position: relative;
-        }
-        .message.assistant {
-            background: #fff;
-            border: 1px solid var(--cream-border);
-            border-bottom-left-radius: 4px;
-            color: var(--text-primary);
-        }
-        .message.assistant p { margin: 0 0 6px 0; }
-        .message.assistant p:last-of-type { margin-bottom: 0; }
-
-        .message.user {
-            background: var(--forest-mid);
-            color: #fff;
-            border-bottom-right-radius: 4px;
-            align-self: flex-end;
-        }
-
-        .message-source {
-            font-size: 11px;
-            color: var(--text-muted);
-            margin-top: 6px;
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            opacity: 0.7;
-        }
-
-        /* ── Sari name label ── */
-        .sari-label {
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--gold);
-            letter-spacing: 0.3px;
-            margin-bottom: 3px;
-            margin-left: 38px;
-        }
-
-        /* ── Date divider ── */
-        .date-divider {
-            text-align: center;
-            font-size: 11px;
-            color: var(--text-muted);
-            margin: 8px 0;
-            position: relative;
-        }
-        .date-divider::before, .date-divider::after {
-            content: '';
-            position: absolute;
-            top: 50%;
-            width: 30%;
-            height: 1px;
-            background: var(--cream-border);
-        }
-        .date-divider::before { left: 0; }
-        .date-divider::after { right: 0; }
-
-        /* ── Typing indicator ── */
-        .typing-indicator {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 8px 16px;
-            animation: fadeIn 0.2s ease;
-        }
-        .typing-bubble {
-            display: flex;
-            gap: 4px;
-            background: white;
-            border: 1px solid var(--cream-border);
-            border-radius: var(--radius-xl);
-            padding: 10px 14px;
-        }
-        .typing-bubble span {
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: var(--forest-mid);
-            animation: bounce 1.2s ease infinite;
-        }
-        .typing-bubble span:nth-child(2) {
-            animation-delay: 0.2s;
-        }
-        .typing-bubble span:nth-child(3) {
-            animation-delay: 0.4s;
-        }
-        .typing-label {
-            font-size: var(--text-sm);
-            color: var(--text-muted);
-            font-style: italic;
-        }
-
-        /* ── Ticket banner ── */
-        .ticket-banner {
-            margin: 0 16px 12px;
-            background: #FFFBEB;
-            border: 1px solid #FCD34D;
-            border-radius: var(--radius-md);
-            padding: 12px 16px;
-            display: flex;
-            align-items: flex-start;
-            gap: 10px;
-            animation: fadeUp 0.25s ease-out;
-            flex-shrink: 0;
-        }
-        .ticket-icon {
-            width: 32px; height: 32px;
-            background: #FEF3C7;
-            border-radius: 8px;
-            display: flex; align-items: center; justify-content: center;
-            flex-shrink: 0;
-            font-size: 16px;
-        }
-        .ticket-banner-body { flex: 1; }
-        .ticket-banner-body strong {
-            display: block;
-            font-size: 13px;
-            font-weight: 700;
-            color: #92400E;
-            margin-bottom: 3px;
-        }
-        .ticket-banner-body p {
-            font-size: 12px;
-            color: #A16207;
-            line-height: 1.5;
-        }
-        .ticket-btn {
-            display: inline-block;
-            margin-top: 8px;
-            background: var(--forest);
-            color: #fff;
-            border: none;
-            border-radius: var(--radius-sm);
-            padding: 6px 14px;
-            font-size: 12px;
-            font-family: var(--font-body);
-            font-weight: 700;
-            cursor: pointer;
-            text-decoration: none;
-            transition: var(--transition-fast);
-        }
-        .ticket-btn:hover { background: var(--forest-deep); }
-
-        /* ── Input area ── */
-        .chat-input-area {
-            padding: 12px 16px 16px;
-            border-top: 1px solid var(--cream-border);
-            background: var(--cream-card);
-            flex-shrink: 0;
-        }
-        .input-row {
-            display: flex;
-            gap: 10px;
-            align-items: center;
-            background: #fff;
-            border: 1.5px solid var(--cream-border);
-            border-radius: 26px;
-            padding: 6px 6px 6px 16px;
-            transition: var(--transition-fast);
-        }
-        .input-row:focus-within { border-color: var(--forest); box-shadow: 0 0 0 3px rgba(26,71,49,0.12); }
-        .input-row input {
-            flex: 1;
-            border: none;
-            outline: none;
-            font-family: var(--font-body);
-            font-size: 14px;
-            color: var(--text-primary);
-            background: transparent;
-        }
-        .input-row input::placeholder { color: var(--text-muted); }
-        .send-btn {
-            background: var(--forest);
-            color: #fff;
-            border: none;
-            border-radius: 20px;
-            padding: 8px 18px;
-            font-family: var(--font-body);
-            font-size: 13px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: var(--transition-spring);
-            flex-shrink: 0;
-            display: flex;
-            align-items: center;
-            gap: 5px;
-        }
-        .send-btn:hover { background: var(--forest-mid); transform: scale(1.05); }
-        .send-btn:active { transform: scale(0.96); }
-        .send-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
-        .send-btn svg { width: 14px; height: 14px; fill: currentColor; }
-
-        .input-hint {
-            text-align: center;
-            font-size: 11px;
-            color: var(--text-muted);
-            margin-top: 8px;
-        }
-
-        /* ── Welcome message ── */
-        .welcome-wrap {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            flex: 1;
-            gap: 12px;
-            padding: 32px 20px;
-            text-align: center;
-        }
-        .welcome-avatar {
-            width: 64px; height: 64px;
-            border-radius: 50%;
-            border: 3px solid var(--gold);
-            overflow: hidden;
-            background: #C47D52;
-        }
-        .welcome-wrap h2 { font-size: 17px; font-weight: 700; color: var(--text-primary); }
-        .welcome-wrap p { font-size: 13px; color: var(--text-muted); max-width: 300px; line-height: 1.6; }
-        .quick-suggestions {
-            margin-top: 24px;
-            text-align: center;
-        }
-        .suggestions-label {
-            font-size: 12px;
-            color: var(--text-secondary);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            font-weight: 600;
-            margin-bottom: 12px;
-        }
-        .suggestions-grid {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            justify-content: center;
-            max-width: 400px;
-            margin: 0 auto;
-        }
-        .suggestion-chip {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            background: var(--cream-card);
-            border: 1.5px solid var(--cream-border);
-            border-radius: var(--radius-full);
-            padding: 8px 16px;
-            font-size: 13px;
-            font-family: var(--font-body);
-            color: var(--text-primary);
-            cursor: pointer;
-            transition: var(--transition-fast);
-            white-space: nowrap;
-        }
-        .chip-icon {
-            stroke: currentColor;
-            flex-shrink: 0;
-            vertical-align: middle;
-        }
-        .suggestion-chip:hover,
-        .suggestion-chip:active {
-            background: var(--forest);
-            color: white;
-            border-color: var(--forest);
-            transform: translateY(-2px);
-        }
+        html.lang-pending body { visibility: hidden; }
+        body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+        /* Sari "thinking" (Claude-style): the mark's three arms (bubble, ticket,
+           people) retract into the hex core one after another while the core
+           pulses. Children of bantu-mark's svg, in order: 1-3 core, 4-9 bubble
+           arm, 10-13 ticket arm, 14-17 people arm. Origin = core centre (26,22). */
+        .bd-thinking svg > * { transform-box: view-box; transform-origin: 26px 22px; animation: bd-arm 1.5s ease-in-out infinite; }
+        .bd-thinking svg > :nth-child(-n+3) { animation-name: bd-core; }
+        .bd-thinking svg > :nth-child(n+10):nth-child(-n+13) { animation-delay: .25s; }
+        .bd-thinking svg > :nth-child(n+14) { animation-delay: .5s; }
+        @keyframes bd-arm { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.5); opacity: .35; } }
+        @keyframes bd-core { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+        @keyframes bd-sway { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
+        @keyframes bd-in-left { from { opacity: 0; transform: translate(-8px, 6px); } to { opacity: 1; transform: none; } }
+        @keyframes bd-in-right { from { opacity: 0; transform: translate(8px, 6px); } to { opacity: 1; transform: none; } }
+        @media (prefers-reduced-motion: reduce) { .bd-anim, .bd-thinking svg > * { animation: none !important; } }
     </style>
+    <script>
+        document.documentElement.classList.add('lang-pending');
+        setTimeout(function () { document.documentElement.classList.remove('lang-pending'); }, 1500);
+    </script>
+    <script src="{{ asset('js/lang.js') }}" defer></script>
+    <script src="{{ asset('js/lang-sync.js') }}" defer></script>
 </head>
-<body>
-@include('partials.icons')
-<div class="chat-layout">
+
+@php
+    $locale = app()->getLocale();
+    $user   = auth()->user();
+
+    // Sari's avatar in the header = the Bantu Desa mark. Marks use
+    // currentColor (wrapper sets the green, lighter in dark mode) and
+    // --bd-cut (= page background, app.css) for the punched-out details.
+    $mark       = ['color' => 'currentColor', 'cut' => 'var(--bd-cut)'];
+    $sariAvatar = view('partials.bantu-mark', ['size' => 28] + $mark)->render();
+
+    // Sari's replies sit on the page background — no bubble (Claude/Gemini style)
+    $sariText = 'min-w-0 text-[15px] leading-relaxed text-[#0F1A12] dark:text-[#E6ECE8] [&_p+p]:mt-3';
+    $userBubble = 'max-w-[70%] rounded-2xl bg-[#1A4731] px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-line text-white';
+
+    // EN/ID sliding pill — same component as home/login
+    $pill     = 'group/lang relative grid grid-cols-2 rounded-full border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 p-0.5';
+    $pillKnob = 'pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-[#1A4731] transition-all duration-200 group-has-[.lang-id.active]/lang:translate-x-full';
+    $pillBtn  = "relative z-10 rounded-full px-2.5 py-0.5 text-xs font-medium text-[#4A5E50] dark:text-[#9AAEA1] transition-all duration-200 before:absolute before:inset-x-0 before:-inset-y-3 before:content-[''] hover:text-[#1A4731] dark:hover:text-[#8FD3AC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A6B4B] [&.active]:text-white [&.active]:hover:text-white";
+    $focus    = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A6B4B]';
+
+    // Sidebar: labels hide on the collapsed desktop rail, leaving icons
+    $railHide = 'md:group-data-[sidebar=closed]/app:hidden';
+    $navItem  = 'flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium text-[#0F1A12]/80 dark:text-[#E6ECE8]/80 transition-colors hover:bg-gray-100 dark:hover:bg-white/5 hover:text-[#1A4731] dark:hover:text-[#8FD3AC] md:group-data-[sidebar=closed]/app:justify-center md:group-data-[sidebar=closed]/app:px-0';
+    $menuItem = 'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-[#0F1A12] dark:text-[#E6ECE8] transition-colors hover:bg-gray-100 dark:hover:bg-white/5';
+
+    $groups = [
+        'today' => ['Today', 'Hari Ini'],
+        'week'  => ['Last 7 days', '7 Hari Lalu'],
+        'older' => ['Older', 'Lebih Lama'],
+    ];
+    $hasHistory = collect($history)->flatten(1)->isNotEmpty();
+
+    // Ticket suggestion banner (server-rendered history + JS-revealed copy).
+    // data-en/data-id let lang.js switch it like <x-t>.
+    $bt = fn ($en, $id) => '<span data-en="' . e($en) . '" data-id="' . e($id) . '">' . e($locale === 'en' ? $en : $id) . '</span>';
+    $ticketBanner = '<div class="flex gap-3 rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 p-4">'
+        . '<div class="flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300">'
+        . '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></div>'
+        . '<div class="min-w-0">'
+        . '<p class="text-sm font-semibold text-amber-900 dark:text-amber-200">' . $bt('Follow up with a report', 'Tindak lanjut laporan') . '</p>'
+        . '<p class="mt-0.5 text-[13px] text-amber-800 dark:text-amber-200/80">' . $bt('We can help resolve this. Send an official report to the village office.', 'Kami bisa bantu menyelesaikannya. Kirim laporan resmi ke kantor desa.') . '</p>'
+        . '<a href="' . route('ticket.create') . '" class="mt-2.5 inline-flex rounded-full bg-[#1A4731] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#2A6B4B]">' . $bt('Send report', 'Kirim Laporan') . '</a>'
+        . '</div></div>';
+@endphp
+
+{{-- data-sidebar drives open/closed: desktop default open, mobile default
+     closed (set by the script before paint). Desktop collapses to an icon
+     rail; mobile slides over the chat with a backdrop. --}}
+<body class="h-dvh overflow-hidden bg-[#F7F5F0] dark:bg-[#0F1512] text-[#0F1A12] dark:text-[#E6ECE8] antialiased">
+<div id="bd-app" data-sidebar="open" class="group/app flex h-full">
+
+    {{-- Mobile backdrop (tap to close) --}}
+    <div id="bd-backdrop" class="fixed inset-0 z-30 hidden bg-black/30 dark:bg-black/60 md:hidden group-data-[sidebar=open]/app:block group-data-[sidebar=open]/app:md:hidden"></div>
 
     {{-- ── Sidebar ── --}}
-    <aside class="chat-sidebar batik-pattern">
-        <div class="chat-sidebar-header">
-            <div style="display:flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-home"/></svg></div>
-            <div style="font-weight:700;font-size:15px;margin-top:4px">Desa Punggul</div>
-            <div style="font-size:12px;opacity:0.6">Pusat Layanan Digital</div>
+    <aside id="bd-sidebar"
+           class="fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col border-r border-gray-200/80 dark:border-white/10 bg-white dark:bg-[#161E1A] transition-[transform,width] duration-200 group-data-[sidebar=open]/app:translate-x-0 md:static md:translate-x-0 md:group-data-[sidebar=closed]/app:w-16">
+
+        {{-- Top: logo + toggle --}}
+        <div class="flex h-14 shrink-0 items-center justify-between gap-2 px-3">
+            <a href="{{ route('home') }}" class="flex min-w-0 items-center rounded-lg px-1.5 md:group-data-[sidebar=closed]/app:hidden {{ $focus }}">
+                <span class="truncate text-sm font-semibold text-[#1A4731] dark:text-[#8FD3AC]">Bantu Desa</span>
+            </a>
+            <button type="button" data-sidebar-toggle aria-controls="bd-sidebar" aria-label="Tutup/buka riwayat"
+                    class="flex size-10 shrink-0 items-center justify-center rounded-lg text-[#4A5E50] dark:text-[#9AAEA1] transition-colors hover:bg-gray-100 dark:hover:bg-white/5 hover:text-[#1A4731] dark:hover:text-[#8FD3AC] {{ $focus }}">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+            </button>
         </div>
-        <div class="chat-sidebar-body">
-            <div class="sidebar-topics-label">Saya bisa bantu dengan</div>
-            @foreach([
-                ['icon' => 'icon-document', 'label' => 'Peraturan desa'],
-                ['icon' => 'icon-building', 'label' => 'Infrastruktur'],
-                ['icon' => 'icon-droplet',  'label' => 'Air & sanitasi'],
-                ['icon' => 'icon-health',   'label' => 'Kesehatan'],
-                ['icon' => 'icon-phone',    'label' => 'Kontak & pengaduan'],
-            ] as $topic)
-                <div class="sidebar-topic" onclick="fillChat('{{ $topic['label'] }}')">
-                    <svg class="topic-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#{{ $topic['icon'] }}"/></svg>
-                    {{ $topic['label'] }}
-                </div>
-            @endforeach
+
+        {{-- New chat + My Reports (icon-only on the collapsed desktop rail) --}}
+        <div class="shrink-0 space-y-1 px-3 pb-2">
+            <a href="{{ route('chat.reset') }}" title="Chat Baru"
+               class="group/new flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-[#1A4731] transition-colors hover:bg-[#E8F0EA] md:group-data-[sidebar=closed]/app:justify-center md:group-data-[sidebar=closed]/app:px-0 dark:text-[#8FD3AC] dark:hover:bg-[#1E3428] {{ $focus }}">
+                {{-- Same row layout as Laporan Saya; the filled green circle marks it as the main action --}}
+                <span class="-ml-0.5 flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[#1A4731] text-white shadow-[0_2px_6px_rgba(26,71,49,0.35)] transition-transform group-hover/new:scale-110 dark:bg-[#8FD3AC] dark:text-[#0F1512]">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                </span>
+                <x-t class="{{ $railHide }}" en="New Chat" id="Chat Baru" />
+            </a>
+            {{-- Guests see it too — my-reports sends them to log in --}}
+            @if (! $user || $user->role === 'villager')
+                <a href="{{ route('my.reports') }}" title="Laporan Saya" class="{{ $navItem }} {{ $focus }}">
+                    <svg class="shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>
+                    <x-t class="{{ $railHide }}" en="My Reports" id="Laporan Saya" />
+                </a>
+            @endif
         </div>
-        <div class="chat-sidebar-footer">
-            @auth
-                <div style="font-size:13px;font-weight:600">{{ auth()->user()->name }}</div>
-                <div style="font-size:12px;opacity:0.5;margin-bottom:8px">{{ auth()->user()->phone }}</div>
-                <a href="{{ route('my.reports') }}" class="sidebar-my-reports"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-2px;margin-right:4px"><use href="#icon-document"/></svg>My Reports</a>
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" class="sidebar-logout-btn">Log Out</button>
-                </form>
+
+        {{-- History --}}
+        <nav aria-label="Riwayat chat" class="min-h-0 flex-1 overflow-y-auto border-t border-gray-100 dark:border-white/5 px-3 pb-3 {{ $railHide }}">
+            @if ($hasHistory)
+                @foreach ($groups as $key => [$en, $id])
+                    @continue(empty($history[$key]))
+                    <x-t tag="p" class="mt-4 mb-1.5 px-2 text-[11px] font-semibold tracking-wide text-gray-400 dark:text-[#6F8277] uppercase" :en="$en" :id="$id" />
+                    <ul data-group="{{ $key }}" class="space-y-0.5">
+                        @foreach ($history[$key] as $item)
+                            <li>
+                                <a href="{{ route('chat.open', $item['id']) }}" @if ($item['active']) aria-current="page" @endif
+                                   class="block truncate rounded-lg px-2 py-2 text-[13px] transition-colors {{ $item['active'] ? 'bg-[#E8F0EA] dark:bg-[#1E3428] font-medium text-[#1A4731] dark:text-[#8FD3AC]' : 'text-gray-600 dark:text-[#B8C6BD] hover:bg-gray-100 dark:hover:bg-white/5' }} {{ $focus }}">{{ $item['title'] }}</a>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endforeach
             @else
-                <a href="{{ route('login') }}" class="sidebar-login-btn">Masuk / Daftar</a>
-                <div class="sidebar-login-hint">untuk melacak laporan Anda</div>
+                <x-t tag="p" data-history-empty class="mt-4 px-2 text-xs leading-relaxed text-gray-400 dark:text-[#6F8277]"
+                     en="Your chats in this browser will appear here."
+                     id="Riwayat chat di browser ini akan muncul di sini." />
+            @endif
+        </nav>
+
+        {{-- Account --}}
+        {{-- mt-auto keeps it at the bottom when the history is hidden (rail) --}}
+        <div class="relative mt-auto shrink-0 border-t border-gray-100 dark:border-white/5 p-2">
+            @auth
+                {{-- Account menu (Claude/ChatGPT style): opens upward from the
+                     account button; outside click / Escape closes it --}}
+                <div id="bd-account-menu" hidden
+                     class="absolute bottom-full left-2 z-50 mb-1.5 w-[calc(100%-1rem)] min-w-60 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#161E1A] p-1.5 shadow-[0_12px_32px_rgba(15,26,18,0.14)]">
+                    <div class="border-b border-gray-100 dark:border-white/5 px-2.5 pt-1.5 pb-2.5">
+                        <p class="truncate text-[13px] font-semibold">{{ $user->name }}</p>
+                        <p class="truncate text-xs text-gray-400 dark:text-[#6F8277]">{{ $user->phone ?? $user->email }}</p>
+                    </div>
+                    <div class="py-1">
+                        @if ($user->role === 'villager')
+                            <a href="{{ route('profile.edit') }}" class="{{ $menuItem }} {{ $focus }}">
+                                <svg class="shrink-0 text-[#4A5E50] dark:text-[#9AAEA1]" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                                <x-t en="Profile" id="Profil" />
+                            </a>
+                            <a href="{{ route('settings.edit') }}" class="{{ $menuItem }} {{ $focus }}">
+                                <svg class="shrink-0 text-[#4A5E50] dark:text-[#9AAEA1]" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                                <x-t en="Settings" id="Pengaturan" />
+                            </a>
+                        @endif
+                        <a href="{{ route('notifications.index') }}" class="{{ $menuItem }} {{ $focus }}">
+                            <svg class="shrink-0 text-[#4A5E50] dark:text-[#9AAEA1]" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                            <x-t en="Notifications" id="Notifikasi" />
+                        </a>
+                    </div>
+                    <form method="POST" action="{{ route('logout') }}" class="border-t border-gray-100 dark:border-white/5 pt-1">
+                        @csrf
+                        <button type="submit" class="{{ $menuItem }} w-full hover:bg-red-50 dark:hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 {{ $focus }}">
+                            <svg class="shrink-0" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+                            <x-t en="Log Out" id="Keluar" />
+                        </button>
+                    </form>
+                </div>
+
+                <button type="button" id="bd-account-btn" aria-expanded="false" aria-controls="bd-account-menu" title="{{ $user->name }}"
+                        class="flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition-colors hover:bg-gray-100 dark:hover:bg-white/5 aria-expanded:bg-gray-100 dark:aria-expanded:bg-white/5 md:group-data-[sidebar=closed]/app:justify-center {{ $focus }}">
+                    <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#1A4731] text-xs font-bold text-white">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</span>
+                    <span class="min-w-0 flex-1 {{ $railHide }}">
+                        <span class="block truncate text-[13px] font-semibold">{{ $user->name }}</span>
+                        @if ($user->role === 'villager')
+                            <x-t class="block truncate text-[11px] text-gray-400 dark:text-[#6F8277]" en="Villager" id="Warga" />
+                        @else
+                            <span class="block truncate text-[11px] text-gray-400 dark:text-[#6F8277]">{{ $user->department ?? ucfirst($user->role) }}</span>
+                        @endif
+                    </span>
+                    <svg class="shrink-0 text-gray-400 dark:text-[#6F8277] {{ $railHide }}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg>
+                </button>
+            @else
+                <a href="{{ route('login') }}" title="Masuk / Daftar"
+                   class="flex h-10 items-center justify-center gap-2 rounded-xl bg-[#E8F0EA] dark:bg-[#1E3428] px-3 text-xs font-semibold text-[#1A4731] dark:text-[#8FD3AC] transition-colors hover:bg-[#dbe8de] dark:hover:bg-[#25402F] md:group-data-[sidebar=closed]/app:px-0 {{ $focus }}">
+                    <svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
+                    <x-t class="{{ $railHide }}" en="Log in / Register" id="Masuk / Daftar" />
+                </a>
+                <x-t tag="p" class="mt-1.5 text-center text-[11px] text-gray-400 dark:text-[#6F8277] {{ $railHide }}" en="to track your reports" id="untuk melacak laporan Anda" />
             @endauth
         </div>
     </aside>
 
-    <div class="chat-main">
-    <div class="chat-mobile-bar" id="chatMobileBar">
-        <a href="{{ url('/') }}" class="mobile-back-btn">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="15 18 9 12 15 6"/>
-            </svg>
-        </a>
-        <div class="mobile-bar-centre">
-            <div class="mobile-bar-name">Sari</div>
-            <div class="mobile-bar-status">
-                <span class="status-dot"></span>
-                Asisten Desa Pintar
-            </div>
-        </div>
-        @include('partials.lang-toggle')
-    </div>
-    <div class="chat-container">
+    {{-- ── Main ── --}}
+    <main class="flex min-w-0 flex-1 flex-col">
 
-    {{-- ── Header ── --}}
-    <div class="chat-header">
-        <div class="header-left">
-            <div class="sari-avatar-lg">
-                {!! sariAvatarSVG() !!}
-            </div>
-            <div class="header-info">
-                <h1>Sari</h1>
-                <div class="subtitle">
-                    <span class="online-dot"></span>
-                    Asisten Desa Pintar · Online
+        {{-- Header --}}
+        <header class="flex h-14 shrink-0 items-center gap-2 border-b border-gray-200/70 dark:border-white/10 bg-[#F7F5F0]/90 dark:bg-[#0F1512]/90 px-3 backdrop-blur sm:px-4">
+            <button type="button" data-sidebar-toggle aria-controls="bd-sidebar" aria-label="Buka riwayat"
+                    class="flex size-10 items-center justify-center rounded-lg text-[#4A5E50] dark:text-[#9AAEA1] hover:bg-black/5 dark:hover:bg-white/5 md:hidden {{ $focus }}">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            </button>
+            <div class="flex min-w-0 items-center gap-2">
+                <div class="flex size-8 shrink-0 items-center justify-center text-[#1A4731] dark:text-[#8FD3AC]">{!! $sariAvatar !!}</div>
+                <div class="min-w-0 leading-tight">
+                    <p class="text-sm font-bold">Sari</p>
+                    <p class="flex items-center gap-1 text-[11px] text-green-700 dark:text-[#8FD3AC]"><span class="size-1.5 rounded-full bg-green-600"></span><x-t en="Village assistant" id="Asisten desa" /></p>
                 </div>
             </div>
-        </div>
-        <div class="header-right">
-            @include('partials.notif-bell')
-            @include('partials.lang-toggle')
-            <span class="village-badge"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-2px;margin-right:3px"><use href="#icon-home"/></svg>DESA PUNGGUL</span>
-            <a href="{{ route('chat.reset') }}" class="new-chat-btn">+ Baru</a>
-        </div>
-    </div>
+            <div class="ml-auto flex items-center gap-2">
+                {{-- Bell partial is styled by design-system.css elsewhere; restyled here --}}
+                <div class="[&_.bell-badge]:absolute [&_.bell-badge]:-top-0.5 [&_.bell-badge]:-right-0.5 [&_.bell-badge]:h-4 [&_.bell-badge]:min-w-4 [&_.bell-badge]:rounded-full [&_.bell-badge]:bg-red-500 [&_.bell-badge]:px-1 [&_.bell-badge]:text-center [&_.bell-badge]:text-[10px] [&_.bell-badge]:leading-4 [&_.bell-badge]:font-bold [&_.bell-badge]:text-white [&_.bell-btn]:relative [&_.bell-btn]:flex [&_.bell-btn]:size-8 [&_.bell-btn_svg]:size-[18px] [&_.bell-btn]:items-center [&_.bell-btn]:justify-center [&_.bell-btn]:rounded-full [&_.bell-btn]:text-[#4A5E50] [&_.bell-btn]:dark:text-[#9AAEA1] [&_.bell-btn]:transition-colors [&_.bell-btn]:hover:bg-black/5 [&_.bell-btn]:dark:hover:bg-white/5 [&_.bell-btn]:hover:text-[#1A4731] [&_.bell-btn]:dark:hover:text-[#8FD3AC]">
+                    @include('partials.notif-bell')
+                </div>
+                <div role="group" aria-label="Language selector" class="{{ $pill }}">
+                    <span class="{{ $pillKnob }}" aria-hidden="true"></span>
+                    <button type="button" data-lang-toggle="en" aria-label="Switch to English" class="{{ $pillBtn }} {{ $locale === 'en' ? 'active' : '' }}">EN</button>
+                    <button type="button" data-lang-toggle="id" aria-label="Switch to Indonesian" class="{{ $pillBtn }} lang-id {{ $locale === 'id' ? 'active' : '' }}">ID</button>
+                </div>
+            </div>
+        </header>
 
-    {{-- ── Messages ── --}}
-    <div class="chat-messages" id="chatMessages">
-        @if($messages->isEmpty())
-            <div class="welcome-wrap" id="welcomeScreen">
-                <div class="welcome-avatar">
-                    {!! sariAvatarSVG() !!}
-                </div>
-                <h2>Halo! Saya Sari</h2>
-                <p>Asisten pintar Desa Punggul. Saya siap membantu Anda dengan informasi desa, pengaduan, dan lebih banyak lagi.</p>
-                <div class="quick-suggestions" id="quickSuggestions">
-                    <p class="suggestions-label" data-lang-key="chat-suggest-label">Tanya tentang:</p>
-                    <div class="suggestions-grid">
-                        <button class="suggestion-chip" onclick="fillAndSend('Apa peraturan desa terbaru?')">
-                            <svg class="chip-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-document"/></svg>
-                            Peraturan desa
-                        </button>
-                        <button class="suggestion-chip" onclick="fillAndSend('Bagaimana cara melapor masalah infrastruktur?')">
-                            <svg class="chip-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-building"/></svg>
-                            Infrastruktur
-                        </button>
-                        <button class="suggestion-chip" onclick="fillAndSend('Informasi tentang air bersih dan sanitasi')">
-                            <svg class="chip-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-droplet"/></svg>
-                            Air &amp; sanitasi
-                        </button>
-                        <button class="suggestion-chip" onclick="fillAndSend('Layanan kesehatan di desa')">
-                            <svg class="chip-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-health"/></svg>
-                            Kesehatan
-                        </button>
-                        <button class="suggestion-chip" onclick="fillAndSend('Cara pengaduan dan kontak desa')">
-                            <svg class="chip-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-phone"/></svg>
-                            Kontak &amp; pengaduan
-                        </button>
-                        <button class="suggestion-chip" onclick="fillAndSend('Informasi APBDes dan anggaran desa')">
-                            <svg class="chip-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-finance"/></svg>
-                            Anggaran desa
-                        </button>
-                    </div>
-                </div>
-            </div>
-        @else
-            <div class="date-divider">Perbualan sebelum ini</div>
-            @php $prevRole = null; @endphp
-            @foreach($messages as $msg)
-                @if($msg->role === 'assistant')
-                    @if($prevRole !== 'assistant')
-                        <div class="sari-label">Sari</div>
-                    @endif
-                    <div class="msg-row">
-                        <div class="sari-avatar-sm {{ $prevRole === 'assistant' ? 'hidden' : '' }}">
-                            {!! sariAvatarSVG() !!}
+        {{-- Scroll area: message list + typing indicator + ticket banner --}}
+        <div id="chatScroll" class="min-h-0 flex-1 overflow-y-auto">
+            <div class="mx-auto flex min-h-full w-full max-w-3xl flex-col px-4 py-6 sm:px-6">
+                <div id="chatMessages" class="flex flex-col gap-7 {{ $messages->isEmpty() ? 'my-auto' : '' }}">
+                    @if ($messages->isEmpty())
+                        {{-- Empty state --}}
+                        <div id="welcomeScreen" class="flex flex-col items-center py-6 text-center">
+                            <div class="flex size-20 items-center justify-center text-[#1A4731] dark:text-[#8FD3AC]">
+                                @include('partials.bantu-mark', ['size' => 80] + $mark)
+                            </div>
+                            @auth
+                                <p class="mt-5 text-sm font-medium text-[#2A6B4B] dark:text-[#8FD3AC]">
+                                    <x-t en="Welcome back," id="Selamat datang kembali," /> {{ $user->name }}!
+                                </p>
+                            @endauth
+                            <h1 class="{{ auth()->check() ? 'mt-1.5' : 'mt-5' }} text-2xl font-bold tracking-[-0.02em]"><x-t en="Hi! I'm Sari." id="Halo! Saya Sari." /></h1>
+                            <x-t tag="p" class="mt-2 max-w-md text-sm leading-relaxed text-[#4A5E50] dark:text-[#9AAEA1]"
+                                 en="Ask me about village services, or report a problem you're facing."
+                                 id="Tanya saya tentang layanan desa, atau laporkan masalah Anda." />
+
+                            <div class="mt-6 flex max-w-lg flex-wrap justify-center gap-2">
+                                @foreach ([
+                                    ['How to submit a report', 'Cara kirim laporan', 'Bagaimana cara mengirim laporan pengaduan?'],
+                                    ['My report status', 'Status laporan saya', 'Bagaimana cara cek status laporan saya?'],
+                                    ['Village services', 'Layanan desa', 'Apa saja layanan yang tersedia di kantor desa?'],
+                                    ['Contact the office', 'Hubungi kantor desa', 'Bagaimana cara menghubungi kantor desa?'],
+                                ] as [$en, $id, $prompt])
+                                    <button type="button" onclick="fillAndSend(@js($prompt))"
+                                            class="rounded-full border border-gray-200 dark:border-white/10 bg-white dark:bg-[#161E1A] px-4 py-2 text-[13px] text-[#0F1A12] dark:text-[#E6ECE8] transition-all hover:-translate-y-0.5 hover:border-[#1A4731] hover:bg-[#1A4731] hover:text-white {{ $focus }}">
+                                        <x-t :en="$en" :id="$id" />
+                                    </button>
+                                @endforeach
+                            </div>
+
+                            @guest
+                                <a href="{{ route('login') }}" class="mt-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-[#4A5E50] dark:text-[#9AAEA1] transition-colors hover:bg-[#E8F0EA] dark:hover:bg-[#1E3428] hover:text-[#1A4731] dark:hover:text-[#8FD3AC] {{ $focus }}">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
+                                    <x-t en="Log in to track your reports" id="Masuk untuk lacak laporan Anda" />
+                                </a>
+                            @endguest
                         </div>
-                        <div class="message assistant">
-                            {!! '<p>' . str_replace(["\n\n", "\n"], ['</p><p>', '<br>'], e($msg->content)) . '</p>' !!}
-                            @if(!empty($msg->sources))
-                                <div class="message-source">
-                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                                        <use href="#icon-document"/>
-                                    </svg>
-                                    Sumber:
-                                    {{ collect($msg->sources)
-                                         ->map(fn($s) => pathinfo($s, PATHINFO_FILENAME))
-                                         ->join(', ') }}
+                    @else
+                        @foreach ($messages as $msg)
+                            @if ($msg->role === 'assistant')
+                                <div>
+                                    <div class="{{ $sariText }}">
+                                        {!! '<p>' . str_replace(["\n\n", "\n"], ['</p><p>', '<br>'], e($msg->content)) . '</p>' !!}
+                                        @if (! empty($msg->sources))
+                                            <p class="mt-2 text-[11px] text-gray-400 dark:text-[#6F8277]">
+                                                <x-t en="Source:" id="Sumber:" />
+                                                {{ collect($msg->sources)->map(fn ($s) => pathinfo($s, PATHINFO_FILENAME))->join(', ') }}
+                                            </p>
+                                        @endif
+                                    </div>
+                                </div>
+                            @else
+                                <div class="flex justify-end">
+                                    <div class="{{ $userBubble }}">{{ $msg->content }}</div>
                                 </div>
                             @endif
-                        </div>
-                    </div>
-                @else
-                    <div class="msg-row user-row">
-                        <div class="message user">{{ $msg->content }}</div>
-                    </div>
-                @endif
-                @if($msg->suggest_ticket)
-                    <div class="ticket-banner" id="ticketBanner">
-                        <div class="ticket-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#92400E" stroke-width="1.5"><use href="#icon-document"/></svg></div>
-                        <div class="ticket-banner-body">
-                            <strong>Tindak lanjut aduan</strong>
-                            <p>Kami akan membantu menyelesaikan masalah Anda. Silakan kirim tiket pengaduan.</p>
-                            <a href="{{ route('ticket.create') }}" class="ticket-btn">Kirim Tiket Aduan</a>
-                        </div>
-                    </div>
-                @endif
-                @php $prevRole = $msg->role; @endphp
-            @endforeach
-        @endif
-    </div>
+                            @if ($msg->suggest_ticket)
+                                {!! $ticketBanner !!}
+                            @endif
+                        @endforeach
+                    @endif
+                </div>
 
-    {{-- ── Typing indicator ── --}}
-    <div class="typing-indicator" id="typingIndicator" style="display:none">
-        <div class="typing-bubble">
-            <span></span>
-            <span></span>
-            <span></span>
-        </div>
-        <div class="typing-label">Sari sedang mengetik...</div>
-    </div>
+                {{-- Typing indicator --}}
+                <div id="typingIndicator" class="mt-7" style="display:none">
+                    {{-- Sari "thinking": the mark morphs while the reply is generated (see .bd-thinking) --}}
+                    <div class="bd-anim bd-thinking inline-flex size-8 origin-center animate-[bd-sway_3s_ease-in-out_infinite] items-center justify-center text-[#1A4731] dark:text-[#8FD3AC]" role="status" aria-label="Sari sedang mengetik">
+                        @include('partials.bantu-mark', ['size' => 32] + $mark)
+                    </div>
+                </div>
 
-    {{-- ── Ticket banner (dynamic) ── --}}
-    <div id="ticketBannerDynamic" style="display:none">
-        <div class="ticket-banner">
-            <div class="ticket-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#92400E" stroke-width="1.5"><use href="#icon-document"/></svg></div>
-            <div class="ticket-banner-body">
-                <strong>Tindak lanjut aduan</strong>
-                <p>Kami akan membantu menyelesaikan masalah Anda. Silakan kirim tiket pengaduan.</p>
-                <a href="{{ route('ticket.create') }}" class="ticket-btn">Kirim Tiket Aduan</a>
+                {{-- Ticket banner (shown by JS when Sari suggests a ticket) --}}
+                <div id="ticketBannerDynamic" class="mt-4" style="display:none">
+                    {!! $ticketBanner !!}
+                </div>
             </div>
         </div>
-    </div>
 
-    {{-- ── Input ── --}}
-    <div class="chat-input-area">
-        <div class="input-row">
-            <input type="text" id="messageInput" data-lang-key="chat-input-ph" data-lang-attr="placeholder" placeholder="Tanya Sari sesuatu..." autocomplete="off">
-            <button class="send-btn" id="sendBtn" onclick="sendMessage()">
-                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
-                <span class="send-btn-label">Kirim</span>
-            </button>
+        {{-- Input --}}
+        <div class="shrink-0 bg-linear-to-t from-[#F7F5F0] dark:from-[#0F1512] via-[#F7F5F0] dark:via-[#0F1512] to-[#F7F5F0]/0 dark:to-[#0F1512]/0 px-4 pt-2 pb-3 sm:px-6">
+            <div class="mx-auto max-w-3xl">
+                <div class="flex items-center gap-2 rounded-full border border-gray-200 dark:border-white/10 bg-white dark:bg-[#161E1A] py-1.5 pr-1.5 pl-5 shadow-[0_4px_16px_rgba(15,26,18,0.06)] transition focus-within:border-[#1A4731]/40 dark:focus-within:border-[#8FD3AC]/40 focus-within:ring-4 focus-within:ring-[#1A4731]/8">
+                    {{-- Placeholder swapped by the lang listener below (not lang.js's
+                         'chat-input-ph' key, which says "Tanya Sari sesuatu...") --}}
+                    <input type="text" id="messageInput" data-ph-en="Ask Sari..." data-ph-id="Tanya Sari..."
+                           placeholder="{{ $locale === 'en' ? 'Ask Sari...' : 'Tanya Sari...' }}" autocomplete="off" maxlength="1000"
+                           aria-label="Pesan untuk Sari"
+                           class="min-w-0 flex-1 bg-transparent py-1.5 text-[15px] outline-none placeholder:text-gray-400 dark:placeholder:text-[#6F8277]">
+                    <button type="button" id="sendBtn" onclick="sendMessage()" aria-label="Kirim"
+                            class="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#1A4731] text-white transition-colors hover:bg-[#2A6B4B] disabled:opacity-40 {{ $focus }}">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                    </button>
+                </div>
+                <x-t tag="p" class="mt-2 text-center text-xs text-gray-400 dark:text-[#6F8277]"
+                     en="Sari can make mistakes — check important information with village officials."
+                     id="Sari bisa keliru — periksa informasi penting dengan perangkat desa." />
+            </div>
         </div>
-        <div class="input-hint">Tekan Enter untuk kirim · Desa Punggul © 2026</div>
-    </div>
-    </div>
-    </div>
+    </main>
 </div>
 
-{{-- ── Sari Avatar SVG Helper ── --}}
-@php
-function sariAvatarSVG() {
-    return '<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
-        <circle cx="40" cy="40" r="40" fill="#C47D52"/>
-        <!-- Hair -->
-        <ellipse cx="40" cy="26" rx="20" ry="14" fill="#2C1810"/>
-        <rect x="20" y="26" width="40" height="10" fill="#2C1810"/>
-        <!-- Face -->
-        <circle cx="40" cy="44" r="18" fill="#E8A87C"/>
-        <!-- Eyes -->
-        <circle cx="33" cy="40" r="2.5" fill="#2C1810"/>
-        <circle cx="47" cy="40" r="2.5" fill="#2C1810"/>
-        <!-- Eye shine -->
-        <circle cx="34" cy="39" r="0.8" fill="white"/>
-        <circle cx="48" cy="39" r="0.8" fill="white"/>
-        <!-- Smile -->
-        <path d="M33 48 Q40 54 47 48" stroke="#2C1810" stroke-width="1.8" fill="none" stroke-linecap="round"/>
-        <!-- Cheeks -->
-        <circle cx="30" cy="46" r="4" fill="#E07050" opacity="0.25"/>
-        <circle cx="50" cy="46" r="4" fill="#E07050" opacity="0.25"/>
-        <!-- Gold flower on hair -->
-        <circle cx="55" cy="24" r="5" fill="#C8961E"/>
-        <circle cx="55" cy="24" r="2.5" fill="#F4C842"/>
-        <circle cx="55" cy="19" r="3" fill="#C8961E"/>
-        <circle cx="60" cy="24" r="3" fill="#C8961E"/>
-        <circle cx="55" cy="29" r="3" fill="#C8961E"/>
-        <circle cx="50" cy="24" r="3" fill="#C8961E"/>
-    </svg>';
-}
-@endphp
-
 <script>
+// ── Sidebar: open by default on desktop, closed on mobile. Desktop choice is
+// remembered per browser; mobile closes on backdrop tap / Escape.
+(function () {
+    var app = document.getElementById('bd-app');
+    var desktop = window.matchMedia('(min-width: 768px)');
+    function set(open) {
+        app.dataset.sidebar = open ? 'open' : 'closed';
+        if (desktop.matches) { try { localStorage.setItem('bd-chat-sidebar', app.dataset.sidebar); } catch (e) {} }
+    }
+    function initial() {
+        if (!desktop.matches) return 'closed';
+        try { return localStorage.getItem('bd-chat-sidebar') || 'open'; } catch (e) { return 'open'; }
+    }
+    app.dataset.sidebar = initial();
+    document.querySelectorAll('[data-sidebar-toggle]').forEach(function (btn) {
+        btn.addEventListener('click', function () { set(app.dataset.sidebar !== 'open'); });
+    });
+    document.getElementById('bd-backdrop').addEventListener('click', function () { set(false); });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !desktop.matches && app.dataset.sidebar === 'open') set(false);
+    });
+    desktop.addEventListener('change', function () { app.dataset.sidebar = initial(); });
+})();
+
+// ── Account menu: toggle, close on outside click / Escape
+(function () {
+    var btn = document.getElementById('bd-account-btn');
+    if (!btn) return; // guest
+    var menu = document.getElementById('bd-account-menu');
+    function set(open) { menu.hidden = !open; btn.setAttribute('aria-expanded', open); }
+    btn.addEventListener('click', function () { set(menu.hidden); });
+    document.addEventListener('click', function (e) {
+        if (!menu.hidden && !menu.contains(e.target) && !btn.contains(e.target)) set(false);
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !menu.hidden) { set(false); btn.focus(); }
+    });
+})();
+
+// ── Input placeholder follows the EN/ID toggle
+document.querySelectorAll('[data-lang-toggle]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        var input = document.getElementById('messageInput');
+        input.placeholder = input.dataset[btn.dataset.langToggle === 'en' ? 'phEn' : 'phId'];
+    });
+});
+
+// ── Chat (send logic unchanged; rendering restyled) ──
 const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
-let lastRole = null;
-
-function sariAvatarHTML() {
-    return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
-        <circle cx="40" cy="40" r="40" fill="#C47D52"/>
-        <ellipse cx="40" cy="26" rx="20" ry="14" fill="#2C1810"/>
-        <rect x="20" y="26" width="40" height="10" fill="#2C1810"/>
-        <circle cx="40" cy="44" r="18" fill="#E8A87C"/>
-        <circle cx="33" cy="40" r="2.5" fill="#2C1810"/>
-        <circle cx="47" cy="40" r="2.5" fill="#2C1810"/>
-        <circle cx="34" cy="39" r="0.8" fill="white"/>
-        <circle cx="48" cy="39" r="0.8" fill="white"/>
-        <path d="M33 48 Q40 54 47 48" stroke="#2C1810" stroke-width="1.8" fill="none" stroke-linecap="round"/>
-        <circle cx="30" cy="46" r="4" fill="#E07050" opacity="0.25"/>
-        <circle cx="50" cy="46" r="4" fill="#E07050" opacity="0.25"/>
-        <circle cx="55" cy="24" r="5" fill="#C8961E"/>
-        <circle cx="55" cy="24" r="2.5" fill="#F4C842"/>
-        <circle cx="55" cy="19" r="3" fill="#C8961E"/>
-        <circle cx="60" cy="24" r="3" fill="#C8961E"/>
-        <circle cx="55" cy="29" r="3" fill="#C8961E"/>
-        <circle cx="50" cy="24" r="3" fill="#C8961E"/>
-    </svg>`;
-}
-
 function formatContent(text) {
     const escaped = text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     return '<p>' + escaped.replace(/\n\n/g,'</p><p>').replace(/\n/g,'<br>') + '</p>';
 }
 
+function scrollToBottom(smooth) {
+    const scroller = document.getElementById('chatScroll');
+    scroller.scrollTo({ top: scroller.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+}
+
+// First message of a new chat: list it in the sidebar right away (server
+// renders it there on the next page load anyway).
+function addCurrentChatToHistory(text) {
+    const nav = document.querySelector('nav[aria-label="Riwayat chat"]');
+    if (!nav || nav.querySelector('[aria-current="page"]')) return;
+    const hint = nav.querySelector('[data-history-empty]');
+    if (hint) hint.remove();
+    let list = nav.querySelector('ul[data-group="today"]');
+    if (!list) {
+        const label = document.createElement('p');
+        label.className = 'mt-4 mb-1.5 px-2 text-[11px] font-semibold tracking-wide text-gray-400 dark:text-[#6F8277] uppercase';
+        label.dataset.en = 'Today'; label.dataset.id = 'Hari Ini';
+        label.textContent = document.documentElement.lang === 'en' ? 'Today' : 'Hari Ini';
+        list = document.createElement('ul');
+        list.dataset.group = 'today';
+        list.className = 'space-y-0.5';
+        nav.prepend(label, list);
+    }
+    const li = document.createElement('li');
+    const a = document.createElement('a');
+    a.href = '#';
+    a.setAttribute('aria-current', 'page');
+    a.className = 'block truncate rounded-lg bg-[#E8F0EA] dark:bg-[#1E3428] px-2 py-2 text-[13px] font-medium text-[#1A4731] dark:text-[#8FD3AC]';
+    a.textContent = text.length > 48 ? text.slice(0, 47) + '…' : text;
+    li.appendChild(a);
+    list.prepend(li);
+}
+
 function appendMessage(role, content, suggestTicket, sources) {
     const container = document.getElementById('chatMessages');
+    if (role === 'user') addCurrentChatToHistory(content);
 
     // Remove welcome screen on first message
     const welcome = document.getElementById('welcomeScreen');
-    if (welcome) welcome.remove();
+    if (welcome) { welcome.remove(); container.classList.remove('my-auto'); }
 
     if (role === 'assistant') {
-        // Sari label (show only when switching from user)
-        if (lastRole !== 'assistant') {
-            const label = document.createElement('div');
-            label.className = 'sari-label';
-            label.textContent = 'Sari';
-            container.appendChild(label);
-        }
-
         const row = document.createElement('div');
-        row.className = 'msg-row enter-left';
-
-        const avatarDiv = document.createElement('div');
-        avatarDiv.className = 'sari-avatar-sm' + (lastRole === 'assistant' ? ' hidden' : '');
-        avatarDiv.innerHTML = sariAvatarHTML();
+        row.className = 'bd-anim animate-[bd-in-left_.3s_ease-out]';
 
         const bubble = document.createElement('div');
-        bubble.className = 'message assistant';
+        bubble.className = @json($sariText);
         bubble.innerHTML = formatContent(content);
 
         if (sources && sources.length > 0) {
-            const sourceDiv = document.createElement('div');
-            sourceDiv.className = 'message-source';
-            sourceDiv.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#icon-document"/></svg>';
-            const sourceText = document.createElement('span');
+            const sourceText = document.createElement('p');
+            sourceText.className = 'mt-2 text-[11px] text-gray-400 dark:text-[#6F8277]';
             const sourceNames = sources.map(s => s.replace(/\.[^/.]+$/, ''));
             sourceText.textContent = 'Sumber: ' + sourceNames.join(', ');
-            sourceDiv.appendChild(sourceText);
-            bubble.appendChild(sourceDiv);
+            bubble.appendChild(sourceText);
         }
 
-        row.appendChild(avatarDiv);
         row.appendChild(bubble);
         container.appendChild(row);
 
@@ -785,16 +472,15 @@ function appendMessage(role, content, suggestTicket, sources) {
 
     } else {
         const row = document.createElement('div');
-        row.className = 'msg-row user-row enter-right';
+        row.className = 'bd-anim flex justify-end animate-[bd-in-right_.3s_ease-out]';
         const bubble = document.createElement('div');
-        bubble.className = 'message user';
+        bubble.className = @json($userBubble);
         bubble.textContent = content;
         row.appendChild(bubble);
         container.appendChild(row);
     }
 
-    lastRole = role;
-    container.scrollTop = container.scrollHeight;
+    scrollToBottom(true);
 }
 
 async function sendMessage() {
@@ -807,6 +493,7 @@ async function sendMessage() {
     input.value = '';
     btn.disabled = true;
     document.getElementById('typingIndicator').style.display = 'flex';
+    scrollToBottom(true);
 
     try {
         const res = await fetch('{{ route("chat.send") }}', {
@@ -840,19 +527,11 @@ function fillAndSend(text) {
     }
 }
 
-function fillChat(topic) {
-    const input = document.getElementById('messageInput');
-    if (input) {
-        input.value = topic;
-        input.focus();
-    }
-}
-
 document.getElementById('messageInput').addEventListener('keypress', function(e) {
     if (e.key === 'Enter' && !e.shiftKey) sendMessage();
 });
 
-document.getElementById('chatMessages').scrollTop = 99999;
+scrollToBottom(false);
 </script>
 </body>
 </html>

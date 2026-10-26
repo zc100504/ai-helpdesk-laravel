@@ -20,12 +20,23 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+        // Check the password without logging in, so a non-admin never gets a
+        // session (or remember cookie) from this form
+        if (! Auth::validate($credentials)) {
             return back()
-                ->withErrors(['email' => 'Emel atau kata laluan tidak sah.'])
+                ->withErrors(['email' => 'Email atau kata sandi salah.'])
                 ->onlyInput('email');
         }
 
+        $user = Auth::getLastAttempted();
+
+        if ($user->role !== 'admin') {
+            return back()
+                ->withErrors(['email' => 'Akun ini bukan akun admin. Silakan masuk melalui halaman Masuk biasa.'])
+                ->onlyInput('email');
+        }
+
+        Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
         return redirect()->intended(route('admin.tickets.index'));

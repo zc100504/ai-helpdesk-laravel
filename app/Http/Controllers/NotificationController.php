@@ -20,7 +20,11 @@ class NotificationController extends Controller
         // items still show highlighted this once.
         NotificationService::markAllRead(Auth::id());
 
-        return view('notifications.index', [
+        // Villagers get the Tailwind page (layouts/villager); staff keep the
+        // admin/PIC sidebar version
+        $view = Auth::user()->role === 'villager' ? 'notifications.villager' : 'notifications.index';
+
+        return view($view, [
             'notifications' => $notifications,
             // Admin sidebar badge
             'openCount'     => Auth::user()->role === 'admin'

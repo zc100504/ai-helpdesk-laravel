@@ -11,7 +11,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Desa Punggul">
-<link rel="apple-touch-icon" href="{{ asset('img/icon-192.png') }}">
+<link rel="icon" href="{{ asset('favicon.ico') }}" sizes="32x32">
+<link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
 
 {{-- Villager-facing pages only — admin is always Indonesian, no toggle --}}
 @unless(request()->is('admin/*'))
