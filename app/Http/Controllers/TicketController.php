@@ -26,9 +26,6 @@ class TicketController extends Controller
 
         $messages = $conversation->messages()->orderBy('created_at')->get();
 
-        $lastUserMessage = $messages->where('role', 'user')->last();
-        $subjectPrefill  = $lastUserMessage ? Str::limit($lastUserMessage->content, 80) : '';
-
         $descriptionPrefill = $messages->map(function ($msg) {
             $speaker = $msg->role === 'user' ? 'Warga' : 'Sari';
             return "{$speaker}: {$msg->content}";
@@ -39,6 +36,7 @@ class TicketController extends Controller
         // stays as the fallback the view uses when this is unavailable —
         // the form must still work without the AI service running.
         $aiSummary = null;
+        $aiSubject = null;
 
         if ($messages->count() > 0) {
             try {
@@ -62,6 +60,7 @@ class TicketController extends Controller
                     $result = $response->json();
                     if (($result['status'] ?? null) === 'success' && !empty($result['summary'])) {
                         $aiSummary = $result['summary'];
+                        $aiSubject = $result['subject'] ?? null;
                     }
                 }
             } catch (\Exception $e) {
@@ -70,6 +69,12 @@ class TicketController extends Controller
                 Log::warning('AI summarise failed: ' . $e->getMessage());
             }
         }
+
+        // Use AI-generated subject if available, fall back to truncated last message
+        $lastUserMessage = $messages->where('role', 'user')->last();
+        $subjectPrefill  = !empty($aiSubject)
+            ? Str::limit($aiSubject, 255)
+            : ($lastUserMessage ? Str::limit($lastUserMessage->content, 80) : '');
 
         return view('ticket.create', compact('subjectPrefill', 'descriptionPrefill', 'aiSummary'));
     }
