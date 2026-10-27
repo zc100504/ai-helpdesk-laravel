@@ -112,7 +112,7 @@
                 <div class="flex w-full max-w-[300px] flex-col gap-4">
                     <div class="mb-4">
                         <x-t tag="h1" class="text-2xl font-bold tracking-[-0.02em] text-gray-900" en="Welcome back" id="Selamat Datang" />
-                        <x-t tag="p" class="mt-1 text-[13px] text-gray-400" en="Log in to check your report status." id="Masuk untuk cek status laporan Anda." />
+                        <x-t tag="p" class="mt-1 text-[13px] text-gray-400" en="Log in to send and track your reports." id="Masuk untuk kirim dan pantau laporan Anda." />
                     </div>
 
                     @if ($errors->any())

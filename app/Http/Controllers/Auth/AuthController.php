@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -30,10 +31,9 @@ class AuthController extends Controller
             ? 'email'
             : 'phone';
 
-        if (! Auth::attempt(
-            [$field => $input, 'password' => $password],
-            $request->boolean('remember')
-        )) {
+        // Check the password without logging in, so a staff account never
+        // gets a session (or remember cookie) from this form
+        if (! Auth::validate([$field => $input, 'password' => $password])) {
             return back()
                 ->withInput($request->only('credential'))
                 ->withErrors([
@@ -41,14 +41,31 @@ class AuthController extends Controller
                 ]);
         }
 
-        $request->session()->regenerate();
+        $user = Auth::getLastAttempted();
 
-        if (auth()->user()->role === 'admin') {
-            return redirect()->intended(route('admin.tickets.index'));
+        // Villagers only — admin, PIC and Kepala Desa use the admin portal
+        if ($user->role !== 'villager') {
+            return back()
+                ->withInput($request->only('credential'))
+                ->withErrors([
+                    'credential' => app()->getLocale() === 'en'
+                        ? 'This is a staff account. Please sign in through the admin portal.'
+                        : 'Ini akun staf. Silakan masuk melalui portal admin.',
+                ]);
         }
-        if (in_array(auth()->user()->role, ['pic', 'kepala_desa'])) {
-            return redirect()->intended(route('pic.tickets.index'));
+
+        if (! $user->isActive()) {
+            return back()
+                ->withInput($request->only('credential'))
+                ->withErrors([
+                    'credential' => app()->getLocale() === 'en'
+                        ? 'This account has been deactivated. Please contact the village office.'
+                        : 'Akun ini telah dinonaktifkan. Silakan hubungi kantor desa.',
+                ]);
         }
+
+        Auth::login($user, $request->boolean('remember'));
+        $request->session()->regenerate();
 
         return redirect()->intended(route('chat.index'));
     }
@@ -75,10 +92,14 @@ class AuthController extends Controller
             'role'     => 'villager',
         ]);
 
+        // Walk-in reports made with this phone before the account existed
+        Ticket::claimByPhone($user);
+
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('chat.index');
+        // Back to the report form if that's what sent them here (login → register)
+        return redirect()->intended(route('chat.index'));
     }
 
     public function logout(Request $request)

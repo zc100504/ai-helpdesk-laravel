@@ -55,7 +55,10 @@ class NotificationController extends Controller
     {
         NotificationService::markAllRead(Auth::id());
 
-        return back()->with('success', 'All notifications marked as read.');
+        // Staff pages are Indonesian; villager pages follow the UI locale
+        return back()->with('success', Auth::user()->role === 'villager' && app()->getLocale() === 'en'
+            ? 'All notifications marked as read.'
+            : 'Semua notifikasi ditandai sudah dibaca.');
     }
 
     public function getUnreadCount()

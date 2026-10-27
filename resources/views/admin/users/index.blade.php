@@ -1,130 +1,86 @@
-<!DOCTYPE html>
-<html lang="ms">
-<head>
-    @include('layouts.head')
-    <title>Manage Villagers | Admin Bantu Desa</title>
-    <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
-</head>
-<body>
-@include('partials.icons')
+@extends('layouts.staff')
 
-<div class="admin-layout">
-    @include('admin.partials.sidebar')
+@section('title', 'Kelola Warga')
 
-    <main class="admin-main">
-    <div class="admin-content">
-
-    {{-- ── Flash messages ── --}}
-    @if (session('success'))
-        <div class="alert alert-success">
-            <span>✅</span>
-            <span>{{ session('success') }}</span>
-        </div>
-    @endif
-    @if (session('error'))
-        <div class="alert alert-error">
-            <span>⚠️</span>
-            <span>{{ session('error') }}</span>
-        </div>
-    @endif
-
-    {{-- ── Page header ── --}}
-    <div class="page-header">
-        <h1>Manage Villagers</h1>
-        <p class="page-subtitle">Registered villager accounts. For staff accounts use Manage Staff.</p>
-    </div>
-
-    <div class="alert alert-info">
-        <span>ℹ️</span>
-        <span>
-            Looking for staff accounts?
-            <a href="{{ route('admin.staff.index') }}">Go to Manage Staff →</a>
-        </span>
-    </div>
-
-    {{-- ── Search ── --}}
-    <div class="filter-bar">
-        <span class="field-hint" style="margin:0">{{ $users->total() }} {{ $search !== '' ? 'matching' : '' }} villager account(s)</span>
-        <form method="GET" action="{{ route('admin.users.index') }}" class="user-search" role="search">
-            <input type="search" name="search" class="filter-select user-search-input"
-                   value="{{ $search }}" placeholder="Search name, phone or email"
-                   aria-label="Search villagers">
-            <button type="submit" class="btn btn-primary user-search-btn">Search</button>
-        </form>
-    </div>
-
-    {{-- ── Users table ── --}}
-    <div class="table-card">
-        @if($users->isEmpty())
-            <div class="empty-state">
-                <div class="empty-icon">👥</div>
-                <h3>No users found</h3>
-                <p>
-                    @if($search !== '')
-                        Nothing matches “{{ $search }}”. <a href="{{ route('admin.users.index') }}">Clear search</a>
-                    @else
-                        No villager accounts registered yet.
-                    @endif
-                </p>
-            </div>
-        @else
-            <table class="admin-table">
-                <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th>Phone</th>
-                        <th>Email</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($users as $member)
-                        <tr>
-                            <td data-label="Name" style="font-weight:600">
-                                {{ $member->name }}
-                            </td>
-                            <td data-label="Phone" class="staff-phone">{{ $member->phone ?? '—' }}</td>
-                            <td data-label="Email" style="color:var(--text-secondary)">{{ $member->email ?? '—' }}</td>
-                            <td data-label="Action">
-                                <div class="staff-actions">
-                                    <a href="{{ route('admin.users.edit', $member) }}" class="btn-review">Edit</a>
-                                    <form method="POST" action="{{ route('admin.users.destroy', $member) }}"
-                                          onsubmit="return confirm(@js('Delete ' . $member->name . '? This cannot be undone.'))">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn-danger-sm">Delete</button>
-                                    </form>
-                                </div>
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        @endif
-    </div>
-
-    {{-- ── Pagination ── --}}
-    @if($users->hasPages())
-        <div class="pagination-bar">
-            @if($users->onFirstPage())
-                <span class="page-link disabled">‹ Prev</span>
-            @else
-                <a href="{{ $users->previousPageUrl() }}" class="page-link">‹ Prev</a>
-            @endif
-
-            <span class="page-link dots">Page {{ $users->currentPage() }} of {{ $users->lastPage() }}</span>
-
-            @if($users->hasMorePages())
-                <a href="{{ $users->nextPageUrl() }}" class="page-link">Next ›</a>
-            @else
-                <span class="page-link disabled">Next ›</span>
-            @endif
-        </div>
-    @endif
-
-    </div>
-    </main>
+@section('content')
+<div class="mb-6">
+    <h1 class="bd-h1">{{ $lang === 'en' ? 'Manage Villagers' : 'Kelola Warga' }}</h1>
+    <p class="bd-subtitle">Akun warga yang terdaftar. Untuk akun staf, buka <a href="{{ route('admin.staff.index') }}" class="bd-link inline-flex items-center gap-1">Kelola Staf @include('partials.icon', ['name' => 'chevron-right', 'size' => 14, 'stroke' => 2.4])</a></p>
 </div>
-</body>
-</html>
+
+<form method="GET" action="{{ route('admin.users.index') }}" role="search" class="mb-4 flex flex-wrap items-center gap-3">
+    <div class="flex min-w-0 flex-1 gap-2 sm:max-w-md">
+        <input type="search" name="search" value="{{ $search }}" class="bd-input"
+               placeholder="Cari nama, no. HP, atau email" aria-label="Cari warga">
+        <button type="submit" class="bd-btn bd-btn-primary">Cari</button>
+    </div>
+    <span class="text-[13px] text-muted">{{ $users->total() }} akun warga{{ $search !== '' ? ' ditemukan' : '' }}</span>
+</form>
+
+<div class="bd-card overflow-hidden !p-0">
+    @if ($users->isEmpty())
+        <div class="px-6 py-14 text-center">
+            <h3 class="font-bold">Warga tidak ditemukan</h3>
+            <p class="mt-1 text-sm text-muted">
+                @if ($search !== '')
+                    Tidak ada yang cocok dengan “{{ $search }}”. <a href="{{ route('admin.users.index') }}" class="bd-link">Hapus pencarian</a>
+                @else
+                    Belum ada akun warga yang terdaftar.
+                @endif
+            </p>
+        </div>
+    @else
+        <table class="bd-table">
+            <thead>
+                <tr>
+                    <th>Nama</th>
+                    <th>No. HP</th>
+                    <th>Email</th>
+                    <th>Status</th>
+                    <th><span class="sr-only">Aksi</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($users as $member)
+                    <tr class="{{ $member->isActive() ? '' : 'opacity-60' }}">
+                        <td data-label="Nama" class="font-semibold">
+                            <span class="flex items-center gap-2.5">
+                                <span class="hidden size-8 shrink-0 items-center justify-center rounded-full bg-sage text-xs font-bold text-brand md:flex">{{ mb_strtoupper(mb_substr($member->name, 0, 1)) }}</span>
+                                {{ $member->name }}
+                            </span>
+                        </td>
+                        <td data-label="No. HP" class="font-mono text-[13px]">{{ $member->phone ?? '—' }}</td>
+                        <td data-label="Email" class="text-muted">{{ $member->email ?? '—' }}</td>
+                        <td data-label="Status">
+                            @if ($member->isActive())
+                                <span class="bd-badge bd-tone-green"><span class="bd-dot"></span>Aktif</span>
+                            @else
+                                <span class="bd-badge bd-tone-gray" title="Sejak {{ $member->deactivated_at->timezone('Asia/Makassar')->locale('id')->translatedFormat('d M Y') }}"><span class="bd-dot"></span>Nonaktif</span>
+                            @endif
+                        </td>
+                        <td data-label="">
+                            <div class="flex justify-end gap-2">
+                                <a href="{{ route('admin.users.edit', $member) }}" class="bd-btn bd-btn-secondary bd-btn-sm">Ubah</a>
+                                @if ($member->isActive())
+                                    <form method="POST" action="{{ route('admin.users.deactivate', $member) }}"
+                                          onsubmit="return confirm(@js('Nonaktifkan ' . $member->name . '? Ia akan dikeluarkan dan tidak bisa masuk lagi. Laporan dan percakapannya tetap tersimpan, dan akun bisa diaktifkan kembali kapan saja.'))">
+                                        @csrf
+                                        <button type="submit" class="bd-btn bd-btn-danger bd-btn-sm">Nonaktifkan</button>
+                                    </form>
+                                @else
+                                    <form method="POST" action="{{ route('admin.users.reactivate', $member) }}">
+                                        @csrf
+                                        <button type="submit" class="bd-btn bd-btn-ghost bd-btn-sm border border-[#1A4731]/20 dark:border-[#8FD3AC]/20">Aktifkan kembali</button>
+                                    </form>
+                                @endif
+                            </div>
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    @endif
+</div>
+
+@include('partials.staff-pager', ['paginator' => $users])
+@endsection

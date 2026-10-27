@@ -1,163 +1,121 @@
-<!DOCTYPE html>
-<html lang="ms">
-<head>
-    @include('layouts.head')
-    <title>Edit Staff: {{ $user->name }} | Admin Bantu Desa</title>
-    <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
-</head>
-<body>
-@include('partials.icons')
+@extends('layouts.staff', ['width' => 'max-w-xl', 'back' => [route('admin.staff.index'), 'Kelola Staf']])
 
-<div class="admin-layout">
-    @include('admin.partials.sidebar')
+@section('title', 'Ubah Staf: ' . $user->name)
 
-    <main class="admin-main">
-    <div class="admin-content">
+@section('content')
+<div class="mb-6 flex flex-wrap items-center gap-3">
+    <h1 class="bd-h1">{{ $lang === 'en' ? 'Edit Staff' : 'Ubah Staf' }} — {{ $user->name }}</h1>
+    @unless ($user->isActive())
+        <span class="bd-badge bd-tone-gray"><span class="bd-dot"></span>Nonaktif</span>
+    @endunless
+</div>
 
-    {{-- ── Back button ── --}}
-    <a href="{{ route('admin.staff.index') }}" class="back-link">← Staff Management</a>
+<div class="space-y-5">
+    <form method="POST" action="{{ route('admin.staff.update', $user) }}" class="bd-card space-y-5">
+        @csrf
+        @method('PUT')
 
-    <div class="page-header">
-        <h1>Edit Staff — {{ $user->name }}</h1>
-    </div>
-
-    @if (session('success'))
-        <div class="alert alert-success" style="max-width: 560px;">
-            <span>✅</span>
-            <span>{{ session('success') }}</span>
-        </div>
-    @endif
-
-    <div class="detail-card" style="max-width: 560px;">
-        <div class="alert alert-info">
-            <span>ℹ️</span>
-            <span>Changing the department immediately changes which tickets this staff member can see.</span>
+        <div class="bd-alert bd-alert-info">
+            <svg class="mt-0.5 shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            <span>Mengganti bagian langsung mengubah laporan yang bisa dilihat staf ini.</span>
         </div>
 
         {{-- Shown when the department differs from the saved one (live via JS,
              or after a failed submit that kept the changed value) --}}
-        <div class="alert alert-warning" id="dept-warning"
-             @if(old('department', $user->department) === $user->department) hidden @endif>
-            <span>⚠️</span>
+        <div id="dept-warning" class="bd-alert bd-alert-warning" @if (old('department', $user->department) === $user->department) hidden @endif>
+            <svg class="mt-0.5 shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></svg>
             <span>
-                Moving {{ $user->name }} out of <strong>{{ $user->department }}</strong>:
-                they will lose access to that department's tickets — including any they are
-                working on — and see the new department's tickets instead.
+                Memindahkan {{ $user->name }} dari <strong>{{ $user->department }}</strong>:
+                ia tidak lagi bisa membuka laporan bagian tersebut — termasuk yang sedang
+                ditanganinya — dan akan melihat laporan bagian yang baru.
             </span>
         </div>
 
-        <form method="POST" action="{{ route('admin.staff.update', $user) }}">
-            @csrf
-            @method('PUT')
+        <div>
+            <label class="bd-label" for="name">Nama Lengkap</label>
+            <input type="text" id="name" name="name" required class="bd-input @error('name') is-invalid @enderror" value="{{ old('name', $user->name) }}">
+            @error('name') <p class="bd-error">{{ $message }}</p> @enderror
+        </div>
 
-            <div class="form-group">
-                <label class="form-label" for="name">Full Name</label>
-                <input type="text" id="name" name="name"
-                       class="form-input {{ $errors->has('name') ? 'has-error' : '' }}"
-                       value="{{ old('name', $user->name) }}" required>
-                @error('name') <div class="field-error">{{ $message }}</div> @enderror
-            </div>
+        <div>
+            <label class="bd-label" for="email">Email</label>
+            <p class="bd-hint">Dipakai untuk masuk ke portal admin — beri tahu staf jika Anda mengubahnya.</p>
+            <input type="email" id="email" name="email" required class="bd-input @error('email') is-invalid @enderror" value="{{ old('email', $user->email) }}">
+            @error('email') <p class="bd-error">{{ $message }}</p> @enderror
+        </div>
 
-            <div class="form-group">
-                <label class="form-label" for="phone">Phone Number</label>
-                <div class="field-hint">This is the login credential — tell them if you change it.</div>
-                <input type="tel" id="phone" name="phone"
-                       class="form-input {{ $errors->has('phone') ? 'has-error' : '' }}"
-                       placeholder="08xxxxxxxxxx" value="{{ old('phone', $user->phone) }}" required>
-                @error('phone') <div class="field-error">{{ $message }}</div> @enderror
-            </div>
+        <div>
+            <label class="bd-label" for="phone">No. HP</label>
+            <p class="bd-hint">Untuk menghubungi staf ini.</p>
+            <input type="tel" id="phone" name="phone" required placeholder="08xxxxxxxxxx" class="bd-input @error('phone') is-invalid @enderror" value="{{ old('phone', $user->phone) }}">
+            @error('phone') <p class="bd-error">{{ $message }}</p> @enderror
+        </div>
 
-            <div class="form-group">
-                <label class="form-label" for="email">Email</label>
-                <div class="field-hint">Optional.</div>
-                <input type="email" id="email" name="email"
-                       class="form-input {{ $errors->has('email') ? 'has-error' : '' }}"
-                       value="{{ old('email', $user->email) }}">
-                @error('email') <div class="field-error">{{ $message }}</div> @enderror
-            </div>
-
-            <div class="form-group">
-                <label class="form-label" for="department">Department</label>
-                <select name="department" id="department"
-                        data-original="{{ $user->department }}"
-                        class="form-select {{ $errors->has('department') ? 'has-error' : '' }}" required>
-                    @foreach($departments as $dept)
-                        <option value="{{ $dept }}" {{ old('department', $user->department) === $dept ? 'selected' : '' }}>
-                            {{ $dept }}
-                        </option>
+        <div class="grid gap-5 sm:grid-cols-2">
+            <div>
+                <label class="bd-label" for="department">Bagian</label>
+                <select name="department" id="department" data-original="{{ $user->department }}" required class="bd-input @error('department') is-invalid @enderror">
+                    @foreach ($departments as $dept)
+                        <option value="{{ $dept }}" @selected(old('department', $user->department) === $dept)>{{ $dept }}</option>
                     @endforeach
                 </select>
-                @error('department') <div class="field-error">{{ $message }}</div> @enderror
+                @error('department') <p class="bd-error">{{ $message }}</p> @enderror
             </div>
-
-            <div class="form-group">
-                <label class="form-label" for="role">Role</label>
-                <select name="role" id="role"
-                        class="form-select {{ $errors->has('role') ? 'has-error' : '' }}" required>
-                    <option value="pic" {{ old('role', $user->role) === 'pic' ? 'selected' : '' }}>PIC Staff</option>
-                    <option value="kepala_desa" {{ old('role', $user->role) === 'kepala_desa' ? 'selected' : '' }}>Kepala Desa</option>
+            <div>
+                <label class="bd-label" for="role">Peran</label>
+                <select name="role" id="role" required class="bd-input @error('role') is-invalid @enderror">
+                    <option value="pic" @selected(old('role', $user->role) === 'pic')>Staf PIC</option>
+                    <option value="kepala_desa" @selected(old('role', $user->role) === 'kepala_desa')>Kepala Desa</option>
                 </select>
-                <p class="field-hint" style="margin-top:8px;margin-bottom:0">
-                    Kepala Desa receives all Darurat escalations and must be in the Kepala Desa department.
-                    PIC Staff see tickets from their department.
-                </p>
-                @error('role') <div class="field-error">{{ $message }}</div> @enderror
+                @error('role') <p class="bd-error">{{ $message }}</p> @enderror
             </div>
+        </div>
+        <p class="bd-hint -mt-2">Kepala Desa menerima semua laporan Darurat dan harus berada di bagian Kepala Desa. Staf PIC melihat laporan untuk bagiannya.</p>
 
-            <div class="form-group">
-                <label class="form-label" for="password">New Password</label>
-                <div class="field-hint">Optional. Changing it signs them out of all devices.</div>
-                <input type="password" id="password" name="password"
-                       class="form-input {{ $errors->has('password') ? 'has-error' : '' }}"
-                       placeholder="Leave blank to keep current password"
-                       autocomplete="new-password">
-                @error('password') <div class="field-error">{{ $message }}</div> @enderror
-            </div>
+        <div class="border-t border-line-soft pt-5">
+            <label class="bd-label" for="password">Kata Sandi Baru</label>
+            <p class="bd-hint">Opsional. Jika diganti, staf akan dikeluarkan dari semua perangkat.</p>
+            <input type="password" id="password" name="password" autocomplete="new-password" placeholder="Kosongkan jika tidak ingin mengganti"
+                   class="bd-input @error('password') is-invalid @enderror">
+            @error('password') <p class="bd-error">{{ $message }}</p> @enderror
+        </div>
+        <div id="password-confirm-group" hidden>
+            <label class="bd-label" for="password_confirmation">Ulangi Kata Sandi Baru</label>
+            <input type="password" id="password_confirmation" name="password_confirmation" autocomplete="new-password" class="bd-input">
+        </div>
 
-            <div class="form-group" id="password-confirm-group" hidden>
-                <label class="form-label" for="password_confirmation">Confirm New Password</label>
-                <input type="password" id="password_confirmation" name="password_confirmation"
-                       class="form-input" autocomplete="new-password">
-            </div>
+        <div class="flex flex-wrap items-center gap-3 pt-1">
+            <button type="submit" class="bd-btn bd-btn-primary">Simpan Perubahan</button>
+            <a href="{{ route('admin.staff.index') }}" class="bd-btn bd-btn-ghost">Batal</a>
+        </div>
+    </form>
 
-            <div style="display:flex; align-items:center; gap:14px; margin-top:24px;">
-                <button type="submit" class="btn btn-primary">Save Changes</button>
-                <a href="{{ route('admin.staff.index') }}" style="font-size:13px; font-weight:700; color:var(--text-secondary); text-decoration:none;">Cancel</a>
+    {{-- Admin password reset (forgotten passwords) --}}
+    <form method="POST" action="{{ route('admin.staff.reset-password', $user) }}" class="bd-card space-y-5"
+          onsubmit="return confirm(@js('Atur ulang kata sandi untuk ' . $user->name . '?'))">
+        @csrf
+        <div>
+            <h2 class="bd-card-title">{{ $lang === 'en' ? 'Reset Password' : 'Atur Ulang Kata Sandi' }}</h2>
+            <p class="bd-card-sub">Gunakan ini jika staf lupa kata sandinya. Staf akan dikeluarkan dari semua perangkat.</p>
+        </div>
+        <div class="grid gap-5 sm:grid-cols-2">
+            <div>
+                <label class="bd-label" for="reset_password">Kata Sandi Baru</label>
+                <input type="password" id="reset_password" name="password" minlength="8" autocomplete="new-password" required
+                       class="bd-input {{ $errors->resetPassword->has('password') ? 'is-invalid' : '' }}">
+                @error('password', 'resetPassword') <p class="bd-error">{{ $message }}</p> @enderror
             </div>
-        </form>
-    </div>
-
-    {{-- ── Admin password reset (phone-only accounts / forgotten passwords) ── --}}
-    <div class="detail-card" style="max-width: 560px; margin-top: 20px;">
-        <h2>Reset Password</h2>
-        <p class="field-hint">
-            Use this to reset the password for phone-only accounts or forgotten passwords.
-            They will be signed out of all devices.
-        </p>
-        <form method="POST" action="{{ route('admin.staff.reset-password', $user) }}"
-              onsubmit="return confirm(@js('Reset password for ' . $user->name . '?'))">
-            @csrf
-            <div class="form-group">
-                <label class="form-label" for="reset_password">New Password</label>
-                <input type="password" id="reset_password" name="password"
-                       class="form-input {{ $errors->resetPassword->has('password') ? 'has-error' : '' }}"
-                       minlength="8" autocomplete="new-password" required>
-                @error('password', 'resetPassword') <div class="field-error">{{ $message }}</div> @enderror
+            <div>
+                <label class="bd-label" for="reset_password_confirmation">Ulangi Kata Sandi</label>
+                <input type="password" id="reset_password_confirmation" name="password_confirmation" minlength="8" autocomplete="new-password" required class="bd-input">
             </div>
-            <div class="form-group">
-                <label class="form-label" for="reset_password_confirmation">Confirm Password</label>
-                <input type="password" id="reset_password_confirmation" name="password_confirmation"
-                       class="form-input" minlength="8" autocomplete="new-password" required>
-            </div>
-            <button type="submit" class="btn btn-warning">Reset Password</button>
-        </form>
-    </div>
-
-    </div>
-    </main>
+        </div>
+        <button type="submit" class="bd-btn bd-btn-warning">Atur Ulang Kata Sandi</button>
+    </form>
 </div>
+@endsection
 
+@push('scripts')
 <script>
 (function () {
     // Department-change warning
@@ -190,5 +148,4 @@
     toggleConfirm();
 })();
 </script>
-</body>
-</html>
+@endpush

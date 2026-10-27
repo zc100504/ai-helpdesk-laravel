@@ -11,16 +11,21 @@ class RoleMiddleware
                            string ...$roles): Response
     {
         if (!auth()->check()) {
-            // Only 'admin' authenticates via the separate email-based
-            // /admin/login form. 'pic' and 'kepala_desa' authenticate via
-            // the regular phone-based /login form, same as villagers (see
-            // Auth\AuthController::login()) — routing them to admin.login
-            // here would be a dead end, since that form takes email/password
-            // and always redirects into an admin-only route afterward.
-            if (in_array('admin', $roles)) {
+            // Staff (admin, pic, kepala_desa) sign in via the staff portal
+            // /admin/login (phone or email); villagers via /login
+            if (array_intersect(['admin', 'pic', 'kepala_desa'], $roles)) {
                 return redirect()->route('admin.login');
             }
             return redirect()->route('login');
+        }
+
+        // Deactivation deletes the DB sessions; this catches anything left
+        if (!auth()->user()->isActive()) {
+            $staff = auth()->user()->role !== 'villager';
+            auth()->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            return redirect()->route($staff ? 'admin.login' : 'login');
         }
 
         if (!in_array(auth()->user()->role, $roles)) {

@@ -5,9 +5,9 @@
 @source '../**/*.blade.php';
 @source '../**/*.js';
 
-/* Dark mode is opt-in per browser (Settings → Tampilan): partials/theme-init
-   puts .dark on <html>. Only chat, ticket/create and the account pages
-   (profile/settings) carry dark: styles. */
+/* Dark mode is opt-in per browser (Settings → Tampilan, or the staff
+   account menu): partials/theme-init puts .dark on <html>. Pages with dark
+   styles: chat, ticket/create, layouts/villager + account, layouts/staff. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Colour of the details punched out of the Bantu mark = page background */
@@ -17,4 +17,219 @@
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+/* ── Staff pages (layouts/staff: admin + PIC) ──────────────────────────────
+   Same palette as the villager pages, light + dark (partials/theme-init,
+   localStorage 'bd-theme' — shared with the villager Settings choice).
+   Colours go through semantic tokens (text-ink, bg-surface, border-line…)
+   that switch under .dark, so pages don't need a dark: twin per class. */
+@theme {
+    --color-page: #F7F5F0;      /* page background        dark #0F1512 */
+    --color-surface: #FFFFFF;   /* cards, sidebar         dark #161E1A */
+    --color-ink: #0F1A12;       /* primary text           dark #E6ECE8 */
+    --color-muted: #4A5E50;     /* secondary text         dark #9AAEA1 */
+    --color-faint: #9CA3AF;     /* labels, meta           dark #6F8277 */
+    --color-brand: #1A4731;     /* green text / links     dark #8FD3AC */
+    --color-sage: #E8F0EA;      /* green tint             dark #1E3428 */
+    --color-line: #E5E7EB;      /* borders                dark white/10 */
+    --color-line-soft: #F3F4F6; /* dividers               dark white/5 */
+    --color-hover: #F3F4F6;     /* hover / muted fills    dark white/5 */
+}
+.dark {
+    --color-page: #0F1512;
+    --color-surface: #161E1A;
+    --color-ink: #E6ECE8;
+    --color-muted: #9AAEA1;
+    --color-faint: #6F8277;
+    --color-brand: #8FD3AC;
+    --color-sage: #1E3428;
+    --color-line: rgb(255 255 255 / 0.1);
+    --color-line-soft: rgb(255 255 255 / 0.05);
+    --color-hover: rgb(255 255 255 / 0.05);
+}
+/* Bantu mark details punched out on a card/sidebar (--bd-cut = page bg) */
+:root { --bd-cut-surface: #FFFFFF; }
+.dark { --bd-cut-surface: #161E1A; }
+
+@layer components {
+    .bd-h1       { @apply text-2xl font-bold tracking-[-0.02em] text-ink; }
+    .bd-subtitle { @apply mt-1 text-sm text-muted; }
+    .bd-link     { @apply rounded font-semibold text-brand underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A6B4B]; }
+
+    .bd-card       { @apply min-w-0 rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(15,26,18,0.04)] sm:p-6 dark:shadow-none; }
+    .bd-card-title { @apply text-[15px] font-bold text-ink; }
+    .bd-card-sub   { @apply mt-0.5 text-[13px] text-muted; }
+
+    .bd-btn {
+        @apply inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold whitespace-nowrap transition-colors
+               focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A6B4B] disabled:cursor-not-allowed disabled:opacity-50;
+    }
+    .bd-btn-primary   { @apply bg-[#1A4731] text-white hover:bg-[#2A6B4B] active:bg-[#0F2A1D] dark:bg-[#2A6B4B] dark:hover:bg-[#347D59]; }
+    .bd-btn-secondary { @apply border border-gray-300 bg-surface text-ink hover:border-gray-400 hover:bg-hover dark:border-white/15 dark:hover:border-white/25; }
+    .bd-btn-ghost     { @apply text-brand hover:bg-sage; }
+    .bd-btn-danger    { @apply border border-red-200 bg-red-50 text-red-700 hover:border-red-600 hover:bg-red-600 hover:text-white dark:border-red-400/25 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-600 dark:hover:text-white; }
+    .bd-btn-warning   { @apply bg-amber-500 text-white hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-500; }
+    .bd-btn-sm        { @apply h-8 rounded-lg px-3 text-[13px]; }
+    .bd-btn-block     { @apply w-full; }
+
+    .bd-label { @apply mb-1.5 block text-[13px] font-semibold text-ink; }
+    .bd-hint  { @apply mb-2 text-xs leading-relaxed text-muted; }
+    .bd-error { @apply mt-1.5 text-xs font-medium text-red-600 dark:text-red-400; }
+    .bd-input {
+        @apply h-10 w-full rounded-xl border border-gray-300 bg-surface px-3.5 text-sm text-ink outline-none transition
+               placeholder:text-faint hover:border-gray-400 focus:border-[#1A4731] focus:ring-4 focus:ring-[#1A4731]/10
+               disabled:cursor-not-allowed disabled:bg-hover
+               dark:border-white/15 dark:bg-white/5 dark:hover:border-white/25 dark:focus:border-[#8FD3AC]/60 dark:focus:ring-[#8FD3AC]/10;
+    }
+    textarea.bd-input { @apply h-auto py-2.5 leading-relaxed; }
+    /* Own chevron, inset from the edge (the native arrow hugs the border) */
+    select.bd-input {
+        @apply cursor-pointer appearance-none bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat pr-9;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234A5E50' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    }
+    .dark select.bd-input {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239AAEA1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    }
+    .dark select.bd-input option { background: #161E1A; color: #E6ECE8; }
+    .bd-input.is-invalid { @apply border-red-300 bg-red-50/40 dark:border-red-400/40 dark:bg-red-500/10; }
+
+    .bd-badge { @apply inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ring-1 ring-inset; }
+    .bd-dot   { @apply size-1.5 shrink-0 rounded-full bg-current; }
+    /* Tones match partials/report-status (villager pill), light + dark */
+    .bd-tone-amber  { @apply bg-amber-50 text-amber-800 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/20; }
+    .bd-tone-sky    { @apply bg-sky-50 text-sky-800 ring-sky-600/20 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-400/20; }
+    .bd-tone-green  { @apply bg-sage text-brand ring-[#1A4731]/15 dark:ring-[#8FD3AC]/20; }
+    .bd-tone-gray   { @apply bg-gray-100 text-gray-700 ring-gray-500/15 dark:bg-white/5 dark:text-[#B8C6BD] dark:ring-white/10; }
+    .bd-tone-rose   { @apply bg-rose-50 text-rose-800 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/20; }
+    .bd-tone-red    { @apply bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-500/10 dark:text-red-300 dark:ring-red-400/20; }
+    .bd-tone-orange { @apply bg-orange-50 text-orange-800 ring-orange-600/20 dark:bg-orange-500/10 dark:text-orange-300 dark:ring-orange-400/20; }
+    .bd-tone-violet { @apply bg-violet-50 text-violet-800 ring-violet-600/20 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-400/20; }
+
+    .bd-alert { @apply flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm leading-relaxed; }
+    .bd-alert-success { @apply border-[#1A4731]/15 bg-sage text-brand dark:border-[#8FD3AC]/20; }
+    .bd-alert-info    { @apply border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-400/25 dark:bg-sky-500/10 dark:text-sky-200; }
+    .bd-alert-warning { @apply border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-400/25 dark:bg-amber-500/10 dark:text-amber-200; }
+    .bd-alert-error   { @apply border-red-200 bg-red-50 text-red-800 dark:border-red-400/25 dark:bg-red-500/10 dark:text-red-200; }
+
+    /* Filter pills (status tabs) */
+    .bd-pill {
+        @apply inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-line bg-surface px-3.5 text-[13px] font-semibold text-muted transition-colors
+               hover:border-gray-300 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A6B4B] dark:hover:border-white/25;
+    }
+    .bd-pill[aria-current] { @apply border-[#1A4731] bg-[#1A4731] text-white dark:border-[#2A6B4B] dark:bg-[#2A6B4B]; }
+    .bd-pill-count { @apply rounded-full bg-hover px-1.5 text-[11px] leading-[18px] text-muted; }
+    .bd-pill[aria-current] .bd-pill-count { @apply bg-white/20 text-white; }
+
+    /* Label / value rows on detail cards */
+    .bd-fields > div { @apply grid gap-1 border-t border-line-soft py-3 first:border-t-0 first:pt-0 last:pb-0; }
+    .bd-fields dt    { @apply text-[11px] font-semibold tracking-wide text-faint uppercase; }
+    .bd-fields dd    { @apply min-w-0 text-sm break-words text-ink; }
+
+    /* Data tables — rows become label/value cards below md (td data-label) */
+    .bd-table { @apply w-full text-sm; }
+    .bd-table th { @apply bg-hover px-4 py-3 text-left text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted uppercase; }
+    .bd-table td { @apply border-t border-line-soft px-4 py-3.5 align-middle text-ink; }
+    .bd-table tbody tr { @apply transition-colors hover:bg-page/60; }
+}
+
+@media (max-width: 767px) {
+    .bd-table thead { display: none; }
+    .bd-table tbody tr { display: block; padding: 10px 0; border-top: 1px solid var(--color-line-soft); }
+    .bd-table tbody tr:first-child { border-top: 0; }
+    .bd-table td { display: flex; justify-content: space-between; align-items: center; gap: 16px; border: 0; padding: 6px 16px; text-align: right; }
+    .bd-table td::before { content: attr(data-label); flex-shrink: 0; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--color-faint); text-align: left; }
+    .bd-table td[data-label=""]::before, .bd-table td:not([data-label])::before { content: none; }
+}
+
+/* ── Soft brand wash at the top of the chat (chat/index) ──────────────────
+   Green glow + a hint of the brand gold; transparent, scrolls away with the
+   conversation. Low alpha so text on top keeps full contrast. */
+.bd-wash-top {
+    background:
+        radial-gradient(70% 100% at 50% 0%, rgb(42 107 75 / 0.13), transparent 72%),
+        radial-gradient(40% 70% at 88% 0%, rgb(200 150 30 / 0.08), transparent 70%);
+}
+.dark .bd-wash-top {
+    background:
+        radial-gradient(70% 100% at 50% 0%, rgb(143 211 172 / 0.10), transparent 72%),
+        radial-gradient(40% 70% at 88% 0%, rgb(201 133 0 / 0.07), transparent 70%);
+}
+
+/* ── Dasbor charts (admin/dashboard) — server-rendered SVG + hover script ──
+   Status colours validated with the dataviz palette checker, per mode:
+   light on #FFFFFF (worst adjacent CVD dE 9.2; yellow + aqua under 3:1, so
+   the legend always shows the counts as text) and dark on #161E1A (all
+   checks pass, worst CVD dE 9.4). Single series = --viz-series. */
+:root {
+    --viz-open: #eda100; --viz-progress: #2a78d6; --viz-hold: #eb6834; --viz-done: #1baf7a;
+    --viz-series: #2D6A4F; --viz-grid: #EEECE6; --viz-surface: #FFFFFF;
+}
+.dark {
+    --viz-open: #c98500; --viz-progress: #3987e5; --viz-hold: #d95926; --viz-done: #199e70;
+    --viz-series: #5FB98A; --viz-grid: rgb(255 255 255 / 0.07); --viz-surface: #161E1A;
+}
+.viz-grid { stroke: var(--viz-grid); stroke-width: 1; }
+.viz-tick { font-size: 11px; fill: var(--color-faint); font-variant-numeric: tabular-nums; }
+.viz-end-label { font-size: 12px; font-weight: 700; fill: var(--color-ink); }
+.viz-empty { font-size: 13px; fill: var(--color-faint); }
+
+/* Columns (partials/column-chart): the slot is the hit target */
+.viz-col { fill: var(--viz-series); transition: filter .15s; }
+.viz-col-hit { fill: transparent; }
+.viz-col-slot { cursor: default; outline: none; }
+.viz-col-slot:hover .viz-col-hit, .viz-col-slot:focus-visible .viz-col-hit { fill: var(--color-hover); }
+.viz-col-slot:hover .viz-col, .viz-col-slot:focus-visible .viz-col { filter: brightness(1.15); }
+
+/* Area / trend line (partials/area-chart) */
+.viz-area { position: relative; }
+.viz-area svg [hidden] { display: none; } /* the HTML hidden attribute doesn't apply to SVG */
+.viz-line { fill: none; stroke: var(--viz-series); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.viz-area-fill { fill: var(--viz-series); opacity: .1; }
+.dark .viz-area-fill { opacity: .14; }
+.viz-dot { fill: var(--viz-series); stroke: var(--viz-surface); stroke-width: 2; }
+.viz-crosshair { stroke: var(--color-faint); stroke-width: 1; }
+.viz-hit { fill: transparent; cursor: crosshair; outline: none; }
+.viz-hit:focus-visible { fill: var(--color-hover); }
+
+.viz-tip {
+    position: absolute; z-index: 5; pointer-events: none; display: flex; flex-direction: column; gap: 1px;
+    background: var(--color-surface); border: 1px solid var(--color-line); border-radius: 10px; padding: 6px 10px; white-space: nowrap;
+    box-shadow: 0 6px 18px rgba(15, 26, 18, .1);
+}
+.viz-tip[hidden] { display: none; }
+.viz-tip strong { font-size: 13px; color: var(--color-ink); }
+.viz-tip span { font-size: 11.5px; color: var(--color-muted); }
+.viz-seg, .viz-bar { outline: none; }
+.viz-seg:hover, .viz-seg:focus-visible, .viz-bar:hover, .viz-bar:focus-visible {
+    filter: brightness(1.1); box-shadow: 0 0 0 2px var(--viz-surface), 0 0 0 3px var(--color-faint);
+}
+
+/* Load animation: the trend line draws in and its area fades, columns
+   grow up from the baseline, bars/segments grow from the left (staggered
+   by --i). Off for prefers-reduced-motion. */
+@media (prefers-reduced-motion: no-preference) {
+    .viz-col {
+        transform-box: fill-box; transform-origin: center bottom;
+        animation: viz-grow-y .6s cubic-bezier(.2, .8, .2, 1) backwards;
+        animation-delay: calc(var(--i, 0) * 18ms + 80ms);
+    }
+    .viz-bar, .viz-seg {
+        transform-origin: left center;
+        animation: viz-grow-x .7s cubic-bezier(.2, .8, .2, 1) backwards;
+        animation-delay: calc(var(--i, 0) * 60ms + 100ms);
+    }
+    .viz-line { stroke-dasharray: 1; animation: viz-draw .9s cubic-bezier(.3, .7, .3, 1) both; }
+    .viz-area-fill { animation: viz-fade .6s ease-out .35s backwards; }
+    .viz-end, .viz-area .viz-end-label { animation: viz-fade .3s ease-out .8s backwards; }
+}
+@keyframes viz-grow-y { from { transform: scaleY(0); } }
+@keyframes viz-grow-x { from { transform: scaleX(0); } }
+@keyframes viz-fade { from { opacity: 0; } }
+@keyframes viz-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+@media (max-width: 480px) {
+    /* SVG text scales with the chart (~0.5x at phone width) — compensate */
+    .viz-tick { font-size: 20px; }
+    .viz-end-label { font-size: 21px; }
 }

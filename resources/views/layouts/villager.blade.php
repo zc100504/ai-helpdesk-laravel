@@ -49,8 +49,10 @@
 
 <body class="min-h-dvh bg-[#F7F5F0] dark:bg-[#0F1512] text-[#0F1A12] dark:text-[#E6ECE8] antialiased">
 
+    {{-- Header spans the full width (back link far left, bell + EN/ID far
+         right, like the chat header); only the content below is centred --}}
     <header class="sticky top-0 z-10 border-b border-gray-200/70 dark:border-white/10 bg-[#F7F5F0]/90 dark:bg-[#0F1512]/90 backdrop-blur">
-        <div class="mx-auto flex h-14 max-w-2xl items-center justify-between gap-3 px-4">
+        <div class="flex h-14 items-center justify-between gap-3 px-4 sm:px-6">
             {{-- Same back link as auth/login, auth/register, ticket/create --}}
             <a href="{{ $backUrl }}" class="-ml-1 inline-flex items-center gap-1 rounded-lg px-1 py-3 text-xs text-gray-400 dark:text-[#6F8277] transition-colors hover:text-gray-700 dark:hover:text-[#E6ECE8] {{ $headerFocus }}">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
@@ -72,7 +74,7 @@
         </div>
     </header>
 
-    <main class="mx-auto max-w-2xl px-4 pt-8 pb-16 sm:pt-10">
+    <main class="mx-auto max-w-3xl px-4 pt-8 pb-16 sm:px-6 sm:pt-10">
         @yield('content')
     </main>
 

@@ -12,11 +12,8 @@ class RatingController extends Controller
 {
     public function store(Request $request, Ticket $ticket)
     {
-        // Only the ticket owner can rate. Tickets have no user_id —
-        // ownership is by phone, same rule as MyReportsController.
-        // An empty phone must never match (null === null).
-        $phone = auth()->user()->phone;
-        if (!$phone || $ticket->user_phone !== $phone) {
+        // Only the ticket owner can rate — same rule as MyReportsController
+        if (!$ticket->isOwnedBy(auth()->user())) {
             abort(403);
         }
 

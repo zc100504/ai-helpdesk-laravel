@@ -68,6 +68,9 @@
 
     // Sidebar: labels hide on the collapsed desktop rail, leaving icons
     $railHide = 'md:group-data-[sidebar=closed]/app:hidden';
+    // Name label beside a rail icon on hover (closed rail only — not the
+    // peek overlay). The item needs `relative group/tip`.
+    $railTip  = 'pointer-events-none absolute left-full top-1/2 z-50 ml-2.5 hidden -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#0F1A12] px-2.5 py-1.5 text-xs font-medium text-white shadow-lg dark:bg-[#E6ECE8] dark:text-[#0F1512] md:group-data-[sidebar=closed]/app:group-hover/tip:block md:group-data-[sidebar=closed]/app:group-focus-visible/tip:block';
     $navItem  = 'flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium text-[#0F1A12]/80 dark:text-[#E6ECE8]/80 transition-colors hover:bg-gray-100 dark:hover:bg-white/5 hover:text-[#1A4731] dark:hover:text-[#8FD3AC] md:group-data-[sidebar=closed]/app:justify-center md:group-data-[sidebar=closed]/app:px-0';
     $menuItem = 'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-[#0F1A12] dark:text-[#E6ECE8] transition-colors hover:bg-gray-100 dark:hover:bg-white/5';
 
@@ -87,7 +90,11 @@
         . '<div class="min-w-0">'
         . '<p class="text-sm font-semibold text-amber-900 dark:text-amber-200">' . $bt('Follow up with a report', 'Tindak lanjut laporan') . '</p>'
         . '<p class="mt-0.5 text-[13px] text-amber-800 dark:text-amber-200/80">' . $bt('We can help resolve this. Send an official report to the village office.', 'Kami bisa bantu menyelesaikannya. Kirim laporan resmi ke kantor desa.') . '</p>'
-        . '<a href="' . route('ticket.create') . '" class="mt-2.5 inline-flex rounded-full bg-[#1A4731] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#2A6B4B]">' . $bt('Send report', 'Kirim Laporan') . '</a>'
+        // Guests: the form needs an account — auth middleware sends them to
+        // /login and back here; this chat moves to their account on sign-in
+        . '<a href="' . route('ticket.create', ['chat' => $conversationId]) . '" class="mt-2.5 inline-flex rounded-full bg-[#1A4731] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#2A6B4B]">'
+        . ($user ? $bt('Send report', 'Kirim Laporan') : $bt('Log in to send report', 'Masuk untuk Kirim Laporan')) . '</a>'
+        . ($user ? '' : '<p class="mt-1.5 text-[11px] text-amber-800/80 dark:text-amber-200/60">' . $bt('No account yet? You can register — this chat comes with you.', 'Belum punya akun? Anda bisa daftar — percakapan ini ikut tersimpan.') . '</p>')
         . '</div></div>';
 @endphp
 
@@ -101,11 +108,17 @@
     <div id="bd-backdrop" class="fixed inset-0 z-30 hidden bg-black/30 dark:bg-black/60 md:hidden group-data-[sidebar=open]/app:block group-data-[sidebar=open]/app:md:hidden"></div>
 
     {{-- ── Sidebar ── --}}
+    {{-- Desktop: this wrapper holds the sidebar's place in the layout (rail
+         width while closed or peeking), so the peek overlay — the full
+         sidebar shown while hovering the rail toggle — floats over the chat
+         instead of pushing it. Mobile: the aside is fixed, wrapper is empty. --}}
+    <div class="md:relative md:w-72 md:shrink-0 md:transition-[width] md:duration-200 md:group-data-[sidebar=closed]/app:w-16 md:group-data-[sidebar=peek]/app:w-16">
     <aside id="bd-sidebar"
-           class="fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col border-r border-gray-200/80 dark:border-white/10 bg-white dark:bg-[#161E1A] transition-[transform,width] duration-200 group-data-[sidebar=open]/app:translate-x-0 md:static md:translate-x-0 md:group-data-[sidebar=closed]/app:w-16">
+           class="fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col border-r border-gray-200/80 dark:border-white/10 bg-white dark:bg-[#161E1A] transition-[transform,width,box-shadow] duration-200 group-data-[sidebar=open]/app:translate-x-0 md:absolute md:translate-x-0 md:group-data-[sidebar=closed]/app:w-16 md:group-data-[sidebar=peek]/app:shadow-[8px_0_32px_rgba(15,26,18,0.14)]">
 
-        {{-- Top: logo + toggle --}}
-        <div class="flex h-14 shrink-0 items-center justify-between gap-2 px-3">
+        {{-- Top: logo + toggle. While peeking the toggle stays at the left
+             (where it sits on the rail) so it doesn't jump from under the cursor --}}
+        <div class="flex h-14 shrink-0 items-center justify-between gap-2 px-3 md:group-data-[sidebar=peek]/app:flex-row-reverse md:group-data-[sidebar=peek]/app:justify-end">
             <a href="{{ route('home') }}" class="flex min-w-0 items-center rounded-lg px-1.5 md:group-data-[sidebar=closed]/app:hidden {{ $focus }}">
                 <span class="truncate text-sm font-semibold text-[#1A4731] dark:text-[#8FD3AC]">Bantu Desa</span>
             </a>
@@ -117,19 +130,21 @@
 
         {{-- New chat + My Reports (icon-only on the collapsed desktop rail) --}}
         <div class="shrink-0 space-y-1 px-3 pb-2">
-            <a href="{{ route('chat.reset') }}" title="Chat Baru"
-               class="group/new flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-[#1A4731] transition-colors hover:bg-[#E8F0EA] md:group-data-[sidebar=closed]/app:justify-center md:group-data-[sidebar=closed]/app:px-0 dark:text-[#8FD3AC] dark:hover:bg-[#1E3428] {{ $focus }}">
+            <a href="{{ route('chat.reset') }}" aria-label="Chat Baru"
+               class="group/new group/tip relative flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-[#1A4731] transition-colors hover:bg-[#E8F0EA] md:group-data-[sidebar=closed]/app:justify-center md:group-data-[sidebar=closed]/app:px-0 dark:text-[#8FD3AC] dark:hover:bg-[#1E3428] {{ $focus }}">
                 {{-- Same row layout as Laporan Saya; the filled green circle marks it as the main action --}}
                 <span class="-ml-0.5 flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[#1A4731] text-white shadow-[0_2px_6px_rgba(26,71,49,0.35)] transition-transform group-hover/new:scale-110 dark:bg-[#8FD3AC] dark:text-[#0F1512]">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                 </span>
                 <x-t class="{{ $railHide }}" en="New Chat" id="Chat Baru" />
+                <x-t class="{{ $railTip }}" en="New Chat" id="Chat Baru" aria-hidden="true" />
             </a>
             {{-- Guests see it too — my-reports sends them to log in --}}
             @if (! $user || $user->role === 'villager')
-                <a href="{{ route('my.reports') }}" title="Laporan Saya" class="{{ $navItem }} {{ $focus }}">
+                <a href="{{ route('my.reports') }}" aria-label="Laporan Saya" class="group/tip relative {{ $navItem }} {{ $focus }}">
                     <svg class="shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>
                     <x-t class="{{ $railHide }}" en="My Reports" id="Laporan Saya" />
+                    <x-t class="{{ $railTip }}" en="My Reports" id="Laporan Saya" aria-hidden="true" />
                 </a>
             @endif
         </div>
@@ -193,8 +208,8 @@
                     </form>
                 </div>
 
-                <button type="button" id="bd-account-btn" aria-expanded="false" aria-controls="bd-account-menu" title="{{ $user->name }}"
-                        class="flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition-colors hover:bg-gray-100 dark:hover:bg-white/5 aria-expanded:bg-gray-100 dark:aria-expanded:bg-white/5 md:group-data-[sidebar=closed]/app:justify-center {{ $focus }}">
+                <button type="button" id="bd-account-btn" aria-expanded="false" aria-controls="bd-account-menu" aria-label="{{ $user->name }}"
+                        class="group/tip relative flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition-colors hover:bg-gray-100 dark:hover:bg-white/5 aria-expanded:bg-gray-100 dark:aria-expanded:bg-white/5 md:group-data-[sidebar=closed]/app:justify-center {{ $focus }}">
                     <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#1A4731] text-xs font-bold text-white">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</span>
                     <span class="min-w-0 flex-1 {{ $railHide }}">
                         <span class="block truncate text-[13px] font-semibold">{{ $user->name }}</span>
@@ -205,17 +220,20 @@
                         @endif
                     </span>
                     <svg class="shrink-0 text-gray-400 dark:text-[#6F8277] {{ $railHide }}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg>
+                    <span class="{{ $railTip }}" aria-hidden="true">{{ $user->name }}</span>
                 </button>
             @else
-                <a href="{{ route('login') }}" title="Masuk / Daftar"
-                   class="flex h-10 items-center justify-center gap-2 rounded-xl bg-[#E8F0EA] dark:bg-[#1E3428] px-3 text-xs font-semibold text-[#1A4731] dark:text-[#8FD3AC] transition-colors hover:bg-[#dbe8de] dark:hover:bg-[#25402F] md:group-data-[sidebar=closed]/app:px-0 {{ $focus }}">
+                <a href="{{ route('login') }}" aria-label="Masuk / Daftar"
+                   class="group/tip relative flex h-10 items-center justify-center gap-2 rounded-xl bg-[#E8F0EA] dark:bg-[#1E3428] px-3 text-xs font-semibold text-[#1A4731] dark:text-[#8FD3AC] transition-colors hover:bg-[#dbe8de] dark:hover:bg-[#25402F] md:group-data-[sidebar=closed]/app:px-0 {{ $focus }}">
                     <svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
                     <x-t class="{{ $railHide }}" en="Log in / Register" id="Masuk / Daftar" />
+                    <x-t class="{{ $railTip }}" en="Log in / Register" id="Masuk / Daftar" aria-hidden="true" />
                 </a>
                 <x-t tag="p" class="mt-1.5 text-center text-[11px] text-gray-400 dark:text-[#6F8277] {{ $railHide }}" en="to track your reports" id="untuk melacak laporan Anda" />
             @endauth
         </div>
     </aside>
+    </div>
 
     {{-- ── Main ── --}}
     <main class="flex min-w-0 flex-1 flex-col">
@@ -247,8 +265,11 @@
         </header>
 
         {{-- Scroll area: message list + typing indicator + ticket banner --}}
-        <div id="chatScroll" class="min-h-0 flex-1 overflow-y-auto">
-            <div class="mx-auto flex min-h-full w-full max-w-3xl flex-col px-4 py-6 sm:px-6">
+        <div id="chatScroll" class="relative min-h-0 flex-1 overflow-y-auto">
+            {{-- Soft brand wash at the top (app.css .bd-wash-top); it scrolls
+                 away with the conversation, so messages sit on the plain page --}}
+            <div class="bd-wash-top pointer-events-none absolute inset-x-0 top-0 h-[460px]" aria-hidden="true"></div>
+            <div class="relative mx-auto flex min-h-full w-full max-w-3xl flex-col px-4 py-6 sm:px-6">
                 <div id="chatMessages" class="flex flex-col gap-7 {{ $messages->isEmpty() ? 'my-auto' : '' }}">
                     @if ($messages->isEmpty())
                         {{-- Empty state --}}
@@ -331,15 +352,23 @@
         {{-- Input --}}
         <div class="shrink-0 bg-linear-to-t from-[#F7F5F0] dark:from-[#0F1512] via-[#F7F5F0] dark:via-[#0F1512] to-[#F7F5F0]/0 dark:to-[#0F1512]/0 px-4 pt-2 pb-3 sm:px-6">
             <div class="mx-auto max-w-3xl">
-                <div class="flex items-center gap-2 rounded-full border border-gray-200 dark:border-white/10 bg-white dark:bg-[#161E1A] py-1.5 pr-1.5 pl-5 shadow-[0_4px_16px_rgba(15,26,18,0.06)] transition focus-within:border-[#1A4731]/40 dark:focus-within:border-[#8FD3AC]/40 focus-within:ring-4 focus-within:ring-[#1A4731]/8">
+                {{-- Frozen chat (Sari suggested a report): shown by the server, or by freezeChat() --}}
+                <p id="bdFrozenNote" class="mb-2 text-center text-[13px] text-[#4A5E50] dark:text-[#9AAEA1]" @unless ($chatFrozen) hidden @endunless>
+                    <x-t en="Sari suggested sending a report, so this chat is closed." id="Sari menyarankan kirim laporan, jadi chat ini ditutup." />
+                    <a href="{{ route('chat.reset') }}" class="font-semibold text-[#1A4731] underline-offset-2 hover:underline dark:text-[#8FD3AC] {{ $focus }}"><x-t en="Start a new chat" id="Mulai chat baru" /></a>
+                </p>
+                <div class="flex items-center gap-2 rounded-full border border-gray-200 dark:border-white/10 bg-white dark:bg-[#161E1A] py-1.5 pr-1.5 pl-5 shadow-[0_4px_16px_rgba(15,26,18,0.06)] transition focus-within:border-[#1A4731]/40 dark:focus-within:border-[#8FD3AC]/40 focus-within:ring-4 focus-within:ring-[#1A4731]/8 has-[input:disabled]:bg-gray-50 dark:has-[input:disabled]:bg-white/5 has-[input:disabled]:shadow-none">
                     {{-- Placeholder swapped by the lang listener below (not lang.js's
                          'chat-input-ph' key, which says "Tanya Sari sesuatu...") --}}
-                    <input type="text" id="messageInput" data-ph-en="Ask Sari..." data-ph-id="Tanya Sari..."
-                           placeholder="{{ $locale === 'en' ? 'Ask Sari...' : 'Tanya Sari...' }}" autocomplete="off" maxlength="1000"
-                           aria-label="Pesan untuk Sari"
-                           class="min-w-0 flex-1 bg-transparent py-1.5 text-[15px] outline-none placeholder:text-gray-400 dark:placeholder:text-[#6F8277]">
-                    <button type="button" id="sendBtn" onclick="sendMessage()" aria-label="Kirim"
-                            class="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#1A4731] text-white transition-colors hover:bg-[#2A6B4B] disabled:opacity-40 {{ $focus }}">
+                    @php
+                        $ph = $chatFrozen ? ['Chat closed — report suggested', 'Chat ditutup — laporan disarankan'] : ['Ask Sari...', 'Tanya Sari...'];
+                    @endphp
+                    <input type="text" id="messageInput" data-ph-en="{{ $ph[0] }}" data-ph-id="{{ $ph[1] }}"
+                           placeholder="{{ $locale === 'en' ? $ph[0] : $ph[1] }}" autocomplete="off" maxlength="1000"
+                           aria-label="Pesan untuk Sari" @disabled($chatFrozen)
+                           class="min-w-0 flex-1 bg-transparent py-1.5 text-[15px] outline-none placeholder:text-gray-400 disabled:cursor-not-allowed dark:placeholder:text-[#6F8277]">
+                    <button type="button" id="sendBtn" onclick="sendMessage()" aria-label="Kirim" @disabled($chatFrozen)
+                            class="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#1A4731] text-white transition-colors hover:bg-[#2A6B4B] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#1A4731] {{ $focus }}">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                     </button>
                 </div>
@@ -354,9 +383,14 @@
 <script>
 // ── Sidebar: open by default on desktop, closed on mobile. Desktop choice is
 // remembered per browser; mobile closes on backdrop tap / Escape.
+// Desktop rail: hovering the toggle "peeks" the full sidebar as an overlay;
+// leaving the sidebar hides it again, clicking the toggle pins it open.
 (function () {
     var app = document.getElementById('bd-app');
+    var sidebar = document.getElementById('bd-sidebar');
     var desktop = window.matchMedia('(min-width: 768px)');
+    var canHover = window.matchMedia('(hover: hover)');
+    var leaveTimer;
     function set(open) {
         app.dataset.sidebar = open ? 'open' : 'closed';
         if (desktop.matches) { try { localStorage.setItem('bd-chat-sidebar', app.dataset.sidebar); } catch (e) {} }
@@ -369,9 +403,24 @@
     document.querySelectorAll('[data-sidebar-toggle]').forEach(function (btn) {
         btn.addEventListener('click', function () { set(app.dataset.sidebar !== 'open'); });
     });
+    // Peek is never saved — only a click (set) changes the remembered choice.
+    // A click while peeking pins it open, since the state isn't 'open'.
+    sidebar.querySelector('[data-sidebar-toggle]').addEventListener('mouseenter', function () {
+        if (desktop.matches && canHover.matches && app.dataset.sidebar === 'closed') app.dataset.sidebar = 'peek';
+    });
+    sidebar.addEventListener('mouseenter', function () { clearTimeout(leaveTimer); });
+    sidebar.addEventListener('mouseleave', function () {
+        if (app.dataset.sidebar !== 'peek') return;
+        // Short grace period so brushing past the edge doesn't snap it shut
+        leaveTimer = setTimeout(function () {
+            if (app.dataset.sidebar === 'peek') app.dataset.sidebar = 'closed';
+        }, 250);
+    });
     document.getElementById('bd-backdrop').addEventListener('click', function () { set(false); });
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && !desktop.matches && app.dataset.sidebar === 'open') set(false);
+        if (e.key !== 'Escape') return;
+        if (app.dataset.sidebar === 'peek') app.dataset.sidebar = 'closed';
+        else if (!desktop.matches && app.dataset.sidebar === 'open') set(false);
     });
     desktop.addEventListener('change', function () { app.dataset.sidebar = initial(); });
 })();
@@ -483,13 +532,32 @@ function appendMessage(role, content, suggestTicket, sources) {
     scrollToBottom(true);
 }
 
+// ── Freeze: once Sari suggests a report, this chat takes no more messages
+// (ChatController::send answers 409 too). The user sends the report or
+// starts a new chat.
+let chatFrozen = @json($chatFrozen);
+
+function freezeChat() {
+    chatFrozen = true;
+    const input = document.getElementById('messageInput');
+    input.value = '';
+    input.disabled = true;
+    document.getElementById('sendBtn').disabled = true;
+    input.dataset.phEn = 'Chat closed — report suggested';
+    input.dataset.phId = 'Chat ditutup — laporan disarankan';
+    const en = document.querySelector('[data-lang-toggle="en"].active');
+    input.placeholder = en ? input.dataset.phEn : input.dataset.phId;
+    document.getElementById('bdFrozenNote').hidden = false;
+}
+
 async function sendMessage() {
     const input  = document.getElementById('messageInput');
     const btn    = document.getElementById('sendBtn');
     const message = input.value.trim();
-    if (!message) return;
+    if (!message || chatFrozen) return;
 
     appendMessage('user', message);
+    const userRow = document.getElementById('chatMessages').lastElementChild;
     input.value = '';
     btn.disabled = true;
     document.getElementById('typingIndicator').style.display = 'flex';
@@ -507,7 +575,17 @@ async function sendMessage() {
         });
         const data = await res.json();
         document.getElementById('typingIndicator').style.display = 'none';
+        if (data.frozen) {
+            // Frozen in another tab — the message wasn't saved
+            userRow?.remove();
+            freezeChat();
+            return;
+        }
         appendMessage('assistant', data.message, data.suggest_ticket, data.sources);
+        if (data.suggest_ticket) {
+            freezeChat();
+            return;
+        }
     } catch (e) {
         document.getElementById('typingIndicator').style.display = 'none';
         appendMessage('assistant', 'Layanan AI tidak dapat dihubungi. Silakan coba lagi sebentar.', false, []);
@@ -519,7 +597,7 @@ async function sendMessage() {
 
 function fillAndSend(text) {
     const input = document.getElementById('messageInput');
-    if (input) {
+    if (input && !chatFrozen) {
         input.value = text;
         input.focus();
         // Brief delay so the user sees what was typed before it sends

@@ -51,7 +51,7 @@ class AdminMlController extends Controller
         } catch (\Exception $e) {
             Log::error('Retrain request failed: ' . $e->getMessage());
             return back()->with('error',
-                'Retraining service unavailable. Is the Python server running?');
+                'Layanan pelatihan AI tidak tersedia. Apakah server Python sedang berjalan?');
         }
 
         $data   = $response->json() ?? [];
@@ -59,11 +59,11 @@ class AdminMlController extends Controller
 
         if (!$response->successful() || $status === 'error') {
             return back()->with('error',
-                'Failed to start retraining: ' . ($data['error'] ?? $response->body()));
+                'Gagal memulai pelatihan ulang: ' . ($data['error'] ?? $response->body()));
         }
 
         if ($status === 'already_running') {
-            return back()->with('warning', 'A retrain is already in progress.');
+            return back()->with('warning', 'Pelatihan ulang sedang berjalan.');
         }
 
         $jobId = $data['job_id'] ?? null;
@@ -72,7 +72,7 @@ class AdminMlController extends Controller
         NotificationService::onRetrainTriggered(NotificationService::labelledTicketCount(), 'manual');
 
         return back()->with([
-            'success' => 'Retraining started in the background.',
+            'success' => 'Pelatihan ulang dimulai di latar belakang.',
             'job_id'  => $jobId,
         ]);
     }
@@ -81,12 +81,12 @@ class AdminMlController extends Controller
     {
         $jobId = $request->query('job_id');
         if (!is_string($jobId) || !preg_match('/^[a-zA-Z0-9-]{1,36}$/', $jobId)) {
-            return response()->json(['error' => 'Invalid job_id'], 400);
+            return response()->json(['error' => 'ID proses tidak valid'], 400);
         }
 
         $data = $this->fetchJson('/retrain/job/' . $jobId);
         if ($data === null) {
-            return response()->json(['error' => 'ML service unavailable'], 502);
+            return response()->json(['error' => 'Layanan AI tidak tersedia'], 502);
         }
         return response()->json($data);
     }

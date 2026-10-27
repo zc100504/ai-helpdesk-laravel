@@ -1,428 +1,255 @@
-<!DOCTYPE html>
-<html lang="ms">
-<head>
-    @include('layouts.head')
-    <title>Support Tickets | Admin Bantu Desa</title>
-    <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
-</head>
-<body>
-@include('partials.icons')
+@extends('layouts.staff')
 
-<div class="admin-layout">
-    @include('admin.partials.sidebar')
+@section('title', 'Laporan Masuk')
 
-    <main class="admin-main">
-    <div class="admin-content">
+@section('content')
+@php
+    $en = $lang === 'en';
+    $monthDelta = $lastMonthCount > 0
+        ? (int) round(($thisMonthCount - $lastMonthCount) / $lastMonthCount * 100)
+        : null;
 
-    {{-- ── Flash messages ── --}}
-    @if (session('success'))
-        <div class="alert alert-success">
-            <span>✅</span>
-            <span>{{ session('success') }}</span>
-        </div>
-    @endif
-    @if (session('error'))
-        <div class="alert alert-error">
-            <span>⚠️</span>
-            <span>{{ session('error') }}</span>
-        </div>
-    @endif
+    // Preserve the other filter params when switching tabs
+    $baseQuery = request()->except(['status', 'page']);
+    $currentStatus = request('status');
 
-    {{-- ── Page header ── --}}
-    <div class="page-header" style="display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap;">
-        <div>
-            <h1>Support Tickets</h1>
-            <p class="page-subtitle">{{ $statusCounts['all'] }} tiket keseluruhan</p>
-        </div>
-        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-        <a href="{{ route('admin.tickets.create-walkin') }}" class="btn btn-primary">
-            + Create Walk-in Ticket
-        </a>
-        <form method="POST"
-              action="{{ route('admin.sync.drive') }}"
-              style="display:inline">
+    $activeFilters = array_filter(\Illuminate\Support\Arr::except($filters, 'status'));
+    // Display labels for the raw filter values in the summary line
+    $priorityFilterLabels = ['darurat' => 'Darurat', 'tinggi' => 'Tinggi', 'sedang' => 'Sedang', 'rendah' => 'Rendah'];
+    $slaFilterLabels = ['overdue' => 'terlambat diselesaikan', 'at_risk' => 'hampir terlambat', 'on_track' => 'masih dalam waktu'];
+
+    $kpi     = 'bd-card group flex items-start gap-4 !p-5 transition hover:border-gray-300 dark:hover:border-white/25 hover:shadow-[0_6px_20px_rgba(15,26,18,0.06)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A6B4B]';
+    $kpiWarn = '!border-amber-300 dark:!border-amber-400/40 !bg-amber-50/50 dark:!bg-amber-500/10';
+    $kpiIcon = 'flex size-10 shrink-0 items-center justify-center rounded-xl';
+@endphp
+
+{{-- ── Page header ── --}}
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    {{-- First page after login → slim greeting (WITA time of day). The four
+         cards below carry the numbers, so the greeting doesn't repeat them. --}}
+    @php
+        $now = now('Asia/Makassar')->locale('id');
+        $greeting = $en
+            ? ($now->hour < 12 ? 'Good morning' : ($now->hour < 18 ? 'Good afternoon' : 'Good evening'))
+            : ($now->hour < 11 ? 'Selamat pagi' : ($now->hour < 15 ? 'Selamat siang' : ($now->hour < 18 ? 'Selamat sore' : 'Selamat malam')));
+    @endphp
+    <div>
+        <p class="text-[13px] font-semibold text-brand">{{ $en ? 'Support Tickets' : 'Laporan Masuk' }}</p>
+        <h1 class="bd-h1 mt-0.5">{{ $greeting }}, {{ strtok(auth()->user()->name, ' ') }}</h1>
+        <p class="bd-subtitle">{{ $now->translatedFormat('l, j F Y') }} · {{ $statusCounts['all'] }} laporan total</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+        <form method="POST" action="{{ route('admin.sync.drive') }}">
             @csrf
-            <button type="submit" class="btn btn-secondary"
-                    onclick="return confirm(
-                      'Sync knowledge base from Google Drive?'
-                    )">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin-right:6px;vertical-align:-2px"><use href="#icon-refresh"/></svg>
-                Sync Knowledge Base
+            <button type="submit" class="bd-btn bd-btn-secondary"
+                    onclick="return confirm('Perbarui Referensi Sari dari Google Drive?')"
+                    title="Referensi Sari: dokumen yang digunakan Sari untuk menjawab pertanyaan warga">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M3 21v-5h5"/></svg>
+                Perbarui Referensi Sari
             </button>
         </form>
-        </div>
-    </div>
-
-    {{-- ── Analytics Cards ── --}}
-    <div class="analytics-grid analytics-grid-6">
-
-        {{-- Total tickets --}}
-        <div class="analytics-card">
-            <div class="analytics-icon analytics-icon-total">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
-                    <polyline points="14 2 14 8 20 8"/>
-                    <line x1="8" y1="13" x2="16" y2="13"/>
-                    <line x1="8" y1="17" x2="12" y2="17"/>
-                </svg>
-            </div>
-            <div class="analytics-content">
-                <div class="analytics-number">{{ $statusCounts['all'] }}</div>
-                <div class="analytics-label">Total Tickets</div>
-                <div class="analytics-sub">{{ $thisMonthCount }} this month</div>
-            </div>
-        </div>
-
-        {{-- Pending review --}}
-        <div class="analytics-card {{ $statusCounts['open'] > 0 ? 'analytics-card-warning' : '' }}">
-            <div class="analytics-icon analytics-icon-pending">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <circle cx="12" cy="12" r="10"/>
-                    <polyline points="12 6 12 12 16 14"/>
-                </svg>
-            </div>
-            <div class="analytics-content">
-                <div class="analytics-number">{{ $statusCounts['open'] }}</div>
-                <div class="analytics-label">Pending Review</div>
-                <div class="analytics-sub">{{ $statusCounts['in_progress'] }} in progress</div>
-            </div>
-        </div>
-
-        {{-- ML agreement rate --}}
-        <div class="analytics-card">
-            <div class="analytics-icon analytics-icon-ml">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <path d="M12 2a10 10 0 100 20 10 10 0 000-20z"/>
-                    <path d="M12 6v6l4 2"/>
-                </svg>
-            </div>
-            <div class="analytics-content">
-                <div class="analytics-number">
-                    @if($mlAgreementRate !== null)
-                        {{ $mlAgreementRate }}%
-                    @else
-                        —
-                    @endif
-                </div>
-                <div class="analytics-label">ML Agreement Rate</div>
-                <div class="analytics-sub">Admin approved AI recommendation</div>
-            </div>
-        </div>
-
-        {{-- Average resolution --}}
-        <div class="analytics-card">
-            <div class="analytics-icon analytics-icon-resolve">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/>
-                    <polyline points="22 4 12 14.01 9 11.01"/>
-                </svg>
-            </div>
-            <div class="analytics-content">
-                <div class="analytics-number">
-                    @if($avgResolutionDays !== null)
-                        {{ $avgResolutionDays }}d
-                    @else
-                        —
-                    @endif
-                </div>
-                <div class="analytics-label">Avg Resolution Time</div>
-                <div class="analytics-sub">
-                    @if($statusCounts['resolved'] > 0)
-                        {{ $statusCounts['resolved'] }} resolved
-                    @else
-                        No resolved tickets yet
-                    @endif
-                </div>
-            </div>
-        </div>
-
-        {{-- SLA compliance --}}
-        <div class="analytics-card {{ $slaMetrics['currently_overdue'] > 0 ? 'analytics-card-warning' : '' }}">
-            <div class="analytics-icon analytics-icon-pending">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="13" r="8"/>
-                    <path d="M12 9v4l2 2M9 2h6M12 2v3"/>
-                </svg>
-            </div>
-            <div class="analytics-content">
-                <div class="analytics-number">
-                    {{ $slaMetrics['sla_percentage'] !== null ? $slaMetrics['sla_percentage'] . '%' : '—' }}
-                </div>
-                <div class="analytics-label">Resolved Within SLA</div>
-                <div class="analytics-sub">
-                    {{ $slaMetrics['currently_overdue'] }} overdue · {{ $slaMetrics['currently_at_risk'] }} at risk
-                </div>
-            </div>
-        </div>
-
-        {{-- Villager satisfaction --}}
-        <div class="analytics-card">
-            <div class="analytics-icon analytics-icon-pending">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
-                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-                </svg>
-            </div>
-            <div class="analytics-content">
-                <div class="analytics-number">
-                    @if($ratingData?->total_rated)
-                        {{ $ratingData->avg_rating }}<span class="analytics-unit">/5</span>
-                    @else
-                        —
-                    @endif
-                </div>
-                <div class="analytics-label">Average Satisfaction</div>
-                <div class="analytics-sub">
-                    @if($ratingData?->total_rated)
-                        {{ $ratingData->total_rated }} ratings · {{ $ratingData->satisfied }} satisfied · {{ $ratingData->unsatisfied }} unsatisfied
-                    @else
-                        No ratings yet
-                    @endif
-                </div>
-            </div>
-        </div>
-
-    </div>
-
-    {{-- Priority distribution bar --}}
-    @if(array_sum($priorityDist) > 0)
-        <div class="priority-dist-card">
-            <div class="priority-dist-header">
-                <span class="priority-dist-title">Priority Distribution</span>
-                @if($topCategory)
-                    <span class="priority-dist-sub">Top category: <strong>{{ $topCategory->category }}</strong></span>
-                @endif
-            </div>
-            <div class="priority-dist-bars">
-                @php
-                    $total = array_sum($priorityDist);
-                    $priorityConfig = [
-                        'darurat' => ['label' => 'Darurat', 'color' => 'var(--danger)'],
-                        'tinggi'  => ['label' => 'Tinggi',  'color' => 'var(--warning)'],
-                        'sedang'  => ['label' => 'Sedang',  'color' => 'var(--info)'],
-                        'rendah'  => ['label' => 'Rendah',  'color' => 'var(--text-muted)'],
-                    ];
-                @endphp
-                @foreach($priorityConfig as $key => $config)
-                    @php $count = $priorityDist[$key] ?? 0; @endphp
-                    @if($count > 0)
-                        <div class="dist-row">
-                            <span class="dist-label">{{ $config['label'] }}</span>
-                            <div class="dist-bar-track">
-                                <div class="dist-bar-fill" style="width: {{ round(($count / $total) * 100) }}%; background: {{ $config['color'] }}"></div>
-                            </div>
-                            <span class="dist-count">
-                                {{ $count }}
-                                <span class="dist-pct">({{ round(($count / $total) * 100) }}%)</span>
-                            </span>
-                        </div>
-                    @endif
-                @endforeach
-            </div>
-        </div>
-    @endif
-
-    {{-- ── Filters ── --}}
-    @php
-        // Preserve the other filter param when switching tabs / dropdown.
-        $baseQuery = request()->except(['status', 'page']);
-        $currentStatus = request('status');
-    @endphp
-
-    <div class="filter-bar">
-        <div class="filter-tabs">
-            <a href="{{ route('admin.tickets.index', $baseQuery) }}"
-               class="filter-tab {{ !$currentStatus ? 'active' : '' }}">
-                All <span class="tab-count">{{ $statusCounts['all'] }}</span>
-            </a>
-            <a href="{{ route('admin.tickets.index', array_merge($baseQuery, ['status' => 'open'])) }}"
-               class="filter-tab {{ $currentStatus === 'open' ? 'active' : '' }}">
-                Open <span class="tab-count">{{ $statusCounts['open'] }}</span>
-            </a>
-            <a href="{{ route('admin.tickets.index', array_merge($baseQuery, ['status' => 'in_progress'])) }}"
-               class="filter-tab {{ $currentStatus === 'in_progress' ? 'active' : '' }}">
-                In Progress <span class="tab-count">{{ $statusCounts['in_progress'] }}</span>
-            </a>
-            <a href="{{ route('admin.tickets.index', array_merge($baseQuery, ['status' => 'resolved'])) }}"
-               class="filter-tab {{ $currentStatus === 'resolved' ? 'active' : '' }}">
-                Resolved <span class="tab-count">{{ $statusCounts['resolved'] }}</span>
-            </a>
-        </div>
-
-        <a href="{{ route('admin.tickets.export', array_filter($filters)) }}"
-           class="btn btn-secondary export-btn">
-            ⬇ Export CSV
+        <a href="{{ route('admin.tickets.create-walkin') }}" class="bd-btn bd-btn-primary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            Buat Laporan Langsung
         </a>
     </div>
+</div>
 
-    {{-- Search + filters; the status tab above is carried as a hidden field --}}
-    <form method="GET" action="{{ route('admin.tickets.index') }}" class="queue-filters" role="search">
-        @if($currentStatus)
-            <input type="hidden" name="status" value="{{ $currentStatus }}">
-        @endif
+{{-- ── Queue KPIs: what needs action today (full analysis → Dasbor) ── --}}
+<div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+    <a href="{{ route('admin.tickets.index', ['status' => 'open']) }}" class="{{ $kpi }} {{ $statusCounts['open'] > 0 ? $kpiWarn : '' }}">
+        <span class="{{ $kpiIcon }} bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+        </span>
+        <span class="min-w-0">
+            <span class="block text-2xl leading-tight font-bold">{{ $statusCounts['open'] }}</span>
+            <span class="block text-sm font-semibold">Menunggu ditinjau</span>
+            <span class="mt-0.5 block text-xs text-muted">Perlu persetujuan saran AI</span>
+        </span>
+    </a>
 
-        <div class="queue-search">
-            <input type="search" name="search" class="filter-select user-search-input queue-search-input"
-                   value="{{ $filters['search'] }}"
-                   placeholder="Search ID, name, phone, email, subject…"
-                   aria-label="Search tickets">
-            <button type="submit" class="btn btn-primary user-search-btn">Search</button>
-        </div>
+    <a href="{{ route('admin.tickets.index', ['sla' => 'overdue']) }}" class="{{ $kpi }} {{ $slaMetrics['currently_overdue'] > 0 ? $kpiWarn : '' }}">
+        <span class="{{ $kpiIcon }} bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6M12 2v3"/></svg>
+        </span>
+        <span class="min-w-0">
+            <span class="block text-2xl leading-tight font-bold">{{ $slaMetrics['currently_overdue'] }}</span>
+            <span class="block text-sm font-semibold">Terlambat diselesaikan</span>
+            <span class="mt-0.5 block text-xs text-muted">{{ $slaMetrics['currently_at_risk'] }} hampir terlambat</span>
+        </span>
+    </a>
 
-        <div class="queue-filter-row">
-            <select name="priority" class="filter-select" onchange="this.form.submit()" aria-label="Priority">
-                <option value="">All Priorities</option>
-                <option value="darurat" {{ $filters['priority'] === 'darurat' ? 'selected' : '' }}>Emergency (Darurat)</option>
-                <option value="tinggi"  {{ $filters['priority'] === 'tinggi'  ? 'selected' : '' }}>High (Tinggi)</option>
-                <option value="sedang"  {{ $filters['priority'] === 'sedang'  ? 'selected' : '' }}>Medium (Sedang)</option>
-                <option value="rendah"  {{ $filters['priority'] === 'rendah'  ? 'selected' : '' }}>Low (Rendah)</option>
-            </select>
+    <a href="{{ route('admin.tickets.index', ['status' => 'in_progress']) }}" class="{{ $kpi }}">
+        <span class="{{ $kpiIcon }} bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
+        </span>
+        <span class="min-w-0">
+            <span class="block text-2xl leading-tight font-bold">{{ $statusCounts['in_progress'] }}</span>
+            <span class="block text-sm font-semibold">Sedang ditangani</span>
+            <span class="mt-0.5 block text-xs text-muted">{{ $statusCounts['on_hold'] }} ditangguhkan</span>
+        </span>
+    </a>
 
-            <select name="category" class="filter-select" onchange="this.form.submit()" aria-label="Category">
-                <option value="">All Categories</option>
-                @foreach($categories as $cat)
-                    <option value="{{ $cat }}" {{ $filters['category'] === $cat ? 'selected' : '' }}>{{ $cat }}</option>
-                @endforeach
-            </select>
-
-            <select name="sla" class="filter-select" onchange="this.form.submit()" aria-label="SLA status">
-                <option value="">All SLA</option>
-                <option value="overdue"  {{ $filters['sla'] === 'overdue'  ? 'selected' : '' }}>Overdue</option>
-                <option value="at_risk"  {{ $filters['sla'] === 'at_risk'  ? 'selected' : '' }}>At Risk</option>
-                <option value="on_track" {{ $filters['sla'] === 'on_track' ? 'selected' : '' }}>On Track</option>
-            </select>
-
-            <label class="queue-date">
-                <span>From</span>
-                <input type="date" name="date_from" class="filter-select" value="{{ $filters['date_from'] }}"
-                       max="{{ $filters['date_to'] ?: '' }}" onchange="this.form.submit()">
-            </label>
-            <label class="queue-date">
-                <span>To</span>
-                <input type="date" name="date_to" class="filter-select" value="{{ $filters['date_to'] }}"
-                       min="{{ $filters['date_from'] ?: '' }}" onchange="this.form.submit()">
-            </label>
-        </div>
-    </form>
-
-    @php $activeFilters = array_filter(\Illuminate\Support\Arr::except($filters, 'status')); @endphp
-    @if($activeFilters)
-        <div class="filter-summary">
-            <span>
-                {{ $tickets->total() }} matching {{ \Illuminate\Support\Str::plural('ticket', $tickets->total()) }}
-                @if($filters['search']) · “{{ $filters['search'] }}”@endif
-                @if($filters['priority']) · Priority: {{ ucfirst($filters['priority']) }}@endif
-                @if($filters['category']) · {{ $filters['category'] }}@endif
-                @if($filters['sla']) · SLA: {{ str_replace('_', ' ', $filters['sla']) }}@endif
-                @if($filters['date_from'] || $filters['date_to'])
-                    · {{ $filters['date_from'] ?: '…' }} → {{ $filters['date_to'] ?: '…' }}
+    <div class="bd-card flex items-start gap-4 !p-5">
+        <span class="{{ $kpiIcon }} bg-sage text-brand">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h4"/></svg>
+        </span>
+        <span class="min-w-0">
+            <span class="block text-2xl leading-tight font-bold">{{ $thisMonthCount }}</span>
+            <span class="block text-sm font-semibold">Laporan bulan ini</span>
+            <span class="mt-0.5 block text-xs text-muted">
+                @if ($monthDelta === null)
+                    Bulan lalu: {{ $lastMonthCount }}
+                @else
+                    <span class="inline-flex items-center gap-0.5">@include('partials.icon', ['name' => $monthDelta > 0 ? 'arrow-up' : ($monthDelta < 0 ? 'arrow-down' : 'minus'), 'size' => 12, 'stroke' => 2.4]){{ abs($monthDelta) }}%</span> dari bulan lalu ({{ $lastMonthCount }})
                 @endif
             </span>
-            <a href="{{ route('admin.tickets.index', array_filter(['status' => $currentStatus])) }}">Clear filters</a>
-        </div>
-    @endif
-
-    {{-- ── Tickets table ── --}}
-    <div class="table-card">
-        @if($tickets->isEmpty())
-            <div class="empty-state">
-                <div class="empty-icon">📭</div>
-                @if(array_filter($filters))
-                    <h3>No matching tickets</h3>
-                    <p>Try a different search or <a href="{{ route('admin.tickets.index') }}">clear all filters</a>.</p>
-                @else
-                    <h3>No tickets yet</h3>
-                    <p>Tiket aduan akan dipaparkan di sini apabila ada.</p>
-                @endif
-            </div>
-        @else
-            <table class="admin-table">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Subject</th>
-                        <th>Category</th>
-                        <th>Priority</th>
-                        <th>ML Status</th>
-                        <th>SLA</th>
-                        <th class="col-submitted">Submitted</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($tickets as $ticket)
-                        @php
-                            $prediction = $ticket->mlPrediction;
-
-                            $priorityRaw = $prediction?->admin_priority
-                                           ?? $prediction?->predicted_priority;
-                            $priorityLabel = [
-                                'darurat' => 'Darurat',
-                                'tinggi'  => 'Tinggi',
-                                'sedang'  => 'Sedang',
-                                'rendah'  => 'Rendah',
-                            ][$priorityRaw] ?? null;
-                            $priorityKey = $priorityRaw;
-
-                            $mlStatus = $prediction->status ?? 'pending';
-                            $mlStatusLabel = ['pending' => 'Pending', 'approved' => 'Approved', 'overridden' => 'Overridden'][$mlStatus] ?? ucfirst($mlStatus);
-                        @endphp
-                        <tr style="animation-delay: {{ min($loop->index, 12) * 0.05 }}s">
-                            <td class="ticket-id" data-label="ID">#{{ str_pad($ticket->id, 3, '0', STR_PAD_LEFT) }}</td>
-                            <td class="ticket-subject" data-label="Subject">{{ \Illuminate\Support\Str::limit($ticket->subject, 60) }}</td>
-                            @php $category = $prediction?->admin_category ?? $prediction?->predicted_category; @endphp
-                            <td class="{{ $category ? '' : 'text-muted-cell' }}" data-label="Category">
-                                {{ $category ?? 'Pending' }}
-                            </td>
-                            <td data-label="Priority">
-                                @if($priorityKey)
-                                    <span class="badge badge-priority-{{ $priorityKey }}">
-                                        <span class="badge-dot"></span>{{ $priorityLabel }}
-                                    </span>
-                                @else
-                                    <span class="text-muted-cell">—</span>
-                                @endif
-                            </td>
-                            <td data-label="ML Status">
-                                <span class="badge badge-ml-{{ $mlStatus }}">
-                                    <span class="badge-dot"></span>{{ $mlStatusLabel }}
-                                </span>
-                            </td>
-                            <td data-label="SLA">
-                                @include('partials.sla-badge', ['ticket' => $ticket])
-                            </td>
-                            <td class="ticket-date col-submitted" data-label="Submitted">{{ $ticket->created_at->format('d M Y') }}</td>
-                            <td data-label="Action">
-                                <a href="{{ route('admin.tickets.show', $ticket) }}" class="btn-review">Review</a>
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        @endif
+        </span>
     </div>
-
-    {{-- ── Pagination ── --}}
-    @if($tickets->hasPages())
-        <div class="pagination-bar">
-            @if($tickets->onFirstPage())
-                <span class="page-link disabled">‹ Prev</span>
-            @else
-                <a href="{{ $tickets->previousPageUrl() }}" class="page-link">‹ Prev</a>
-            @endif
-
-            <span class="page-link dots">Halaman {{ $tickets->currentPage() }} daripada {{ $tickets->lastPage() }}</span>
-
-            @if($tickets->hasMorePages())
-                <a href="{{ $tickets->nextPageUrl() }}" class="page-link">Next ›</a>
-            @else
-                <span class="page-link disabled">Next ›</span>
-            @endif
-        </div>
-    @endif
-
-    </div>
-    </main>
 </div>
-</body>
-</html>
+
+<div class="mt-3 mb-6 text-right">
+    <a href="{{ route('admin.dashboard') }}" class="bd-link inline-flex items-center gap-1 text-[13px]">Lihat analitik lengkap @include('partials.icon', ['name' => 'chevron-right', 'size' => 14, 'stroke' => 2.4])</a>
+</div>
+
+{{-- ── Status tabs + export ── --}}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <nav aria-label="Status" class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        @foreach ([
+            [null, 'Semua', 'all'],
+            ['open', 'Belum ditangani', 'open'],
+            ['in_progress', 'Sedang ditangani', 'in_progress'],
+            ['resolved', 'Selesai', 'resolved'],
+        ] as [$value, $label, $countKey])
+            <a href="{{ route('admin.tickets.index', $value ? array_merge($baseQuery, ['status' => $value]) : $baseQuery) }}"
+               class="bd-pill" @if ($currentStatus === $value) aria-current="true" @endif>
+                {{ $label }} <span class="bd-pill-count">{{ $statusCounts[$countKey] }}</span>
+            </a>
+        @endforeach
+    </nav>
+    <a href="{{ route('admin.tickets.export', array_filter($filters)) }}" class="bd-btn bd-btn-secondary bd-btn-sm">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+        Unduh CSV
+    </a>
+</div>
+
+{{-- ── Search + filters (the status tab is carried as a hidden field) ── --}}
+<form method="GET" action="{{ route('admin.tickets.index') }}" role="search" class="bd-card mb-4 !p-4">
+    @if ($currentStatus)
+        <input type="hidden" name="status" value="{{ $currentStatus }}">
+    @endif
+    <div class="flex gap-2">
+        <input type="search" name="search" value="{{ $filters['search'] }}" class="bd-input"
+               placeholder="Cari ID, nama, no. HP, email, judul…" aria-label="Cari laporan">
+        <button type="submit" class="bd-btn bd-btn-primary">Cari</button>
+    </div>
+    <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        <select name="priority" class="bd-input" onchange="this.form.submit()" aria-label="Prioritas">
+            <option value="">Semua prioritas</option>
+            @foreach ($priorityFilterLabels as $value => $label)
+                <option value="{{ $value }}" @selected($filters['priority'] === $value)>{{ $label }}</option>
+            @endforeach
+        </select>
+        <select name="category" class="bd-input" onchange="this.form.submit()" aria-label="Kategori">
+            <option value="">Semua kategori</option>
+            @foreach ($categories as $cat)
+                <option value="{{ $cat }}" @selected($filters['category'] === $cat)>{{ $cat }}</option>
+            @endforeach
+        </select>
+        <select name="sla" class="bd-input" onchange="this.form.submit()" aria-label="Status batas waktu">
+            <option value="">Semua batas waktu</option>
+            <option value="overdue"  @selected($filters['sla'] === 'overdue')>Terlambat diselesaikan</option>
+            <option value="at_risk"  @selected($filters['sla'] === 'at_risk')>Hampir terlambat</option>
+            <option value="on_track" @selected($filters['sla'] === 'on_track')>Masih dalam waktu</option>
+        </select>
+        <label class="flex items-center gap-2 text-xs font-semibold text-muted">
+            <span class="w-12 shrink-0 lg:w-auto">Dari</span>
+            <input type="date" name="date_from" value="{{ $filters['date_from'] }}" class="bd-input"
+                   max="{{ $filters['date_to'] ?: '' }}" onchange="this.form.submit()">
+        </label>
+        <label class="flex items-center gap-2 text-xs font-semibold text-muted">
+            <span class="w-12 shrink-0 lg:w-auto">Sampai</span>
+            <input type="date" name="date_to" value="{{ $filters['date_to'] }}" class="bd-input"
+                   min="{{ $filters['date_from'] ?: '' }}" onchange="this.form.submit()">
+        </label>
+    </div>
+</form>
+
+@if ($activeFilters)
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sage px-4 py-2.5 text-[13px] text-brand">
+        <span>
+            {{ $tickets->total() }} laporan ditemukan
+            @if ($filters['search']) · “{{ $filters['search'] }}”@endif
+            @if ($filters['priority']) · Prioritas: {{ $priorityFilterLabels[$filters['priority']] ?? $filters['priority'] }}@endif
+            @if ($filters['category']) · {{ $filters['category'] }}@endif
+            @if ($filters['sla']) · Batas waktu: {{ $slaFilterLabels[$filters['sla']] ?? $filters['sla'] }}@endif
+            @if ($filters['date_from'] || $filters['date_to'])
+                · {{ $filters['date_from'] ?: '…' }} @include('partials.icon', ['name' => 'arrow-right', 'size' => 14, 'class' => 'inline -mt-0.5']) {{ $filters['date_to'] ?: '…' }}
+            @endif
+        </span>
+        <a href="{{ route('admin.tickets.index', array_filter(['status' => $currentStatus])) }}" class="bd-link">Hapus filter</a>
+    </div>
+@endif
+
+{{-- ── Tickets ── --}}
+<div class="bd-card overflow-hidden !p-0">
+    @if ($tickets->isEmpty())
+        <div class="px-6 py-14 text-center">
+            <div class="mx-auto flex size-12 items-center justify-center rounded-2xl bg-sage text-brand">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+            </div>
+            @if (array_filter($filters))
+                <h3 class="mt-4 font-bold">Tidak ada laporan yang cocok</h3>
+                <p class="mt-1 text-sm text-muted">Coba kata kunci lain atau <a href="{{ route('admin.tickets.index') }}" class="bd-link">hapus semua filter</a>.</p>
+            @else
+                <h3 class="mt-4 font-bold">Belum ada laporan</h3>
+                <p class="mt-1 text-sm text-muted">Laporan warga akan muncul di sini.</p>
+            @endif
+        </div>
+    @else
+        <table class="bd-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Judul</th>
+                    <th>Kategori</th>
+                    <th>Prioritas</th>
+                    <th>Saran AI</th>
+                    <th>Batas Waktu</th>
+                    <th>Dikirim</th>
+                    <th><span class="sr-only">Aksi</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($tickets as $ticket)
+                    @php
+                        $prediction = $ticket->mlPrediction;
+                        $priority = $prediction?->admin_priority ?? $prediction?->predicted_priority;
+                        $category = $prediction?->admin_category ?? $prediction?->predicted_category;
+                    @endphp
+                    <tr>
+                        <td data-label="ID" class="font-mono text-xs font-semibold text-muted">#{{ str_pad($ticket->id, 3, '0', STR_PAD_LEFT) }}</td>
+                        <td data-label="Judul" class="max-w-xs font-semibold">{{ \Illuminate\Support\Str::limit($ticket->subject, 60) }}</td>
+                        <td data-label="Kategori" class="{{ $category ? 'text-muted' : 'text-faint' }}">{{ $category ?? 'Menunggu' }}</td>
+                        <td data-label="Prioritas">
+                            @if ($priority)
+                                @include('partials.staff-badge', ['type' => 'priority', 'value' => $priority])
+                            @else
+                                <span class="text-faint">—</span>
+                            @endif
+                        </td>
+                        <td data-label="Saran AI">@include('partials.staff-badge', ['type' => 'ml', 'value' => $prediction->status ?? 'pending'])</td>
+                        <td data-label="Batas Waktu">@include('partials.sla-badge', ['ticket' => $ticket])</td>
+                        <td data-label="Dikirim" class="whitespace-nowrap text-muted">{{ $ticket->created_at->locale('id')->translatedFormat('d M Y') }}</td>
+                        <td data-label="" class="text-right">
+                            <a href="{{ route('admin.tickets.show', $ticket) }}" class="bd-btn bd-btn-secondary bd-btn-sm">Tinjau</a>
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    @endif
+</div>
+
+@include('partials.staff-pager', ['paginator' => $tickets])
+@endsection

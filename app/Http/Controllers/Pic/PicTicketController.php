@@ -157,7 +157,7 @@ class PicTicketController extends Controller
         NotificationService::onTicketResolved($ticket);
 
         return back()->with('success',
-            'Ticket marked as resolved.');
+            'Laporan ditandai selesai.');
     }
 
     public function updateStatus(Request $request,
@@ -189,7 +189,7 @@ class PicTicketController extends Controller
         }
 
         return back()->with('success',
-            'Status updated.');
+            'Status diperbarui.');
     }
 
     /**
@@ -237,7 +237,7 @@ class PicTicketController extends Controller
             ]);
 
             return response()->json([
-                'error' => 'AI service unavailable'
+                'error' => 'Layanan AI sedang tidak tersedia'
             ], 503);
 
         } catch (\Exception $e) {
@@ -247,7 +247,7 @@ class PicTicketController extends Controller
             ]);
 
             return response()->json([
-                'error' => 'AI service unavailable'
+                'error' => 'Layanan AI sedang tidak tersedia'
             ], 503);
         }
     }

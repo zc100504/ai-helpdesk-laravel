@@ -83,9 +83,9 @@ class SlaService
     {
         if (in_array($ticket->status, self::CLOSED_STATUSES, true)) {
             if (!$ticket->sla_deadline) {
-                return 'Resolved';
+                return 'Selesai';
             }
-            return $ticket->sla_breached ? 'Resolved late' : 'Resolved on time';
+            return $ticket->sla_breached ? 'Selesai terlambat' : 'Selesai tepat waktu';
         }
         if (!$ticket->sla_deadline) {
             return '—';
@@ -94,15 +94,15 @@ class SlaService
         $now      = Carbon::now();
         $deadline = Carbon::parse($ticket->sla_deadline);
         $diff     = $now->diff($deadline);
-        $suffix   = $now->gt($deadline) ? 'overdue' : 'left';
+        $prefix   = $now->gt($deadline) ? 'terlambat' : 'sisa';
 
         if ($diff->days > 0) {
-            return "{$diff->days}d {$diff->h}h {$suffix}";
+            return "{$prefix} {$diff->days} hari {$diff->h} jam";
         }
         if ($diff->h > 0) {
-            return "{$diff->h}h {$diff->i}m {$suffix}";
+            return "{$prefix} {$diff->h} jam {$diff->i} mnt";
         }
-        return "{$diff->i}m {$suffix}";
+        return "{$prefix} {$diff->i} mnt";
     }
 
     /**

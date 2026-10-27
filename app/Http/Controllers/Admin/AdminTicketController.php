@@ -42,9 +42,11 @@ class AdminTicketController extends Controller
             ->sort()
             ->values();
 
-        // ── Analytics ──────────────────────────
+        // ── Queue KPIs ──────────────────────────
+        // Only what the admin acts on today; the full analysis lives on
+        // the Dasbor page (AdminDashboardController / DashboardService)
 
-        // Status counts
+        // Status counts (tabs + cards)
         $statusCounts = [
             'all'         => Ticket::count(),
             'open'        => Ticket::where('status', 'open')->count(),
@@ -53,55 +55,15 @@ class AdminTicketController extends Controller
             'on_hold'     => Ticket::where('status', 'Ditangguhkan')->count(),
         ];
 
-        // ML agreement rate — how often admin approves without overriding
-        $totalDecided = MlPrediction::whereIn('status', ['approved', 'overridden'])->count();
-        $totalApproved = MlPrediction::where('status', 'approved')->count();
-        $mlAgreementRate = $totalDecided > 0
-            ? round(($totalApproved / $totalDecided) * 100)
-            : null;
+        // Tickets this month vs last month (calendar months, WITA)
+        $monthStart     = now(self::LOCAL_TZ)->startOfMonth();
+        $thisMonthCount = Ticket::where('created_at', '>=', $monthStart->copy()->utc())->count();
+        $lastMonthCount = Ticket::whereBetween('created_at', [
+            $monthStart->copy()->subMonth()->utc(), $monthStart->copy()->utc()->subSecond(),
+        ])->count();
 
-        // Average resolution time in days
-        $avgResolutionDays = Ticket::whereNotNull('resolved_at')
-            ->whereNotNull('created_at')
-            ->selectRaw('AVG(EXTRACT(EPOCH FROM (resolved_at - created_at)) / 86400) as avg_days')
-            ->value('avg_days');
-        $avgResolutionDays = $avgResolutionDays ? round($avgResolutionDays, 1) : null;
-
-        // Priority distribution
-        $priorityDist = MlPrediction::selectRaw(
-                'COALESCE(admin_priority, predicted_priority) as priority, COUNT(*) as count'
-            )
-            ->whereNotNull('predicted_priority')
-            ->groupBy('priority')
-            ->pluck('count', 'priority')
-            ->toArray();
-
-        // Most common category
-        $topCategory = MlPrediction::selectRaw(
-                'COALESCE(admin_category, predicted_category) as category, COUNT(*) as count'
-            )
-            ->whereNotNull('predicted_category')
-            ->groupBy('category')
-            ->orderByDesc('count')
-            ->first();
-
-        // Tickets this month
-        $thisMonthCount = Ticket::whereMonth('created_at', now()->month)
-            ->whereYear('created_at', now()->year)
-            ->count();
-
-        // SLA compliance + currently overdue / at risk
+        // Currently overdue / at risk
         $slaMetrics = SlaService::getMetrics();
-
-        // Villager satisfaction ratings
-        $ratingData = Ticket::whereNotNull('rating')
-            ->selectRaw('
-                COUNT(*) AS total_rated,
-                ROUND(AVG(rating)::numeric, 1) AS avg_rating,
-                COUNT(*) FILTER (WHERE rating >= 4) AS satisfied,
-                COUNT(*) FILTER (WHERE rating <= 2) AS unsatisfied
-            ')
-            ->first();
 
         // Pending review count (for sidebar badge)
         $openCount = $statusCounts['open'];
@@ -109,13 +71,9 @@ class AdminTicketController extends Controller
         return view('admin.tickets.index', compact(
             'tickets',
             'statusCounts',
-            'mlAgreementRate',
-            'avgResolutionDays',
-            'priorityDist',
-            'topCategory',
             'thisMonthCount',
+            'lastMonthCount',
             'slaMetrics',
-            'ratingData',
             'openCount',
             'filters',
             'categories'
@@ -274,7 +232,7 @@ class AdminTicketController extends Controller
         $prediction = $ticket->mlPrediction;
         if (!$prediction) {
             return back()->with('error',
-                'No ML prediction found.');
+                'Saran AI untuk laporan ini tidak ditemukan.');
         }
 
         $oldTicketStatus = $ticket->status;
@@ -306,12 +264,12 @@ class AdminTicketController extends Controller
         $this->checkAutoRetrain();
 
         return back()->with('success',
-            'Recommendation approved.' .
+            'Saran AI disetujui.' .
             ($escalation === 'kepala_desa'
-                ? ' ⚠️ Escalated to Kepala Desa.'
+                ? ' ⚠️ Diteruskan ke Kepala Desa.'
                 : '') .
             ($escalation === 'sekretaris_desa'
-                ? ' Notified Sekretaris Desa.'
+                ? ' Sekretaris Desa sudah diberi tahu.'
                 : '')
         );
     }
@@ -357,12 +315,12 @@ class AdminTicketController extends Controller
         $this->checkAutoRetrain();
 
         return back()->with('success',
-            'Recommendation overridden successfully.' .
+            'Perubahan saran AI disimpan.' .
             ($escalation === 'kepala_desa'
-                ? ' ⚠️ Escalated to Kepala Desa.'
+                ? ' ⚠️ Diteruskan ke Kepala Desa.'
                 : '') .
             ($escalation === 'sekretaris_desa'
-                ? ' Notified Sekretaris Desa.'
+                ? ' Sekretaris Desa sudah diberi tahu.'
                 : '')
         );
     }
@@ -377,7 +335,7 @@ class AdminTicketController extends Controller
     public function updateSla(Request $request, Ticket $ticket)
     {
         if (in_array($ticket->status, SlaService::CLOSED_STATUSES, true)) {
-            return back()->with('error', 'SLA deadline cannot be changed on a resolved or closed ticket.');
+            return back()->with('error', 'Batas waktu tidak bisa diubah setelah laporan selesai atau ditutup.');
         }
 
         $validated = $request->validate([
@@ -390,16 +348,16 @@ class AdminTicketController extends Controller
 
         if ($newDeadline->lte(now())) {
             return back()->withInput()
-                ->withErrors(['sla_deadline' => 'The new deadline must be in the future.']);
+                ->withErrors(['sla_deadline' => 'Batas waktu baru harus di masa mendatang.']);
         }
         if ($newDeadline->gt($ticket->created_at->copy()->addYear())) {
             return back()->withInput()
-                ->withErrors(['sla_deadline' => 'The deadline cannot be more than a year after the ticket was submitted.']);
+                ->withErrors(['sla_deadline' => 'Batas waktu tidak boleh lebih dari satu tahun setelah laporan dikirim.']);
         }
 
         $oldDeadline = $ticket->sla_deadline;
         if ($oldDeadline && $oldDeadline->equalTo($newDeadline)) {
-            return back()->with('success', 'SLA deadline unchanged.');
+            return back()->with('success', 'Batas waktu tidak berubah.');
         }
 
         $ticket->update(['sla_deadline' => $newDeadline]);
@@ -415,8 +373,8 @@ class AdminTicketController extends Controller
         );
 
         return back()->with('success',
-            'SLA deadline updated to ' .
-            $newDeadline->copy()->setTimezone(self::LOCAL_TZ)->format('d M Y, H:i') . ' WITA.');
+            'Batas waktu diubah menjadi ' .
+            $newDeadline->copy()->setTimezone(self::LOCAL_TZ)->locale('id')->translatedFormat('d M Y, H:i') . ' WITA.');
     }
 
     public function syncDrive()
@@ -442,18 +400,18 @@ class AdminTicketController extends Controller
                 );
 
                 return back()->with('success',
-                    'Knowledge base sync started. ' .
-                    'Job ID: ' . $jobId . '. ' .
-                    'Check status in a few minutes.'
+                    'Pembaruan Referensi Sari dimulai. ' .
+                    'ID proses: ' . $jobId . '. ' .
+                    'Hasilnya terlihat dalam beberapa menit.'
                 );
             }
             return back()->with('error',
-                'Failed to start sync: ' .
+                'Gagal memulai pembaruan Referensi Sari: ' .
                 $response->body()
             );
         } catch (\Exception $e) {
             return back()->with('error',
-                'Sync error: ' . $e->getMessage());
+                'Pembaruan Referensi Sari gagal: ' . $e->getMessage());
         }
     }
 

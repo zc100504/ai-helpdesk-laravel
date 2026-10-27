@@ -14,17 +14,35 @@ use Illuminate\Support\Str;
 
 class TicketController extends Controller
 {
-    public function create()
+    /**
+     * The conversation a ticket form belongs to, from ?chat= (form) or the
+     * hidden conversation_id field (submit). Each form is tied to the chat
+     * it was opened from — not the session's current chat — so forms from
+     * different chats, or a manual "New report" (no id → blank form), never
+     * share prefilled content. Same ownership rule as ChatController::open
+     * (Conversation::isAccessible) — a guest chat was already claimed by
+     * the account on sign-in, since ticket routes need login.
+     */
+    private function ownedConversation($id): ?Conversation
     {
-        $sessionId = session()->get('chat_session_id', Str::uuid());
-        session()->put('chat_session_id', $sessionId);
+        if (blank($id)) {
+            return null;
+        }
 
-        $conversation = Conversation::firstOrCreate(
-            ['session_id' => $sessionId],
-            ['status' => 'active']
-        );
+        $conversation = Conversation::find((int) $id);
 
-        $messages = $conversation->messages()->orderBy('created_at')->get();
+        abort_unless($conversation && $conversation->isAccessible(), 404);
+
+        return $conversation;
+    }
+
+    public function create(Request $request)
+    {
+        $conversation = $this->ownedConversation($request->query('chat'));
+
+        $messages = $conversation
+            ? $conversation->messages()->orderBy('created_at')->get()
+            : collect();
 
         $descriptionPrefill = $messages->map(function ($msg) {
             $speaker = $msg->role === 'user' ? 'Warga' : 'Sari';
@@ -76,7 +94,9 @@ class TicketController extends Controller
             ? Str::limit($aiSubject, 255)
             : ($lastUserMessage ? Str::limit($lastUserMessage->content, 80) : '');
 
-        return view('ticket.create', compact('subjectPrefill', 'descriptionPrefill', 'aiSummary'));
+        $conversationId = $conversation?->id;
+
+        return view('ticket.create', compact('subjectPrefill', 'descriptionPrefill', 'aiSummary', 'aiSubject', 'conversationId'));
     }
 
     public function store(Request $request)
@@ -86,18 +106,14 @@ class TicketController extends Controller
             'user_email'  => 'nullable|email|max:255',
             'user_phone'  => 'nullable|string|max:30',
             'subject'     => 'required|string|max:255',
-            'description' => 'required|string',
+            'description'     => 'required|string',
+            'conversation_id' => 'nullable|integer',
         ]);
 
-        $sessionId = session()->get('chat_session_id', Str::uuid());
-        session()->put('chat_session_id', $sessionId);
+        // Manual reports (no chat) are saved with no conversation, like walk-ins
+        $conversation = $this->ownedConversation($validated['conversation_id'] ?? null);
 
-        $conversation = Conversation::firstOrCreate(
-            ['session_id' => $sessionId],
-            ['status' => 'active']
-        );
-
-        $chatHistory = $conversation->messages()
+        $chatHistory = $conversation?->messages()
             ->orderBy('created_at')
             ->get(['role', 'content', 'created_at'])
             ->map(fn ($m) => [
@@ -108,7 +124,8 @@ class TicketController extends Controller
             ->toArray();
 
         $ticket = Ticket::create([
-            'conversation_id' => $conversation->id,
+            'conversation_id' => $conversation?->id,
+            'user_id'         => auth()->id(), // owner; user_phone below is contact only
             'user_name'       => $validated['user_name'],
             'user_email'      => $validated['user_email'] ?? null,
             'user_phone'      => $validated['user_phone'] ?? null,

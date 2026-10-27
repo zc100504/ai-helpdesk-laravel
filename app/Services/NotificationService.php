@@ -68,7 +68,8 @@ class NotificationService
         ?int $ticketId = null,
         ?string $department = null
     ): void {
-        $userIds = User::where('role', $role)
+        $userIds = User::active()
+            ->where('role', $role)
             ->when($department, fn ($q) => $q->where('department', $department))
             ->when(Auth::id(), fn ($q, $actorId) => $q->where('id', '!=', $actorId))
             ->pluck('id');
@@ -268,7 +269,7 @@ class NotificationService
             $title = $isOverdue ? 'SLA Terlampaui' : 'SLA Hampir Habis';
             $message = $isOverdue
                 ? "Tiket #{$ticket->id} telah melampaui batas waktu SLA ({$timeLabel})."
-                : "Tiket #{$ticket->id} — SLA tersisa {$timeLabel}.";
+                : "Tiket #{$ticket->id} hampir melewati batas waktu SLA ({$timeLabel}).";
 
             if ($department = self::picDepartmentOf($ticket)) {
                 self::notifyPicDepartment(
@@ -377,15 +378,13 @@ class NotificationService
         return $ticket->mlPrediction?->admin_pic ?? $ticket->mlPrediction?->predicted_pic;
     }
 
-    /** Villager account that owns the ticket (tickets link by user_phone). */
+    /** Villager account that owns the ticket (tickets.user_id; null = not linked). */
     private static function villagerFor(Ticket $ticket): ?User
     {
-        if (blank($ticket->user_phone)) {
+        if ($ticket->user_id === null) {
             return null;
         }
-        return User::where('role', 'villager')
-            ->where('phone', $ticket->user_phone)
-            ->first();
+        return User::active()->where('role', 'villager')->find($ticket->user_id);
     }
 
     /** Relative URL, so stored links survive an APP_URL / domain change. */

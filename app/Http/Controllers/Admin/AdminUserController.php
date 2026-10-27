@@ -50,7 +50,7 @@ class AdminUserController extends Controller
         if ($user->role !== 'villager') {
             return redirect()
                 ->route('admin.staff.index')
-                ->with('info', 'Staff accounts are managed through Manage Staff.');
+                ->with('info', 'Akun staf dikelola lewat Kelola Staf.');
         }
 
         return view('admin.users.edit', [
@@ -72,11 +72,10 @@ class AdminUserController extends Controller
             'email' => ['nullable', 'email', 'max:255',
                         Rule::unique('users', 'email')->ignore($user->id)],
         ], [
-            'phone.required_without' => 'Enter a phone number or an email — the villager needs one to log in.',
+            'phone.required_without' => 'Isi no. HP atau email — warga memerlukan salah satunya untuk masuk.',
         ]);
 
         $before   = $user->only(self::TRACKED);
-        $oldPhone = $user->phone;
 
         $user->fill([
             'name'  => $validated['name'],
@@ -90,32 +89,23 @@ class AdminUserController extends Controller
         if (! $changed) {
             return redirect()
                 ->route('admin.users.edit', $user)
-                ->with('success', 'No changes made to ' . $user->name . '.');
+                ->with('success', 'Tidak ada perubahan pada data ' . $user->name . '.');
         }
 
-        $movedTickets = 0;
-        DB::transaction(function () use ($user, $oldPhone, &$movedTickets) {
-            $user->save();
-
-            // Villagers own tickets via user_phone (no user_id on tickets) —
-            // carry their history over so My Reports keeps showing it.
-            if ($user->wasChanged('phone') && filled($oldPhone) && filled($user->phone)) {
-                $movedTickets = Ticket::where('user_phone', $oldPhone)
-                    ->update(['user_phone' => $user->phone]);
-            }
-        });
+        // Tickets and chats belong to the account (user_id), so a phone
+        // change needs nothing else moved
+        $user->save();
 
         AuditLog::log(
             'user.updated',
             $user,
             array_intersect_key($before, array_flip($changed)),
-            $user->only($changed) + ($movedTickets ? ['tickets_relinked' => $movedTickets] : [])
+            $user->only($changed)
         );
 
         return redirect()
             ->route('admin.users.edit', $user)
-            ->with('success', 'Villager updated successfully.' .
-                ($movedTickets ? " {$movedTickets} ticket(s) moved to the new phone number." : ''));
+            ->with('success', 'Data warga berhasil diperbarui.');
     }
 
     public function resetPassword(Request $request, User $user)
@@ -148,29 +138,45 @@ class AdminUserController extends Controller
 
         return redirect()
             ->route('admin.users.edit', $user)
-            ->with('success', "Password for {$user->name} reset successfully. All active sessions ended.");
+            ->with('success', "Kata sandi {$user->name} berhasil diatur ulang. Ia sudah dikeluarkan dari semua perangkat.");
     }
 
-    public function destroy(User $user)
+    /**
+     * Accounts are never hard-deleted — the villager's tickets and chats
+     * stay owned by the account, so reactivating restores everything.
+     */
+    public function deactivate(User $user)
     {
         $this->ensureVillager($user);
 
-        if ($user->id === Auth::id()) {
-            return back()->with('error', 'You cannot delete your own account.');
+        if (! $user->isActive()) {
+            return back()->with('info', "{$user->name} sudah nonaktif.");
         }
 
-        $name = $user->name;
+        $user->setActive(false);
 
-        AuditLog::log('user.deleted', $user, $user->only(['name', 'phone', 'email', 'role']), []);
+        AuditLog::log('user.deactivated', $user,
+            ['active' => true],
+            ['active' => false] + $user->only(['name', 'phone', 'email']));
 
-        // FKs to users are ON DELETE SET NULL; villager tickets are linked
-        // by phone, so they stay (visible to staff) after the account goes.
-        DB::table('sessions')->where('user_id', $user->id)->delete();
-        $user->delete();
+        return back()->with('success', "{$user->name} dinonaktifkan dan dikeluarkan. Ia tidak bisa masuk lagi.");
+    }
 
-        return redirect()
-            ->route('admin.users.index')
-            ->with('success', "{$name} deleted.");
+    public function reactivate(User $user)
+    {
+        $this->ensureVillager($user);
+
+        if ($user->isActive()) {
+            return back()->with('info', "{$user->name} sudah aktif.");
+        }
+
+        $user->setActive(true);
+
+        AuditLog::log('user.reactivated', $user,
+            ['active' => false],
+            ['active' => true] + $user->only(['name', 'phone', 'email']));
+
+        return back()->with('success', "{$user->name} diaktifkan kembali — ia bisa masuk lagi.");
     }
 
     // ── Helpers ──────────────────────────────
@@ -179,7 +185,7 @@ class AdminUserController extends Controller
     private function ensureVillager(User $user): void
     {
         if ($user->role !== 'villager') {
-            abort(403, 'Staff accounts are managed through Manage Staff.');
+            abort(403, 'Akun staf dikelola lewat Kelola Staf.');
         }
     }
 

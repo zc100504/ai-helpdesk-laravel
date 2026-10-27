@@ -1,105 +1,83 @@
-<!DOCTYPE html>
-<html lang="ms">
-<head>
-    @include('layouts.head')
-    <title>Audit Logs | Admin Bantu Desa</title>
-    <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
-</head>
-<body>
-@include('partials.icons')
+@extends('layouts.staff')
 
-<div class="admin-layout">
-    @include('admin.partials.sidebar')
+@section('title', 'Log Aktivitas')
 
-    <main class="admin-main">
-    <div class="admin-content">
+@section('content')
+@php
+    $actionLabels = [
+        'ticket.approved'         => 'Saran AI disetujui',
+        'ticket.overridden'       => 'Saran AI diubah admin',
+        'ticket.resolved'         => 'Laporan diselesaikan',
+        'ticket.sla_updated'      => 'Batas waktu diubah',
+        'ticket.walkin_created'   => 'Laporan langsung dibuat',
+        'ticket.account_linked'   => 'Laporan ditautkan ke akun warga',
+        'ticket.account_unlinked' => 'Tautan akun warga dilepas',
+        'tickets.exported'        => 'Laporan diekspor (CSV)',
+        'staff.created'           => 'Akun staf dibuat',
+        'staff.deleted'           => 'Akun staf dihapus',
+        'staff.updated'           => 'Akun staf diubah',
+        'staff.password_reset'    => 'Kata sandi staf diatur ulang',
+        'staff.deactivated'       => 'Akun staf dinonaktifkan',
+        'staff.reactivated'       => 'Akun staf diaktifkan kembali',
+        'user.updated'            => 'Akun warga diubah',
+        'user.password_reset'     => 'Kata sandi warga diatur ulang',
+        'user.deleted'            => 'Akun warga dihapus',
+        'user.deactivated'        => 'Akun warga dinonaktifkan',
+        'user.reactivated'        => 'Akun warga diaktifkan kembali',
+        'profile.updated'         => 'Profil diubah',
+        'password.changed'        => 'Kata sandi diganti',
+        'password.reset'          => 'Kata sandi diatur ulang (lupa kata sandi)',
+        'knowledge.synced'        => 'Referensi Sari diperbarui',
+        'ml.retrain_started'      => 'Pelatihan ulang AI dimulai',
+        'ml.retrain_auto'         => 'Pelatihan ulang AI otomatis',
+    ];
+    // Stored as the model's class name (AuditLog::log)
+    $targetLabels = [
+        'Ticket'       => 'Laporan',
+        'User'         => 'Akun',
+        'MlPrediction' => 'Saran AI',
+        'Conversation' => 'Percakapan',
+    ];
+@endphp
 
-    {{-- ── Page header ── --}}
-    <div class="page-header">
-        <div>
-            <h1>Audit Logs</h1>
-            <p class="page-subtitle">{{ $logs->total() }} recorded actions</p>
-        </div>
-    </div>
-
-    {{-- ── Audit log table ── --}}
-    <div class="table-card">
-        @if($logs->isEmpty())
-            <div class="empty-state">
-                <div class="empty-icon">📋</div>
-                <h3>No audit log entries yet</h3>
-                <p>Admin actions will appear here as they happen.</p>
-            </div>
-        @else
-            @php
-                $actionLabels = [
-                    'ticket.approved'   => 'Approved Ticket',
-                    'ticket.overridden' => 'Overridden Ticket',
-                    'ticket.resolved'   => 'Resolved Ticket',
-                    'ticket.sla_updated' => 'SLA Deadline Updated',
-                    'tickets.exported'   => 'Exported Tickets (CSV)',
-                    'staff.created'     => 'Created Staff',
-                    'staff.deleted'     => 'Deleted Staff',
-                    'staff.updated'     => 'Updated Staff',
-                    'staff.password_reset'  => 'Staff Password Reset',
-                    'ticket.walkin_created' => 'Walk-in Ticket Created',
-                    'user.updated'          => 'Villager Updated',
-                    'user.password_reset'   => 'Villager Password Reset',
-                    'user.deleted'          => 'Villager Deleted',
-                    'knowledge.synced'  => 'Synced Knowledge Base',
-                    'ml.retrain_started' => 'Started ML Retraining',
-                    'ml.retrain_auto'    => 'Auto ML Retraining',
-                ];
-            @endphp
-            <table class="admin-table">
-                <thead>
-                    <tr>
-                        <th>Time</th>
-                        <th>Admin</th>
-                        <th>Action</th>
-                        <th>Target</th>
-                        <th>IP Address</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($logs as $log)
-                        <tr>
-                            <td data-label="Time">{{ $log->created_at->format('d M Y, H:i') }}</td>
-                            <td data-label="Admin" style="font-weight:600">{{ $log->user->name ?? '—' }}</td>
-                            <td data-label="Action">{{ $actionLabels[$log->action] ?? $log->action }}</td>
-                            <td data-label="Target">
-                                {{ $log->target_type ?? '—' }}{{ $log->target_id ? ' #' . $log->target_id : '' }}
-                            </td>
-                            <td data-label="IP Address" style="color:var(--text-secondary)">{{ $log->ip_address ?? '—' }}</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        @endif
-    </div>
-
-    {{-- ── Pagination ── --}}
-    @if($logs->hasPages())
-        <div class="pagination-bar">
-            @if($logs->onFirstPage())
-                <span class="page-link disabled">‹ Prev</span>
-            @else
-                <a href="{{ $logs->previousPageUrl() }}" class="page-link">‹ Prev</a>
-            @endif
-
-            <span class="page-link dots">Halaman {{ $logs->currentPage() }} daripada {{ $logs->lastPage() }}</span>
-
-            @if($logs->hasMorePages())
-                <a href="{{ $logs->nextPageUrl() }}" class="page-link">Next ›</a>
-            @else
-                <span class="page-link disabled">Next ›</span>
-            @endif
-        </div>
-    @endif
-
-    </div>
-    </main>
+<div class="mb-6">
+    <h1 class="bd-h1">{{ $lang === 'en' ? 'Audit Logs' : 'Log Aktivitas' }}</h1>
+    <p class="bd-subtitle">{{ $logs->total() }} aktivitas tercatat</p>
 </div>
-</body>
-</html>
+
+<div class="bd-card overflow-hidden !p-0">
+    @if ($logs->isEmpty())
+        <div class="px-6 py-14 text-center">
+            <h3 class="font-bold">Belum ada aktivitas tercatat</h3>
+            <p class="mt-1 text-sm text-muted">Setiap tindakan admin dan staf akan muncul di sini.</p>
+        </div>
+    @else
+        <table class="bd-table">
+            <thead>
+                <tr>
+                    <th>Waktu</th>
+                    <th>Oleh</th>
+                    <th>Aktivitas</th>
+                    <th>Data</th>
+                    <th>Alamat IP</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($logs as $log)
+                    <tr>
+                        <td data-label="Waktu" class="whitespace-nowrap text-muted">{{ $log->created_at->copy()->setTimezone('Asia/Makassar')->locale('id')->translatedFormat('d M Y, H:i') }}</td>
+                        <td data-label="Oleh" class="font-semibold">{{ $log->user->name ?? '—' }}</td>
+                        <td data-label="Aktivitas">{{ $actionLabels[$log->action] ?? $log->action }}</td>
+                        <td data-label="Data" class="text-muted">
+                            {{ $log->target_type ? ($targetLabels[$log->target_type] ?? $log->target_type) : '—' }}{{ $log->target_id ? ' #' . $log->target_id : '' }}
+                        </td>
+                        <td data-label="Alamat IP" class="font-mono text-xs text-faint">{{ $log->ip_address ?? '—' }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    @endif
+</div>
+
+@include('partials.staff-pager', ['paginator' => $logs])
+@endsection

@@ -6,11 +6,9 @@ class MyReportsController extends Controller
 {
     public function index()
     {
-        // Match tickets by phone number
-        // since villager may not have email
-        $phone = auth()->user()->phone;
-
-        $tickets = Ticket::where('user_phone', $phone)
+        // Tickets belong to the account (user_id) — a phone/email change
+        // never affects them
+        $tickets = Ticket::where('user_id', auth()->id())
             ->with(['mlPrediction', 'resolvedBy'])
             ->latest()
             ->get();
@@ -23,9 +21,7 @@ class MyReportsController extends Controller
     {
         // Security: villager can only see
         // their own tickets
-        // (an empty phone must never match a phone-less ticket)
-        $phone = auth()->user()->phone;
-        if (!$phone || $ticket->user_phone !== $phone) {
+        if (!$ticket->isOwnedBy(auth()->user())) {
             abort(403);
         }
 

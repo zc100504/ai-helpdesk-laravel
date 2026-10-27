@@ -25,10 +25,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Laravel's built-in `auth` middleware runs before our custom `role`
         // middleware and redirects guests to route('login') by default.
-        // Send admin-area guests to admin.login and everyone else to the
-        // general villager login.
+        // Send staff-area guests (admin + PIC dashboards) to the staff portal
+        // and everyone else to the general villager login.
         $middleware->redirectGuestsTo(function ($request) {
-            return $request->is('admin/*') ? route('admin.login') : route('login');
+            return $request->is('admin/*', 'pic/*') ? route('admin.login') : route('login');
         });
     })
     ->withExceptions(function (Exceptions $exceptions): void {

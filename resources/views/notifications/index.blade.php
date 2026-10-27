@@ -1,111 +1,78 @@
-{{-- Staff notifications (admin / PIC / Kepala Desa sidebar, fixed language).
+{{-- Staff notifications (admin / PIC / Kepala Desa) on layouts/staff.
      Villagers get notifications/villager (NotificationController::index). --}}
+@extends('layouts.staff', ['width' => 'max-w-3xl'])
+
+@section('title', 'Notifikasi')
+
+@section('content')
 @php
-    $role      = auth()->user()->role;
-    $isStaff   = true;
     $hasUnread = $notifications->contains(fn ($n) => ! $n->is_read);
+    // Icon + tint per notification type (instead of Notification::ICONS emoji)
+    $typeIcons = [
+        'ticket.new'       => ['clipboard', 'bg-sage text-brand'],
+        'ticket.escalated' => ['alert-triangle', 'bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400'],
+        'ticket.assigned'  => ['check-circle', 'bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300'],
+        'ticket.resolved'  => ['check-circle', 'bg-sage text-brand'],
+        'ticket.received'  => ['inbox', 'bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300'],
+        'sla.at_risk'      => ['clock', 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300'],
+        'sla.overdue'      => ['alert-octagon', 'bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400'],
+        'ml.retrain'       => ['cpu', 'bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-300'],
+    ];
 @endphp
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    @include('layouts.head')
-    <title>Notifikasi | {{ $role === 'admin' ? 'Admin' : 'PIC' }} Bantu Desa</title>
-    <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
-</head>
-<body>
-@include('partials.icons')
 
-<div class="admin-layout">
-    @if($role === 'admin')
-        @include('admin.partials.sidebar')
-    @else
-        @include('pic.layout')
-    @endif
-    <main class="admin-main">
-    <div class="admin-content" style="max-width: 760px;">
-
-    @if (session('success'))
-        <div class="alert alert-success">
-            <span>✅</span>
-            <span>{{ session('success') }}</span>
-        </div>
-    @endif
-
-    <div class="page-header" style="display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap;">
-        <div>
-            <h1>@if($isStaff) Notifications @else <x-t en="Notifications" id="Notifikasi" /> @endif</h1>
-            <p class="page-subtitle">
-                @if($isStaff)
-                    {{ $notifications->total() }} notifikasi
-                @else
-                    {{ $notifications->total() }} <x-t en="notifications" id="notifikasi" />
-                @endif
-            </p>
-        </div>
-        @if($hasUnread)
-            <form method="POST" action="{{ route('notifications.read-all') }}">
-                @csrf
-                <button type="submit" class="btn btn-secondary">
-                    @if($isStaff) Mark All Read @else <x-t en="Mark All Read" id="Tandai Semua Dibaca" /> @endif
-                </button>
-            </form>
-        @endif
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="bd-h1">{{ $lang === 'en' ? 'Notifications' : 'Notifikasi' }}</h1>
+        <p class="bd-subtitle">{{ $notifications->total() }} notifikasi</p>
     </div>
-
-    @if($notifications->isEmpty())
-        <div class="table-card">
-            <div class="empty-state">
-                <div class="empty-icon">🔔</div>
-                <h3>@if($isStaff) No notifications yet @else <x-t en="No notifications yet" id="Belum ada notifikasi" /> @endif</h3>
-                <p>@if($isStaff) Ticket, SLA and ML updates will appear here. @else <x-t en="Updates about your reports will appear here." id="Kabar terbaru tentang laporan Anda akan muncul di sini." /> @endif</p>
-            </div>
-        </div>
-    @else
-        <div class="notif-list">
-            @foreach($notifications as $notif)
-                {{-- POST marks it read, then redirects to its link --}}
-                <form method="POST" action="{{ route('notifications.read', $notif) }}">
-                    @csrf
-                    <button type="submit"
-                            class="notif-item {{ $notif->is_read ? '' : 'unread' }} {{ in_array($notif->priority, ['urgent', 'high'], true) ? 'priority-' . $notif->priority : '' }}">
-                        <span class="notif-icon" aria-hidden="true">{{ $notif->icon }}</span>
-                        <span class="notif-content">
-                            <span class="notif-title" style="display:block">{{ $notif->display_title }}</span>
-                            <span class="notif-message" style="display:block">{{ $notif->message }}</span>
-                            <span class="notif-time" title="{{ $notif->created_at->setTimezone('Asia/Makassar')->format('d M Y H:i') }} WITA">
-                                {{ $notif->created_at->locale($isStaff ? 'id' : app()->getLocale())->diffForHumans() }}
-                            </span>
-                        </span>
-                        @unless($notif->is_read)
-                            <span class="notif-dot" aria-label="Unread"></span>
-                        @endunless
-                    </button>
-                </form>
-            @endforeach
-        </div>
-
-        @if($notifications->hasPages())
-            <div class="pagination-bar">
-                @if($notifications->onFirstPage())
-                    <span class="page-link disabled">‹ Prev</span>
-                @else
-                    <a href="{{ $notifications->previousPageUrl() }}" class="page-link">‹ Prev</a>
-                @endif
-
-                <span class="page-link dots">{{ $notifications->currentPage() }} / {{ $notifications->lastPage() }}</span>
-
-                @if($notifications->hasMorePages())
-                    <a href="{{ $notifications->nextPageUrl() }}" class="page-link">Next ›</a>
-                @else
-                    <span class="page-link disabled">Next ›</span>
-                @endif
-            </div>
-        @endif
+    @if ($hasUnread)
+        <form method="POST" action="{{ route('notifications.read-all') }}">
+            @csrf
+            <button type="submit" class="bd-btn bd-btn-secondary bd-btn-sm">Tandai Semua Dibaca</button>
+        </form>
     @endif
-
-    </div>
-    </main>
 </div>
-</body>
-</html>
+
+<div class="">
+    @if ($notifications->isEmpty())
+        <div class="bd-card px-6 py-14 text-center">
+            <div class="mx-auto flex size-12 items-center justify-center rounded-2xl bg-sage text-brand">
+                @include('partials.icon', ['name' => 'bell', 'size' => 22, 'stroke' => 1.9])
+            </div>
+            <h3 class="mt-4 font-bold">Belum ada notifikasi</h3>
+            <p class="mt-1 text-sm text-muted">Kabar tentang laporan, batas waktu, dan AI akan muncul di sini.</p>
+        </div>
+    @else
+        <ul class="bd-card divide-y divide-line-soft overflow-hidden !p-0">
+            @foreach ($notifications as $notif)
+                @php $urgent = in_array($notif->priority, ['urgent', 'high'], true); @endphp
+                <li>
+                    {{-- POST marks it read, then redirects to its link --}}
+                    <form method="POST" action="{{ route('notifications.read', $notif) }}">
+                        @csrf
+                        <button type="submit"
+                                class="flex w-full cursor-pointer items-start gap-3.5 px-5 py-4 text-left transition-colors hover:bg-page focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#2A6B4B] {{ $notif->is_read ? '' : 'bg-sage/40' }} {{ $urgent ? 'border-l-4 border-l-red-400' : '' }}">
+                            @php [$iconName, $iconTone] = $typeIcons[$notif->type] ?? ['bell', 'bg-hover text-muted']; @endphp
+                            <span class="flex size-9 shrink-0 items-center justify-center rounded-full {{ $iconTone }}">
+                                @include('partials.icon', ['name' => $iconName, 'size' => 17])
+                            </span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block text-sm {{ $notif->is_read ? 'font-semibold' : 'font-bold' }}">{{ $notif->display_title }}</span>
+                                <span class="mt-0.5 block text-[13px] leading-relaxed break-words text-muted">{{ $notif->message }}</span>
+                                <span class="mt-1 block text-xs text-faint" title="{{ $notif->created_at->copy()->setTimezone('Asia/Makassar')->format('d M Y H:i') }} WITA">
+                                    {{ $notif->created_at->locale('id')->diffForHumans() }}
+                                </span>
+                            </span>
+                            @unless ($notif->is_read)
+                                <span class="mt-1.5 size-2 shrink-0 rounded-full bg-[#1A4731]" aria-label="Belum dibaca"></span>
+                            @endunless
+                        </button>
+                    </form>
+                </li>
+            @endforeach
+        </ul>
+
+        @include('partials.staff-pager', ['paginator' => $notifications])
+    @endif
+</div>
+@endsection

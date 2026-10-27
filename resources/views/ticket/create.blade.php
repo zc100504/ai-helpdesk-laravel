@@ -36,6 +36,14 @@
     $locale = app()->getLocale();
     $user   = auth()->user();
 
+    // Back link returns to where the form was opened: its own chat, or
+    // My Reports for a manual report ([url, en, id] like layouts/villager)
+    $back = match (true) {
+        (bool) $conversationId      => [route('chat.open', $conversationId), 'Back to chat', 'Kembali ke chat'],
+        $user?->role === 'villager' => [route('my.reports'), 'Back to My Reports', 'Kembali ke Laporan Saya'],
+        default                     => [route('chat.index'), 'Back to chat', 'Kembali ke chat'],
+    };
+
     // EN/ID sliding pill — same component as home/login/chat
     $pill     = 'group/lang relative grid grid-cols-2 rounded-full border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 p-0.5';
     $pillKnob = 'pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-[#1A4731] transition-all duration-200 group-has-[.lang-id.active]/lang:translate-x-full';
@@ -57,11 +65,12 @@
 
     {{-- Top bar --}}
     <header class="sticky top-0 z-10 border-b border-gray-200/70 dark:border-white/10 bg-[#F7F5F0]/90 dark:bg-[#0F1512]/90 backdrop-blur">
-        <div class="mx-auto flex h-14 max-w-2xl items-center justify-between gap-3 px-4">
+        {{-- Full-width header like layouts/villager; the form below stays narrow --}}
+        <div class="flex h-14 items-center justify-between gap-3 px-4 sm:px-6">
             {{-- Same back link as auth/login + auth/register --}}
-            <a href="{{ route('chat.index') }}" class="-ml-1 inline-flex items-center gap-1 rounded-lg px-1 py-3 text-xs text-gray-400 dark:text-[#6F8277] transition-colors hover:text-gray-700 dark:hover:text-[#E6ECE8] {{ $focus }}">
+            <a href="{{ $back[0] }}" class="-ml-1 inline-flex items-center gap-1 rounded-lg px-1 py-3 text-xs text-gray-400 dark:text-[#6F8277] transition-colors hover:text-gray-700 dark:hover:text-[#E6ECE8] {{ $focus }}">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
-                <x-t en="Back to chat" id="Kembali ke chat" />
+                <x-t :en="$back[1]" :id="$back[2]" />
             </a>
             <div role="group" aria-label="Language selector" class="{{ $pill }}">
                 <span class="{{ $pillKnob }}" aria-hidden="true"></span>
@@ -91,12 +100,32 @@
 
         <form id="ticketForm" method="POST" action="{{ route('ticket.store') }}" novalidate class="space-y-5">
             @csrf
+            {{-- The chat this form was opened from (none for a manual report) --}}
+            @if ($conversationId)
+                <input type="hidden" name="conversation_id" value="{{ $conversationId }}">
+            @endif
 
             {{-- ── Your report ── --}}
             <section class="rounded-2xl border border-gray-200/80 dark:border-white/10 bg-white dark:bg-[#161E1A] p-5 shadow-[0_1px_2px_rgba(15,26,18,0.04)] sm:p-7">
-                <div class="mb-5 flex items-center gap-2.5">
-                    <span class="flex size-7 items-center justify-center rounded-full bg-[#E8F0EA] dark:bg-[#1E3428] text-xs font-bold text-[#1A4731] dark:text-[#8FD3AC]">1</span>
-                    <x-t tag="h2" class="text-base font-bold" en="Your report" id="Laporan Anda" />
+                <div class="mb-5">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <span class="flex size-7 items-center justify-center rounded-full bg-[#E8F0EA] dark:bg-[#1E3428] text-xs font-bold text-[#1A4731] dark:text-[#8FD3AC]">1</span>
+                        <x-t tag="h2" class="text-base font-bold" en="Your report" id="Laporan Anda" />
+                        @if ($aiSummary)
+                            <span class="inline-flex items-center gap-1 rounded-full bg-[#E8F0EA] dark:bg-[#1E3428] px-2 py-0.5 text-[11px] font-semibold text-[#1A4731] dark:text-[#8FD3AC]">
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z"/></svg>
+                                <x-t en="AI summary" id="Ringkasan AI" />
+                            </span>
+                        @endif
+                    </div>
+                    {{-- Subject + details both come from /summarise, so the AI note covers the whole card --}}
+                    @if ($aiSummary && $aiSubject)
+                        <x-t tag="p" class="mt-2 {{ $hint }}" en="Sari filled in the subject and details from your conversation. Check them, and edit or add details if needed."
+                             id="Sari sudah mengisi judul dan detail dari percakapan Anda. Periksa, lalu ubah atau tambahkan detail bila perlu." />
+                    @elseif ($aiSummary)
+                        <x-t tag="p" class="mt-2 {{ $hint }}" en="Sari summarised your conversation in the details. Check it, and edit or add details if needed."
+                             id="Sari sudah meringkas percakapan Anda di detail laporan. Periksa, lalu ubah atau tambahkan detail bila perlu." />
+                    @endif
                 </div>
 
                 <div class="space-y-5">
@@ -110,18 +139,9 @@
                     </div>
 
                     <div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <label for="description" class="{{ $label }}"><x-t en="Details" id="Detail laporan" /> <span class="text-red-500">*</span></label>
-                            @if ($aiSummary)
-                                <span class="inline-flex items-center gap-1 rounded-full bg-[#E8F0EA] dark:bg-[#1E3428] px-2 py-0.5 text-[11px] font-semibold text-[#1A4731] dark:text-[#8FD3AC]">
-                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z"/></svg>
-                                    <x-t en="AI summary" id="Ringkasan AI" />
-                                </span>
-                            @endif
-                        </div>
+                        <label for="description" class="{{ $label }}"><x-t en="Details" id="Detail laporan" /> <span class="text-red-500">*</span></label>
+                        {{-- With an AI summary the note sits in the card header instead --}}
                         @if ($aiSummary)
-                            <x-t tag="p" class="{{ $hint }}" en="Sari summarised your conversation. Check it, and edit or add details if needed."
-                                 id="Sari sudah meringkas percakapan Anda. Periksa, lalu ubah atau tambahkan detail bila perlu." />
                         @elseif ($fromChat)
                             <x-t tag="p" class="{{ $hint }}" en="Filled in from your chat with Sari. Edit it if needed."
                                  id="Diisi dari percakapan Anda dengan Sari. Ubah bila perlu." />
@@ -173,16 +193,11 @@
                         </div>
                     </div>
 
-                    {{-- Tickets link to a villager by phone (user_phone), not by account --}}
+                    {{-- The report belongs to the account (user_id); these are contact details only --}}
                     <div class="flex gap-2.5 rounded-xl bg-[#F7F5F0] dark:bg-[#0F1512] px-4 py-3 text-[12.5px] leading-relaxed text-[#4A5E50] dark:text-[#9AAEA1]">
                         <svg class="mt-0.5 shrink-0 text-[#2A6B4B] dark:text-[#8FD3AC]" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-                        @auth
-                            <x-t en="Use the phone number on your account so this report appears in My Reports."
-                                 id="Gunakan nomor HP akun Anda agar laporan ini muncul di Laporan Saya." />
-                        @else
-                            <x-t en="Village staff may call you about this report. Register later with the same number to track it in My Reports."
-                                 id="Petugas desa mungkin menghubungi Anda soal laporan ini. Daftar nanti dengan nomor yang sama untuk memantaunya di Laporan Saya." />
-                        @endauth
+                        <x-t en="Village staff will contact you here about this report. It's saved to your account, so you can follow it in My Reports."
+                             id="Petugas desa akan menghubungi Anda di sini soal laporan ini. Laporan tersimpan di akun Anda, jadi bisa dipantau di Laporan Saya." />
                     </div>
                 </div>
             </section>

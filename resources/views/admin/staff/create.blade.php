@@ -1,108 +1,70 @@
-<!DOCTYPE html>
-<html lang="ms">
-<head>
-    @include('layouts.head')
-    <title>Add Staff Account | Admin Bantu Desa</title>
-    <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
-</head>
-<body>
-@include('partials.icons')
+@extends('layouts.staff', ['width' => 'max-w-xl', 'back' => [route('admin.staff.index'), 'Kelola Staf']])
 
-<div class="admin-layout">
-    @include('admin.partials.sidebar')
+@section('title', 'Tambah Akun Staf')
 
-    <main class="admin-main">
-    <div class="admin-content">
+@section('content')
+<h1 class="bd-h1 mb-6">{{ $lang === 'en' ? 'Add Staff Account' : 'Tambah Akun Staf' }}</h1>
 
-    {{-- ── Back button ── --}}
-    <a href="{{ route('admin.staff.index') }}" class="back-link">← Staff Management</a>
+<form method="POST" action="{{ route('admin.staff.store') }}" class="bd-card space-y-5">
+    @csrf
 
-    <div class="page-header">
-        <h1>Add Staff Account</h1>
+    <div>
+        <label class="bd-label" for="name">Nama Lengkap</label>
+        <input type="text" id="name" name="name" required class="bd-input @error('name') is-invalid @enderror" value="{{ old('name') }}">
+        @error('name') <p class="bd-error">{{ $message }}</p> @enderror
     </div>
 
-    <div class="detail-card" style="max-width: 560px;">
-        <form method="POST" action="{{ route('admin.staff.store') }}">
-            @csrf
-
-            <div class="form-group">
-                <label class="form-label" for="name">Full Name</label>
-                <input type="text" id="name" name="name"
-                       class="form-input {{ $errors->has('name') ? 'has-error' : '' }}"
-                       value="{{ old('name') }}" required>
-                @error('name') <div class="field-error">{{ $message }}</div> @enderror
-            </div>
-
-            <div class="form-group">
-                <label class="form-label" for="phone">Phone Number</label>
-                <div class="field-hint">This will be the login credential.</div>
-                <input type="tel" id="phone" name="phone"
-                       class="form-input {{ $errors->has('phone') ? 'has-error' : '' }}"
-                       placeholder="08xxxxxxxxxx" value="{{ old('phone') }}" required>
-                @error('phone') <div class="field-error">{{ $message }}</div> @enderror
-            </div>
-
-            <div class="form-group">
-                <label class="form-label" for="email">Email</label>
-                <div class="field-hint">Optional.</div>
-                <input type="email" id="email" name="email"
-                       class="form-input {{ $errors->has('email') ? 'has-error' : '' }}"
-                       value="{{ old('email') }}">
-                @error('email') <div class="field-error">{{ $message }}</div> @enderror
-            </div>
-
-            <div class="form-group">
-                <label class="form-label" for="department">Department</label>
-                <select name="department" id="department"
-                        class="form-select {{ $errors->has('department') ? 'has-error' : '' }}" required>
-                    <option value="">Select department...</option>
-                    @foreach($departments as $dept)
-                        <option value="{{ $dept }}" {{ old('department') === $dept ? 'selected' : '' }}>
-                            {{ $dept }}
-                        </option>
-                    @endforeach
-                </select>
-                @error('department') <div class="field-error">{{ $message }}</div> @enderror
-            </div>
-
-            <div class="form-group">
-                <label class="form-label" for="role">Role</label>
-                <select name="role" id="role"
-                        class="form-select {{ $errors->has('role') ? 'has-error' : '' }}" required>
-                    <option value="pic" {{ old('role') === 'pic' ? 'selected' : '' }}>PIC Staff</option>
-                    <option value="kepala_desa" {{ old('role') === 'kepala_desa' ? 'selected' : '' }}>Kepala Desa</option>
-                </select>
-                <p class="field-hint" style="margin-top:8px;margin-bottom:0">
-                    Kepala Desa receives all Darurat escalations.
-                    PIC Staff see tickets from their department.
-                </p>
-                @error('role') <div class="field-error">{{ $message }}</div> @enderror
-            </div>
-
-            <div class="form-group">
-                <label class="form-label" for="password">Password</label>
-                <input type="password" id="password" name="password"
-                       class="form-input {{ $errors->has('password') ? 'has-error' : '' }}"
-                       autocomplete="new-password" required>
-                @error('password') <div class="field-error">{{ $message }}</div> @enderror
-            </div>
-
-            <div class="form-group">
-                <label class="form-label" for="password_confirmation">Confirm Password</label>
-                <input type="password" id="password_confirmation" name="password_confirmation"
-                       class="form-input" autocomplete="new-password" required>
-            </div>
-
-            <div style="display:flex; align-items:center; gap:14px; margin-top:24px;">
-                <button type="submit" class="btn btn-primary">Create Account</button>
-                <a href="{{ route('admin.staff.index') }}" style="font-size:13px; font-weight:700; color:var(--text-secondary); text-decoration:none;">Cancel</a>
-            </div>
-        </form>
+    <div>
+        <label class="bd-label" for="email">Email</label>
+        <p class="bd-hint">Dipakai untuk masuk ke portal admin.</p>
+        <input type="email" id="email" name="email" required class="bd-input @error('email') is-invalid @enderror" value="{{ old('email') }}">
+        @error('email') <p class="bd-error">{{ $message }}</p> @enderror
     </div>
 
+    <div>
+        <label class="bd-label" for="phone">No. HP</label>
+        <p class="bd-hint">Untuk menghubungi staf ini.</p>
+        <input type="tel" id="phone" name="phone" required placeholder="08xxxxxxxxxx" class="bd-input @error('phone') is-invalid @enderror" value="{{ old('phone') }}">
+        @error('phone') <p class="bd-error">{{ $message }}</p> @enderror
     </div>
-    </main>
-</div>
-</body>
-</html>
+
+    <div class="grid gap-5 sm:grid-cols-2">
+        <div>
+            <label class="bd-label" for="department">Bagian</label>
+            <select name="department" id="department" required class="bd-input @error('department') is-invalid @enderror">
+                <option value="">Pilih bagian...</option>
+                @foreach ($departments as $dept)
+                    <option value="{{ $dept }}" @selected(old('department') === $dept)>{{ $dept }}</option>
+                @endforeach
+            </select>
+            @error('department') <p class="bd-error">{{ $message }}</p> @enderror
+        </div>
+        <div>
+            <label class="bd-label" for="role">Peran</label>
+            <select name="role" id="role" required class="bd-input @error('role') is-invalid @enderror">
+                <option value="pic" @selected(old('role') === 'pic')>Staf PIC</option>
+                <option value="kepala_desa" @selected(old('role') === 'kepala_desa')>Kepala Desa</option>
+            </select>
+            @error('role') <p class="bd-error">{{ $message }}</p> @enderror
+        </div>
+    </div>
+    <p class="bd-hint -mt-2">Kepala Desa menerima semua laporan Darurat. Staf PIC melihat laporan untuk bagiannya.</p>
+
+    <div class="grid gap-5 border-t border-line-soft pt-5 sm:grid-cols-2">
+        <div>
+            <label class="bd-label" for="password">Kata Sandi</label>
+            <input type="password" id="password" name="password" required autocomplete="new-password" class="bd-input @error('password') is-invalid @enderror">
+            @error('password') <p class="bd-error">{{ $message }}</p> @enderror
+        </div>
+        <div>
+            <label class="bd-label" for="password_confirmation">Ulangi Kata Sandi</label>
+            <input type="password" id="password_confirmation" name="password_confirmation" required autocomplete="new-password" class="bd-input">
+        </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3 pt-1">
+        <button type="submit" class="bd-btn bd-btn-primary">Buat Akun</button>
+        <a href="{{ route('admin.staff.index') }}" class="bd-btn bd-btn-ghost">Batal</a>
+    </div>
+</form>
+@endsection

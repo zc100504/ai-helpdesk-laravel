@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\MlPrediction;
 use App\Models\Ticket;
+use App\Models\User;
 use App\Services\NotificationService;
 use App\Services\SlaService;
 use Illuminate\Http\Request;
@@ -27,20 +28,42 @@ class AdminCreateTicketController extends Controller
         ]);
     }
 
+    /**
+     * Walk-in form: is there a villager account with this phone? The admin
+     * sees the name and confirms it's the person at the counter before the
+     * ticket is linked (store() looks the account up again itself).
+     */
+    public function lookupVillager(Request $request)
+    {
+        $villager = self::villagerByPhone((string) $request->query('phone', ''));
+
+        return response()->json($villager
+            ? ['found' => true, 'name' => $villager->name]
+            : ['found' => false]);
+    }
+
     public function store(Request $request)
     {
         $validated = $request->validate([
             'villager_name'     => 'required|string|max:255',
             'villager_phone'    => 'nullable|string|max:20',
+            'link_account'      => 'nullable|boolean',
             'subject'           => 'required|string|max:255',
             'description'       => 'required|string|min:10',
             'priority_override' => 'nullable|in:darurat,tinggi,sedang,rendah',
         ]);
 
+        // Linked only when the admin confirmed the account the lookup showed.
+        // Otherwise it stays unlinked until the villager registers with this
+        // phone (Ticket::claimByPhone) or an admin links it on the ticket page.
+        $villager = $request->boolean('link_account')
+            ? self::villagerByPhone($validated['villager_phone'] ?? '')
+            : null;
+
         $ticket = Ticket::create([
+            'user_id'          => $villager?->id,
             'user_name'        => $validated['villager_name'],
-            // Villager owns a ticket via user_phone (My Reports matches it
-            // against their account phone), so store it exactly as typed
+            // Contact number for staff — ownership is user_id above
             'user_phone'       => $validated['villager_phone'] ?? null,
             'subject'          => $validated['subject'],
             'description'      => $validated['description'],
@@ -94,6 +117,7 @@ class AdminCreateTicketController extends Controller
             [],
             [
                 'villager_name'     => $validated['villager_name'],
+                'linked_user_id'    => $villager?->id,
                 'created_by'        => Auth::user()->name,
                 'ml_category'       => $mlResult['predicted_category'] ?? 'unavailable',
                 'priority_override' => $validated['priority_override'] ?? null,
@@ -103,8 +127,19 @@ class AdminCreateTicketController extends Controller
         return redirect()
             ->route('admin.tickets.show', $ticket)
             ->with('success', $mlResult
-                ? 'Walk-in ticket created and ML triage completed. Please review and approve.'
-                : 'Walk-in ticket created, but the ML service was unavailable — '
-                    . 'please set the category, priority and PIC with Override.');
+                ? 'Laporan langsung dibuat dan sudah diisi saran AI. Silakan tinjau dan setujui.'
+                : 'Laporan langsung dibuat, tetapi layanan AI sedang tidak tersedia — '
+                    . 'silakan isi kategori, prioritas, dan bagian lewat Simpan Perubahan Saran.');
+    }
+
+    /** Villager account whose login phone is exactly this number (null if none / blank). */
+    public static function villagerByPhone(string $phone): ?User
+    {
+        $phone = trim($phone);
+        if ($phone === '') {
+            return null;
+        }
+
+        return User::where('role', 'villager')->where('phone', $phone)->first();
     }
 }

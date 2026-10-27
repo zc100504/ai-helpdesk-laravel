@@ -3,15 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
-use App\Models\Ticket;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
  * Villager's own profile (chat sidebar → account menu → Profil).
- * Mirrors Admin\AdminUserController::update — phone OR email, and a phone
- * change carries the villager's tickets (user_phone) over to the new number.
+ * Mirrors Admin\AdminUserController::update — phone OR email. Tickets and
+ * chats are owned by user_id, so a phone change doesn't touch them.
  */
 class ProfileController extends Controller
 {
@@ -52,8 +50,7 @@ class ProfileController extends Controller
             'current_password.current_password' => $t('Current password is incorrect.', 'Kata sandi saat ini salah.'),
         ]);
 
-        $before   = $user->only(self::TRACKED);
-        $oldPhone = $user->phone;
+        $before = $user->only(self::TRACKED);
 
         $user->fill([
             'name'  => $validated['name'],
@@ -69,28 +66,20 @@ class ProfileController extends Controller
                 ->with('status', ['en' => 'No changes to save.', 'id' => 'Tidak ada perubahan.']);
         }
 
-        $movedTickets = 0;
-        DB::transaction(function () use ($user, $oldPhone, &$movedTickets) {
-            $user->save();
-
-            // Villagers own tickets via user_phone (no user_id on tickets) —
-            // carry their history over so My Reports keeps showing it.
-            if ($user->wasChanged('phone') && filled($oldPhone) && filled($user->phone)) {
-                $movedTickets = Ticket::where('user_phone', $oldPhone)
-                    ->update(['user_phone' => $user->phone]);
-            }
-        });
+        // Tickets and chats belong to the account (user_id), so a phone
+        // change needs nothing else moved
+        $user->save();
 
         AuditLog::log(
             'profile.updated',
             $user,
             array_intersect_key($before, array_flip($changed)),
-            $user->only($changed) + ($movedTickets ? ['tickets_relinked' => $movedTickets] : [])
+            $user->only($changed)
         );
 
         return redirect()->route('profile.edit')->with('status', [
-            'en' => 'Profile saved.' . ($movedTickets ? " {$movedTickets} report(s) moved to your new number." : ''),
-            'id' => 'Profil disimpan.' . ($movedTickets ? " {$movedTickets} laporan dipindahkan ke nomor baru Anda." : ''),
+            'en' => 'Profile saved.',
+            'id' => 'Profil disimpan.',
         ]);
     }
 }

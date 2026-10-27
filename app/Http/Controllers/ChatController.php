@@ -25,28 +25,35 @@ class ChatController extends Controller
 
         $conversation = Conversation::firstOrCreate(
             ['session_id' => $sessionId],
-            ['status' => 'active']
+            ['status' => 'active', 'user_id' => auth()->id()]
         );
 
         $messages = $conversation->messages()->orderBy('created_at')->get();
         $history  = $this->history((string) $sessionId);
 
-        return view('chat.index', compact('messages', 'sessionId', 'history'));
+        $conversationId = $conversation->id; // ticket links carry it (?chat=)
+        // Sari suggested a report → the chat takes no more messages (send() enforces it)
+        $chatFrozen = $conversation->status === 'escalated';
+
+        return view('chat.index', compact('messages', 'sessionId', 'history', 'conversationId', 'chatFrozen'));
     }
 
     /**
-     * Sidebar chat history for this browser session, grouped for display.
-     * Conversations have no user_id, so "history" = the session ids this
-     * browser has used (stored in session 'chat_history' by reset/open).
-     * It clears when the session ends (logout / expiry).
+     * Sidebar chat history, grouped for display. Signed in: the account's
+     * chats (any device, latest 50). Guest: the unclaimed chats this browser
+     * session has used (session 'chat_history', kept by reset/open) — they
+     * clear when the session ends, or move to the account on sign-in.
      *
      * @return array<string, array<int, array{id:int, title:string, active:bool}>>
      */
     private function history(string $currentSessionId): array
     {
-        $ids = collect(session('chat_history', []))->push($currentSessionId)->unique()->values();
+        $query = auth()->check()
+            ? Conversation::where('user_id', auth()->id())
+            : Conversation::whereIn('session_id', Conversation::sessionIds())->whereNull('user_id');
 
-        $conversations = Conversation::whereIn('session_id', $ids)
+        $conversations = $query
+            ->whereHas('messages', fn ($q) => $q->where('role', 'user'))
             ->select('conversations.*')
             ->addSelect([
                 'first_message' => Message::select('content')
@@ -57,9 +64,9 @@ class ChatController extends Controller
                 'last_at' => Message::selectRaw('max(created_at)')
                     ->whereColumn('conversation_id', 'conversations.id'),
             ])
-            ->get()
-            ->filter(fn ($c) => $c->first_message !== null)
-            ->sortByDesc('last_at');
+            ->orderByDesc('last_at')
+            ->limit(50)
+            ->get();
 
         $groups = ['today' => [], 'week' => [], 'older' => []];
         foreach ($conversations as $c) {
@@ -75,15 +82,12 @@ class ChatController extends Controller
         return $groups;
     }
 
-    /** Re-open a past conversation — only one this browser session owns. */
+    /** Re-open a past conversation — the account's, or this session's guest chat. */
     public function open(Conversation $conversation)
     {
-        $current = (string) session('chat_session_id');
-        $history = session('chat_history', []);
+        abort_unless($conversation->isAccessible(), 404);
 
-        abort_unless(in_array($conversation->session_id, $history, true) || $conversation->session_id === $current, 404);
-
-        $this->remember($current);
+        $this->remember((string) session('chat_session_id'));
         session()->put('chat_session_id', $conversation->session_id);
 
         return redirect()->route('chat.index');
@@ -117,11 +121,19 @@ class ChatController extends Controller
             return response()->json(['error' => 'Invalid message'], 422);
         }
 
-        $sessionId    = session()->get('chat_session_id', Str::uuid());
+        $sessionId = session()->get('chat_session_id', Str::uuid());
+        session()->put('chat_session_id', $sessionId); // lost session → keep one chat, not one per message
+
         $conversation = Conversation::firstOrCreate(
             ['session_id' => $sessionId],
-            ['status' => 'active']
+            ['status' => 'active', 'user_id' => auth()->id()]
         );
+
+        // Sari already suggested a report for this chat — it's closed for new
+        // messages (the page freezes the input; this covers other tabs)
+        if ($conversation->status === 'escalated') {
+            return response()->json(['error' => 'chat_frozen', 'frozen' => true], 409);
+        }
 
         // Count consecutive low-confidence assistant messages from the END backwards.
         // Stop as soon as a high-confidence message (>= 0.65) is encountered —

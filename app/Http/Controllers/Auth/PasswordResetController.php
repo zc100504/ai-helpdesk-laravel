@@ -50,7 +50,8 @@ class PasswordResetController extends Controller
             . 'you will receive reset instructions.';
 
         // Same field detection as AuthController::login
-        $user = User::where($isEmail ? 'email' : 'phone', $identifier)->first();
+        // Deactivated accounts get the same generic answer as unknown ones
+        $user = User::active()->where($isEmail ? 'email' : 'phone', $identifier)->first();
 
         if (! $user) {
             return back()->with('success', $generic);
@@ -164,7 +165,8 @@ class PasswordResetController extends Controller
             ]);
         }
 
-        $user = User::where($record->type === 'email' ? 'email' : 'phone', $identifier)
+        $user = User::active()
+            ->where($record->type === 'email' ? 'email' : 'phone', $identifier)
             ->first();
 
         if (! $user) {

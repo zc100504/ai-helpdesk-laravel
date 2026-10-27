@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminCreateTicketController;
+use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminMlController;
 use App\Http\Controllers\Admin\AdminTicketController;
+use App\Http\Controllers\Admin\TicketAccountController;
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
@@ -30,14 +32,18 @@ Route::post('/language/{lang}', [LanguageController::class, 'switch'])
     ->name('language.switch')
     ->middleware('throttle:30,1');
 
-// Chatbot — accessible without login; login is only needed to track tickets.
+// Chatbot — accessible without login (guest chats are session-only and move
+// to the account on sign-in). Sending a report needs a villager account:
+// guests are sent to /login and come back to the form (redirect()->intended).
 Route::get('/chat', [ChatController::class, 'index'])->name('chat.index');
 Route::post('/chat/send', [ChatController::class, 'send'])->name('chat.send')->middleware('throttle:30,1');
 Route::get('/chat/reset', [ChatController::class, 'reset'])->name('chat.reset');
 Route::get('/chat/c/{conversation}', [ChatController::class, 'open'])->name('chat.open');
 
-Route::get('/ticket/create', [TicketController::class, 'create'])->name('ticket.create');
-Route::post('/ticket/store', [TicketController::class, 'store'])->name('ticket.store')->middleware('throttle:10,1');
+Route::middleware(['auth', 'role:villager'])->group(function () {
+    Route::get('/ticket/create', [TicketController::class, 'create'])->name('ticket.create');
+    Route::post('/ticket/store', [TicketController::class, 'store'])->name('ticket.store')->middleware('throttle:10,1');
+});
 
 // Villager auth (public)
 Route::middleware('guest')->group(function () {
@@ -81,26 +87,35 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/login', [AdminAuthController::class, 'login'])->name('login.attempt')->middleware('throttle:5,1');
     });
 
+    // Staff portal logout — admin, PIC and Kepala Desa all return to /admin/login
+    Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout')->middleware('auth');
+
     Route::middleware(['auth', 'role:admin'])->group(function () {
-        Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
 
         Route::get('/tickets', [AdminTicketController::class, 'index'])->name('tickets.index');
+        Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
         // Walk-in tickets — must stay above /tickets/{ticket} or "create-walkin" is taken as a ticket id
         Route::get('/tickets/create-walkin', [AdminCreateTicketController::class, 'create'])->name('tickets.create-walkin');
         Route::post('/tickets/create-walkin', [AdminCreateTicketController::class, 'store'])->name('tickets.store-walkin')->middleware('throttle:10,1');
+        Route::get('/villagers/lookup', [AdminCreateTicketController::class, 'lookupVillager'])->name('villagers.lookup')->middleware('throttle:60,1');
         // CSV export of the filtered dashboard — also above /tickets/{ticket}
         Route::get('/tickets/export', [AdminTicketController::class, 'export'])->name('tickets.export')->middleware('throttle:10,1');
         Route::get('/tickets/{ticket}', [AdminTicketController::class, 'show'])->name('tickets.show');
         Route::post('/tickets/{ticket}/approve', [AdminTicketController::class, 'approve'])->name('tickets.approve');
         Route::post('/tickets/{ticket}/override', [AdminTicketController::class, 'override'])->name('tickets.override');
         Route::put('/tickets/{ticket}/sla', [AdminTicketController::class, 'updateSla'])->name('tickets.update-sla')->middleware('throttle:10,1');
+        // Villager account that owns the ticket (tickets.user_id)
+        Route::post('/tickets/{ticket}/account', [TicketAccountController::class, 'link'])->name('tickets.account.link')->middleware('throttle:10,1');
+        Route::delete('/tickets/{ticket}/account', [TicketAccountController::class, 'unlink'])->name('tickets.account.unlink')->middleware('throttle:10,1');
 
         Route::post('/sync-drive', [AdminTicketController::class, 'syncDrive'])->name('sync.drive')->middleware('throttle:3,60');
 
         Route::get('/staff', [StaffController::class, 'index'])->name('staff.index');
         Route::get('/staff/create', [StaffController::class, 'create'])->name('staff.create');
         Route::post('/staff', [StaffController::class, 'store'])->name('staff.store');
-        Route::delete('/staff/{user}', [StaffController::class, 'destroy'])->name('staff.destroy');
+        // No hard delete — accounts are deactivated (users.deactivated_at)
+        Route::post('/staff/{user}/deactivate', [StaffController::class, 'deactivate'])->name('staff.deactivate');
+        Route::post('/staff/{user}/reactivate', [StaffController::class, 'reactivate'])->name('staff.reactivate');
         Route::get('/staff/{user}/edit', [StaffController::class, 'edit'])->name('staff.edit');
         Route::put('/staff/{user}', [StaffController::class, 'update'])->name('staff.update');
         Route::post('/staff/{user}/reset-password', [StaffController::class, 'resetPassword'])->name('staff.reset-password');
@@ -110,7 +125,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/users/{user}/edit', [AdminUserController::class, 'edit'])->name('users.edit');
         Route::put('/users/{user}', [AdminUserController::class, 'update'])->name('users.update');
         Route::post('/users/{user}/reset-password', [AdminUserController::class, 'resetPassword'])->name('users.reset-password');
-        Route::delete('/users/{user}', [AdminUserController::class, 'destroy'])->name('users.destroy');
+        Route::post('/users/{user}/deactivate', [AdminUserController::class, 'deactivate'])->name('users.deactivate');
+        Route::post('/users/{user}/reactivate', [AdminUserController::class, 'reactivate'])->name('users.reactivate');
 
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit.index');
 

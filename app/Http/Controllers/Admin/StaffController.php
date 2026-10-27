@@ -55,14 +55,15 @@ class StaffController extends Controller
     {
         $validated = $this->validateStaff($request, [
             'phone'    => 'required|string|unique:users',
-            'email'    => 'nullable|email|unique:users',
+            // Required: staff sign in at /admin/login by email only
+            'email'    => 'required|email|unique:users',
             'password' => 'required|min:8|confirmed',
         ]);
 
         $user = User::create([
             'name'       => $validated['name'],
             'phone'      => $validated['phone'],
-            'email'      => $validated['email'] ?? null,
+            'email'      => $validated['email'],
             'department' => $validated['department'],
             'role'       => $validated['role'],
             'password'   => Hash::make($validated['password']),
@@ -78,29 +79,58 @@ class StaffController extends Controller
         return redirect()
             ->route('admin.staff.index')
             ->with('success',
-                   $validated['name'] .
-                   ' account created.');
+                   'Akun ' . $validated['name'] .
+                   ' berhasil dibuat.');
     }
 
-    public function destroy(User $user)
+    /**
+     * Accounts are never hard-deleted — deactivating keeps the ticket,
+     * audit and resolution history attached to the person.
+     */
+    public function deactivate(User $user)
     {
         $this->ensureStaff($user);
 
-        if ($this->isLastKepalaDesa($user)) {
-            return back()->with('error',
-                'Cannot remove the only Kepala Desa — Darurat escalations would have no recipient.');
+        if (! $user->isActive()) {
+            return back()->with('info', "{$user->name} sudah nonaktif.");
         }
 
+        if ($this->isLastKepalaDesa($user)) {
+            return back()->with('error',
+                'Kepala Desa satu-satunya yang aktif tidak bisa dinonaktifkan — laporan Darurat tidak akan punya penerima.');
+        }
+
+        $user->setActive(false);
+
         AuditLog::log(
-            'staff.deleted',
+            'staff.deactivated',
             $user,
-            ['name' => $user->name, 'role' => $user->role, 'department' => $user->department],
-            []
+            ['active' => true],
+            ['active' => false, 'name' => $user->name, 'role' => $user->role, 'department' => $user->department]
         );
 
-        $user->delete();
         return back()->with('success',
-            'Staff account removed.');
+            "{$user->name} dinonaktifkan dan dikeluarkan. Ia tidak bisa masuk lagi dan tidak menerima notifikasi.");
+    }
+
+    public function reactivate(User $user)
+    {
+        $this->ensureStaff($user);
+
+        if ($user->isActive()) {
+            return back()->with('info', "{$user->name} sudah aktif.");
+        }
+
+        $user->setActive(true);
+
+        AuditLog::log(
+            'staff.reactivated',
+            $user,
+            ['active' => false],
+            ['active' => true, 'name' => $user->name, 'role' => $user->role, 'department' => $user->department]
+        );
+
+        return back()->with('success', "{$user->name} diaktifkan kembali — ia bisa masuk lagi.");
     }
 
     public function edit(User $user)
@@ -120,12 +150,12 @@ class StaffController extends Controller
 
         $validated = $this->validateStaff($request, [
             'phone'    => ['required', 'string', Rule::unique('users', 'phone')->ignore($user->id)],
-            'email'    => ['nullable', 'email', Rule::unique('users', 'email')->ignore($user->id)],
+            'email'    => ['required', 'email', Rule::unique('users', 'email')->ignore($user->id)],
             'password' => 'nullable|string|min:8|confirmed',
         ], function (Validator $validator) use ($request, $user) {
             if ($request->input('role') !== 'kepala_desa' && $this->isLastKepalaDesa($user)) {
                 $validator->errors()->add('role',
-                    'This is the only Kepala Desa — add another before changing this role.');
+                    'Ini satu-satunya Kepala Desa — tambahkan Kepala Desa lain sebelum mengubah peran ini.');
             }
         });
 
@@ -135,7 +165,7 @@ class StaffController extends Controller
         $user->fill([
             'name'       => $validated['name'],
             'phone'      => $validated['phone'],
-            'email'      => $validated['email'] ?? null,
+            'email'      => $validated['email'],
             'department' => $validated['department'],
             'role'       => $validated['role'],
         ]);
@@ -152,7 +182,7 @@ class StaffController extends Controller
         if (!$changedFields && !$passwordChanged) {
             return redirect()
                 ->route('admin.staff.index')
-                ->with('success', 'No changes made to ' . $user->name . '.');
+                ->with('success', 'Tidak ada perubahan pada data ' . $user->name . '.');
         }
 
         $user->save();
@@ -175,16 +205,16 @@ class StaffController extends Controller
         return redirect()
             ->route('admin.staff.index')
             ->with('success',
-                $user->name . ' updated.' .
+                'Data ' . $user->name . ' diperbarui.' .
                 ($departmentChanged
-                    ? " Now in {$user->department} — their ticket queue has changed."
+                    ? " Sekarang di {$user->department} — daftar laporannya ikut berubah."
                     : '') .
-                ($passwordChanged ? ' Password changed; they have been signed out.' : ''));
+                ($passwordChanged ? ' Kata sandi diganti; ia sudah dikeluarkan.' : ''));
     }
 
     /**
-     * Admin-set password, e.g. for phone-only accounts that can't use the
-     * email-based forgot password flow. Separate error bag so its errors
+     * Admin-set password, e.g. when the staff member can't reach their
+     * email for the forgot password flow. Separate error bag so its errors
      * don't show on the main edit form's password field.
      */
     public function resetPassword(Request $request, User $user)
@@ -211,8 +241,8 @@ class StaffController extends Controller
         );
 
         return back()->with('success',
-            "Password for {$user->name} has been reset successfully. "
-            . 'They have been signed out of all devices.');
+            "Kata sandi {$user->name} berhasil diatur ulang. "
+            . 'Ia sudah dikeluarkan dari semua perangkat.');
     }
 
     // ── Helpers ──────────────────────────────
@@ -236,8 +266,8 @@ class StaffController extends Controller
             $isKepalaDept = $request->input('department') === self::KEPALA_DEPARTMENT;
             if ($isKepalaRole !== $isKepalaDept) {
                 $validator->errors()->add('department', $isKepalaRole
-                    ? 'Kepala Desa accounts must be in the Kepala Desa department.'
-                    : 'Only the Kepala Desa role can be in the Kepala Desa department.');
+                    ? 'Akun Kepala Desa harus berada di bagian Kepala Desa.'
+                    : 'Hanya peran Kepala Desa yang boleh berada di bagian Kepala Desa.');
             }
             if ($extra) {
                 $extra($validator);
@@ -251,14 +281,16 @@ class StaffController extends Controller
     private function ensureStaff(User $user): void
     {
         if (!in_array($user->role, self::ROLES, true)) {
-            abort(403, 'This account is not a staff account.');
+            abort(403, 'Akun ini bukan akun staf.');
         }
     }
 
+    /** The only ACTIVE Kepala Desa — Darurat escalations need one. */
     private function isLastKepalaDesa(User $user): bool
     {
         return $user->role === 'kepala_desa'
-            && User::where('role', 'kepala_desa')->count() <= 1;
+            && $user->isActive()
+            && User::active()->where('role', 'kepala_desa')->count() <= 1;
     }
 
     private function openCount(): int

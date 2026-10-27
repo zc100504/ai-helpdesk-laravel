@@ -83,7 +83,7 @@
                         <div>
                             <label for="email" class="mb-1.5 block text-[13px] font-medium text-gray-700">Email</label>
                             <input type="email" id="email" name="email" autocapitalize="none" spellcheck="false"
-                                   value="{{ old('email') }}" placeholder="admin@desapunggul.id"
+                                   value="{{ old('email') }}" placeholder="nama@desapunggul.id"
                                    autocomplete="username" autofocus required
                                    @error('email') aria-invalid="true" @enderror
                                    class="{{ $input }} px-3.5 {{ $errors->has('email') ? 'border-red-200 bg-red-50/40' : 'border-gray-200' }}">

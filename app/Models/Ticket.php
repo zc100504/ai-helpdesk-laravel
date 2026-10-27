@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Ticket extends Model
 {
     protected $fillable = [
-        'conversation_id', 'user_name',
+        'conversation_id', 'user_id', 'user_name',
         'user_phone', 'user_email', 'subject',
         'description', 'status', 'language',
         'chat_history',
@@ -87,6 +87,39 @@ class Ticket extends Model
                 'now() >= created_at + (sla_deadline - created_at) * ?',
                 [1 - SlaService::AT_RISK_FRACTION]
             );
+    }
+
+    // ── Ownership ────────────────────────────
+    // A ticket belongs to an account by user_id (never changes with the
+    // account's phone/email). user_phone is only the contact number staff
+    // call. NULL user_id = no account yet: a walk-in or an old guest ticket.
+
+    /** Villager account that owns the ticket (null = not linked yet). */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function isOwnedBy(?User $user): bool
+    {
+        return $user !== null && $this->user_id !== null && (int) $this->user_id === (int) $user->id;
+    }
+
+    /**
+     * Unlinked tickets whose contact phone is this villager's become theirs.
+     * Runs on registration — so a walk-in made before they had an account
+     * shows up in My Reports. Must only run for a phone the user has proven
+     * they own: TODO gate on phone OTP verification once that exists.
+     */
+    public static function claimByPhone(User $user): int
+    {
+        if ($user->role !== 'villager' || blank($user->phone)) {
+            return 0;
+        }
+
+        return static::whereNull('user_id')
+            ->where('user_phone', $user->phone)
+            ->update(['user_id' => $user->id]);
     }
 
     public function conversation(): BelongsTo
