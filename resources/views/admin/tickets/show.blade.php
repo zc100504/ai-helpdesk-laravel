@@ -40,6 +40,7 @@
     <p class="bd-subtitle flex flex-wrap gap-x-4 gap-y-1">
         <span>Dikirim {{ $fmt($ticket->created_at) }} WITA</span>
         @if ($ticket->user_name)<span>{{ $ticket->user_name }}</span>@endif
+        @if ($ticket->user_phone)<span>No. HP: <a href="tel:{{ preg_replace('/[^\d+]/', '', $ticket->user_phone) }}" class="bd-link">{{ $ticket->user_phone }}</a></span>@endif
         @if ($ticket->user_email)<span>{{ $ticket->user_email }}</span>@endif
     </p>
 </div>
@@ -243,47 +244,6 @@
                 </dl>
             </section>
         @endif
-
-        {{-- Villager account that owns the ticket (tickets.user_id) — what My
-             Reports, ratings and villager notifications go by. user_phone is
-             only the contact number. --}}
-        <section class="bd-card">
-            <h2 class="bd-card-title">{{ $en ? 'Villager Account' : 'Akun Warga' }}</h2>
-            <dl class="bd-fields mt-4">
-                <div><dt>No. HP kontak</dt><dd>{{ $ticket->user_phone ?: '—' }}</dd></div>
-                @if ($ticket->user)
-                    <div>
-                        <dt>Tertaut ke</dt>
-                        <dd>
-                            <a href="{{ route('admin.users.edit', $ticket->user) }}" class="bd-link">{{ $ticket->user->name }}</a>
-                            <span class="text-faint">· {{ $ticket->user->phone ?? $ticket->user->email }}</span>
-                        </dd>
-                    </div>
-                @endif
-            </dl>
-
-            @if ($ticket->user)
-                <form method="POST" action="{{ route('admin.tickets.account.unlink', $ticket) }}" class="mt-4"
-                      onsubmit="return confirm(@js('Lepas tautan laporan ini? Laporan akan hilang dari Laporan Saya milik ' . $ticket->user->name . '.'))">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="bd-btn bd-btn-secondary bd-btn-block">Lepas Tautan Akun</button>
-                </form>
-            @else
-                <p class="bd-hint mt-3">Belum tertaut — warga tidak bisa melihat laporan ini di Laporan Saya dan tidak menerima kabar terbaru. Tautkan ke akunnya memakai no. HP yang ia pakai untuk masuk.</p>
-                <form method="POST" action="{{ route('admin.tickets.account.link', $ticket) }}" class="mt-3">
-                    @csrf
-                    <label class="bd-label" for="account_phone">No. HP akun warga</label>
-                    <input type="tel" id="account_phone" name="account_phone" maxlength="20" required
-                           class="bd-input {{ $errors->linkAccount->has('account_phone') ? 'is-invalid' : '' }}"
-                           value="{{ old('account_phone', $ticket->user_phone) }}" placeholder="08xxxxxxxxxx">
-                    @if ($errors->linkAccount->has('account_phone'))
-                        <p class="bd-error">{{ $errors->linkAccount->first('account_phone') }}</p>
-                    @endif
-                    <button type="submit" class="bd-btn bd-btn-secondary bd-btn-block mt-3">Tautkan ke Akun</button>
-                </form>
-            @endif
-        </section>
 
         {{-- Deadline --}}
         <section class="bd-card">

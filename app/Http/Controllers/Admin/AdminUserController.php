@@ -34,7 +34,9 @@ class AdminUserController extends Controller
                 ->where('name', 'ilike', $like)
                 ->orWhere('phone', 'ilike', $like)
                 ->orWhere('email', 'ilike', $like)))
-            ->orderBy('name')
+            // Active first, inactive at the bottom
+            ->orderByRaw('deactivated_at IS NULL DESC')
+            ->orderByDesc('created_at')
             ->paginate(20)
             ->withQueryString();
 

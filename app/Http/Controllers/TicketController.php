@@ -102,9 +102,6 @@ class TicketController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'user_name'   => 'required|string|max:255',
-            'user_email'  => 'nullable|email|max:255',
-            'user_phone'  => 'nullable|string|max:30',
             'subject'     => 'required|string|max:255',
             'description'     => 'required|string',
             'conversation_id' => 'nullable|integer',
@@ -123,12 +120,16 @@ class TicketController extends Controller
             ])
             ->toArray();
 
+        // Contact details come from the account (the form has no contact
+        // fields) — a snapshot staff can still edit; ownership is user_id
+        $user = auth()->user();
+
         $ticket = Ticket::create([
             'conversation_id' => $conversation?->id,
-            'user_id'         => auth()->id(), // owner; user_phone below is contact only
-            'user_name'       => $validated['user_name'],
-            'user_email'      => $validated['user_email'] ?? null,
-            'user_phone'      => $validated['user_phone'] ?? null,
+            'user_id'         => $user->id, // owner; user_phone below is contact only
+            'user_name'       => $user->name,
+            'user_email'      => $user->email,
+            'user_phone'      => $user->phone,
             'subject'         => $validated['subject'],
             'description'     => $validated['description'],
             'status'          => 'open',

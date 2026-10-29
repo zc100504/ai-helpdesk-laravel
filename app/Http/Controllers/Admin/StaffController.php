@@ -33,8 +33,10 @@ class StaffController extends Controller
     public function index()
     {
         $staff = User::whereIn('role', self::ROLES)
-                     ->orderBy('department')
-                     ->orderBy('name')
+                     // Active first, inactive at the bottom (the view
+                     // groups by department and keeps this order)
+                     ->orderByRaw('deactivated_at IS NULL DESC')
+                     ->orderByDesc('created_at')
                      ->get();
 
         return view('admin.staff.index', [

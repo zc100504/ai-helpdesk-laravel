@@ -55,7 +55,7 @@
                             @if ($member->isActive())
                                 <span class="bd-badge bd-tone-green"><span class="bd-dot"></span>Aktif</span>
                             @else
-                                <span class="bd-badge bd-tone-gray" title="Sejak {{ $member->deactivated_at->timezone('Asia/Makassar')->locale('id')->translatedFormat('d M Y') }}"><span class="bd-dot"></span>Nonaktif</span>
+                                <span class="bd-badge bd-tone-gray" title="Sejak {{ $member->deactivated_at->timezone('Asia/Makassar')->locale('id')->translatedFormat('d M Y') }}"><span class="bd-dot"></span>Tidak aktif</span>
                             @endif
                         </td>
                         <td data-label="">

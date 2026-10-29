@@ -60,6 +60,7 @@
     } else {
         $nav = [
             ['pic.tickets.index', 'pic.tickets.*', 'My Tickets', 'Laporan Saya', '<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V8z"/><path d="M13 6v2M13 11v2M13 16v2"/>', 0],
+            ['pic.resolved', 'pic.resolved', 'My Resolved Tickets', 'Tiket Diselesaikan', '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>', 0],
         ];
     }
     $roleLabel = match ($user->role) {

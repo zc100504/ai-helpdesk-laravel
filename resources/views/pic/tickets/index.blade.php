@@ -15,10 +15,10 @@
     </div>
     <div class="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-[13px]">
         @include('partials.icon', ['name' => 'star', 'size' => 15, 'fill' => true, 'class' => 'text-amber-500'])
-        @if ($rating?->total)
-            <strong>{{ $rating->avg }}/5</strong> <span class="text-muted">penilaian warga ({{ $rating->total }} penilaian)</span>
+        @if ($rating['total'])
+            <strong>{{ number_format($rating['avg'], 1, ',', '.') }}/5</strong> <span class="text-muted">penilaian Anda ({{ $rating['total'] }} penilaian)</span>
         @else
-            <span class="text-muted">Belum ada penilaian warga</span>
+            <span class="text-muted">Belum ada penilaian untuk Anda</span>
         @endif
     </div>
 </div>

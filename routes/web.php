@@ -141,6 +141,7 @@ Route::middleware(['auth', 'role:pic,kepala_desa'])
     ->name('pic.')
     ->group(function () {
         Route::get('/tickets', [PicTicketController::class, 'index'])->name('tickets.index');
+        Route::get('/resolved', [PicTicketController::class, 'resolved'])->name('resolved');
         Route::get('/tickets/{ticket}', [PicTicketController::class, 'show'])->name('tickets.show');
         Route::post('/tickets/{ticket}/resolve', [PicTicketController::class, 'resolve'])->name('tickets.resolve');
         Route::post('/tickets/{ticket}/status', [PicTicketController::class, 'updateStatus'])->name('tickets.status');

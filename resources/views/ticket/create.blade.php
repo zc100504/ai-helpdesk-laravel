@@ -109,7 +109,6 @@
             <section class="rounded-2xl border border-gray-200/80 dark:border-white/10 bg-white dark:bg-[#161E1A] p-5 shadow-[0_1px_2px_rgba(15,26,18,0.04)] sm:p-7">
                 <div class="mb-5">
                     <div class="flex flex-wrap items-center gap-2.5">
-                        <span class="flex size-7 items-center justify-center rounded-full bg-[#E8F0EA] dark:bg-[#1E3428] text-xs font-bold text-[#1A4731] dark:text-[#8FD3AC]">1</span>
                         <x-t tag="h2" class="text-base font-bold" en="Your report" id="Laporan Anda" />
                         @if ($aiSummary)
                             <span class="inline-flex items-center gap-1 rounded-full bg-[#E8F0EA] dark:bg-[#1E3428] px-2 py-0.5 text-[11px] font-semibold text-[#1A4731] dark:text-[#8FD3AC]">
@@ -157,50 +156,12 @@
                 </div>
             </section>
 
-            {{-- ── Contact ── --}}
-            <section class="rounded-2xl border border-gray-200/80 dark:border-white/10 bg-white dark:bg-[#161E1A] p-5 shadow-[0_1px_2px_rgba(15,26,18,0.04)] sm:p-7">
-                <div class="mb-5 flex items-center gap-2.5">
-                    <span class="flex size-7 items-center justify-center rounded-full bg-[#E8F0EA] dark:bg-[#1E3428] text-xs font-bold text-[#1A4731] dark:text-[#8FD3AC]">2</span>
-                    <x-t tag="h2" class="text-base font-bold" en="How can we reach you?" id="Bagaimana kami menghubungi Anda?" />
-                </div>
-
-                <div class="space-y-5">
-                    <div>
-                        <label for="user_name" class="{{ $label }}"><x-t en="Full name" id="Nama lengkap" /> <span class="text-red-500">*</span></label>
-                        <input type="text" id="user_name" name="user_name" maxlength="255" autocomplete="name" required
-                               class="mt-2 {{ $field('user_name') }}"
-                               {!! $ph('Your full name', 'Nama lengkap Anda') !!}
-                               value="{{ old('user_name', $user?->name) }}">
-                        @error('user_name') <p class="{{ $err }}">{{ $message }}</p> @enderror
-                    </div>
-
-                    <div class="grid gap-5 sm:grid-cols-2">
-                        <div>
-                            <label for="user_phone" class="{{ $label }}"><x-t en="Phone number" id="Nomor HP" /></label>
-                            <input type="tel" id="user_phone" name="user_phone" maxlength="30" autocomplete="tel" inputmode="tel"
-                                   class="mt-2 {{ $field('user_phone') }}"
-                                   placeholder="081234567890"
-                                   value="{{ old('user_phone', $user?->phone) }}">
-                            @error('user_phone') <p class="{{ $err }}">{{ $message }}</p> @enderror
-                        </div>
-                        <div>
-                            <label for="user_email" class="{{ $label }}"><x-t en="Email" id="Email" /> <x-t class="font-normal text-gray-400 dark:text-[#6F8277]" en="(optional)" id="(opsional)" /></label>
-                            <input type="email" id="user_email" name="user_email" maxlength="255" autocomplete="email"
-                                   class="mt-2 {{ $field('user_email') }}"
-                                   placeholder="nama@contoh.com"
-                                   value="{{ old('user_email', $user?->email) }}">
-                            @error('user_email') <p class="{{ $err }}">{{ $message }}</p> @enderror
-                        </div>
-                    </div>
-
-                    {{-- The report belongs to the account (user_id); these are contact details only --}}
-                    <div class="flex gap-2.5 rounded-xl bg-[#F7F5F0] dark:bg-[#0F1512] px-4 py-3 text-[12.5px] leading-relaxed text-[#4A5E50] dark:text-[#9AAEA1]">
-                        <svg class="mt-0.5 shrink-0 text-[#2A6B4B] dark:text-[#8FD3AC]" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-                        <x-t en="Village staff will contact you here about this report. It's saved to your account, so you can follow it in My Reports."
-                             id="Petugas desa akan menghubungi Anda di sini soal laporan ini. Laporan tersimpan di akun Anda, jadi bisa dipantau di Laporan Saya." />
-                    </div>
-                </div>
-            </section>
+            {{-- No contact fields: store() copies name/phone/email from the account --}}
+            <div class="flex gap-2.5 rounded-xl border border-gray-200/80 dark:border-white/10 px-4 py-3 text-[12.5px] leading-relaxed text-[#4A5E50] dark:text-[#9AAEA1]">
+                <svg class="mt-0.5 shrink-0 text-[#2A6B4B] dark:text-[#8FD3AC]" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+                <x-t en="Village staff will contact you using your account's phone number or email. The report is saved to your account, so you can follow it in My Reports."
+                     id="Petugas desa akan menghubungi Anda lewat nomor HP atau email di akun Anda. Laporan tersimpan di akun Anda, jadi bisa dipantau di Laporan Saya." />
+            </div>
 
             <button type="submit" id="submitBtn"
                     class="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1A4731] text-[15px] font-semibold text-white transition-colors hover:bg-[#2A6B4B] disabled:cursor-wait disabled:opacity-70 {{ $focus }}">

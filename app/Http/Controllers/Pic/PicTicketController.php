@@ -100,17 +100,57 @@ class PicTicketController extends Controller
                                    ->count(),
         ];
 
-        // Average villager rating across the tickets this PIC sees.
-        // (No assigned_pic column — department comes from the prediction,
-        // so reuse baseQuery's visibility rules.)
-        $rating = $this->baseQuery()
-            ->whereNotNull('rating')
-            ->toBase()
-            ->selectRaw('ROUND(AVG(rating)::numeric, 1) AS avg, COUNT(*) AS total')
-            ->first();
+        $rating = $this->personalRating();
 
         return view('pic.tickets.index',
                     compact('tickets', 'counts', 'rating'));
+    }
+
+    /**
+     * Tiket Diselesaikan Saya (/pic/resolved): tickets this PIC resolved
+     * personally, newest first, with their own rating breakdown.
+     */
+    public function resolved()
+    {
+        $tickets = $this->resolvedByMe()
+            ->latest('resolved_at')
+            ->paginate(10, ['id', 'subject', 'user_name', 'resolved_at', 'rating']);
+
+        $rating = $this->personalRating();
+
+        return view('pic.resolved', compact('tickets', 'rating'));
+    }
+
+    // Personal only: tickets this PIC resolved themselves (resolved_by),
+    // not the department's
+    private function resolvedByMe()
+    {
+        return Ticket::where('resolved_by', auth()->id())
+                     ->whereNotNull('resolved_at');
+    }
+
+    /** ['avg' => float|null, 'total' => int, 'dist' => [5 => n, …, 1 => n]] */
+    private function personalRating(): array
+    {
+        $dist = $this->resolvedByMe()
+            ->whereNotNull('rating')
+            ->toBase()
+            ->selectRaw('rating, COUNT(*) AS total')
+            ->groupBy('rating')
+            ->pluck('total', 'rating');
+
+        $total = (int) $dist->sum();
+
+        return [
+            'total' => $total,
+            'avg'   => $total
+                ? round($dist->map(fn ($n, $stars) => $n * $stars)->sum() / $total, 1)
+                : null,
+            // 5 → 1 stars, zeros included
+            'dist'  => collect([5, 4, 3, 2, 1])
+                ->mapWithKeys(fn ($s) => [$s => (int) ($dist[$s] ?? 0)])
+                ->all(),
+        ];
     }
 
     public function show(Ticket $ticket)
