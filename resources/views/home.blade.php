@@ -25,17 +25,24 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    @vite(['resources/css/app.css'])
+    @vite(['resources/css/app.css', 'resources/js/home-demo/index.js'])
 
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="app-locale" content="{{ app()->getLocale() }}">
     <style>
         html.lang-pending body { visibility: hidden; }
         body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
-        @keyframes bd-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
+        /* Sections fade up once as they enter (script at the end of the page).
+           The class is only set when JS runs and motion is allowed, so content
+           is never hidden otherwise. --i staggers cards in reading order. */
+        html.bd-reveal-on [data-reveal] { transition: opacity .5s ease-out, translate .5s cubic-bezier(.2, .7, .2, 1); transition-delay: calc(var(--i, 0) * 70ms); }
+        html.bd-reveal-on [data-reveal]:not(.is-in) { opacity: 0; translate: 0 16px; }
     </style>
     <script>
         document.documentElement.classList.add('lang-pending');
+        if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            document.documentElement.classList.add('bd-reveal-on');
+        }
         setTimeout(function () { document.documentElement.classList.remove('lang-pending'); }, 1500);
     </script>
     <script src="{{ asset('js/lang.js') }}" defer></script>
@@ -64,7 +71,7 @@
      actions. From lg the left/right columns share one fixed width so the
      links sit at the true centre; md–lg is too narrow for that, so there
      the links centre in the space between logo and actions. --}}
-<nav id="bd-nav" aria-label="Main" class="group sticky top-0 z-50 border-b border-gray-100 bg-white/80 backdrop-blur-md">
+<nav id="bd-nav" aria-label="Main" class="group sticky top-0 z-50 border-b border-gray-100 bg-white/95 backdrop-blur-md">
     <div class="mx-auto flex h-[68px] max-w-[1160px] items-center gap-1.5 px-3 min-[360px]:gap-2 min-[360px]:px-4 sm:gap-3 sm:px-6 md:gap-2 lg:gap-3">
         {{-- Left --}}
         <div class="flex min-w-0 flex-1 items-center md:flex-none lg:w-[320px]">
@@ -78,7 +85,7 @@
         <div class="hidden flex-1 justify-center gap-1 md:flex">
             <a href="#tentang" class="{{ $navLink }}"><x-t en="About" id="Tentang" /></a>
             <a href="#fitur" class="{{ $navLink }}"><x-t en="Features" id="Fitur" /></a>
-            <a href="#cara-guna" class="{{ $navLink }}"><x-t en="How It Works" id="Cara Kerja" /></a>
+            <a href="#demo" class="{{ $navLink }}"><x-t en="How It Works" id="Cara Kerja" /></a>
         </div>
 
         {{-- Right (desktop) --}}
@@ -111,7 +118,7 @@
     <div id="bd-menu" class="absolute inset-x-0 top-full hidden max-h-[calc(100dvh-68px)] flex-col overflow-y-auto border-b border-gray-100 bg-white px-4 pt-3 pb-5 shadow-[0_8px_24px_rgba(15,26,18,0.08)] group-[.open]:flex md:!hidden">
         <a href="#tentang" class="{{ $mLink }}"><x-t en="About" id="Tentang" /></a>
         <a href="#fitur" class="{{ $mLink }}"><x-t en="Features" id="Fitur" /></a>
-        <a href="#cara-guna" class="{{ $mLink }}"><x-t en="How It Works" id="Cara Kerja" /></a>
+        <a href="#demo" class="{{ $mLink }}"><x-t en="How It Works" id="Cara Kerja" /></a>
 
         <hr class="my-3 border-gray-100">
 
@@ -131,66 +138,37 @@
 <main>
 
 {{-- ── 2. Hero ── --}}
-<header class="relative overflow-hidden bg-[linear-gradient(to_bottom,transparent_55%,#fff_100%),linear-gradient(115deg,#F7F5F0_0%,#F3F4EE_45%,#E8F0EA_100%)] pt-14 pb-12 sm:pt-[88px] sm:pb-20 xl:pb-[104px]">
+<header class="relative overflow-hidden bg-[linear-gradient(to_bottom,transparent_70%,#fff_100%),linear-gradient(115deg,#F7F5F0_0%,#F3F4EE_45%,#E8F0EA_100%)] pt-10 pb-10 sm:pt-14 sm:pb-14">
     <div class="mx-auto max-w-[1160px] px-4 sm:px-6">
         <div class="relative z-10 mx-auto max-w-[760px] text-center">
-            <div class="mb-7 inline-flex items-center gap-2.5 rounded-full border border-[#1A4731]/10 bg-white/75 px-4 py-[7px] text-[13px] font-semibold text-[#2A6B4B]">
+            <div class="mb-5 inline-flex items-center gap-2.5 rounded-full border border-[#1A4731]/10 bg-white/75 px-4 py-[7px] text-[13px] font-semibold text-[#2A6B4B]">
                 <i class="size-1.5 rounded-full bg-[#2A6B4B] opacity-70"></i>
                 <x-t en="Desa Punggul Smart Complaint System" id="Sistem Pengaduan Pintar Desa Punggul" />
                 <i class="size-1.5 rounded-full bg-[#2A6B4B] opacity-70"></i>
             </div>
-            <h1 class="isolate mb-[22px] text-[clamp(38px,6.4vw,68px)] leading-[1.06] font-extrabold tracking-[-0.035em] text-[#0F1A12]">
+            <h1 class="isolate mb-[22px] text-[clamp(36px,5.4vw,60px)] leading-[1.06] font-extrabold tracking-[-0.035em] text-[#0F1A12]">
                 <x-t class="block" en="Village problem?" id="Masalah desa?" />
                 <span class="block"><span class="relative text-[#1A4731] after:absolute after:-inset-x-0.5 after:bottom-[0.06em] after:-z-10 after:h-[0.2em] after:rounded after:bg-[#2A6B4B]/15 after:content-['']">Sari</span> <x-t en="is here to help." id="siap membantu." /></span>
             </h1>
-            <x-t tag="p" class="mx-auto mb-[34px] max-w-[540px] text-[clamp(16px,2vw,18px)] leading-[1.65] text-[#4A5E50]"
+            <x-t tag="p" class="mx-auto mb-7 max-w-[540px] text-[clamp(16px,2vw,18px)] leading-[1.65] text-[#4A5E50]"
                  en="Report problems, track their status, and get them resolved faster with the help of AI."
                  id="Laporkan masalah, pantau statusnya, dan dapatkan penyelesaian lebih cepat dengan bantuan AI." />
             <div class="mx-auto flex max-w-[320px] flex-col items-stretch gap-3 sm:max-w-none sm:flex-row sm:flex-wrap sm:justify-center">
                 <a href="{{ route('chat.index') }}" class="{{ $btnFill }} px-[26px] py-3.5 text-[15px]"><x-t en="Try Sari Now" id="Coba Sari Sekarang" /></a>
-                <a href="#cara-guna" class="{{ $btnGhost }} px-[26px] py-3.5 text-[15px]"><x-t en="See How It Works" id="Lihat Cara Kerja" /></a>
+                <a href="#demo" data-demo-replay class="{{ $btnGhost }} px-[26px] py-3.5 text-[15px]"><x-t en="See How It Works" id="Lihat Cara Kerja" /></a>
             </div>
         </div>
 
-        {{-- Floating UI previews (decorative). Outer div bobs, inner card
-             tilts + lifts on hover (separate elements so the bob and the
-             hover translate don't overwrite each other). --}}
-        <div aria-hidden="true" class="mt-12 flex flex-col items-center gap-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-center sm:gap-8 xl:mt-0">
-            <div class="w-full max-w-[300px] animate-[bd-bob_6s_ease-in-out_infinite] motion-reduce:animate-none sm:w-[250px] xl:absolute xl:top-[120px] xl:left-[max(24px,calc(50%-600px))]">
-                <div class="-rotate-[1.5deg] rounded-[18px] border border-[#E1E9E3] bg-white px-4 py-3.5 text-left shadow-xl shadow-green-900/10 transition-transform duration-300 hover:-translate-y-1 sm:-rotate-3">
-                    <div class="mb-2.5 flex items-center gap-2">
-                        <div class="flex size-7 items-center justify-center rounded-full bg-[#1A4731] text-xs font-bold text-white">S</div>
-                        <div>
-                            <div class="text-[13px] leading-tight font-bold text-[#0F1A12]">Sari</div>
-                            <div class="flex items-center gap-[5px] text-[11px] text-[#4A5E50]"><span class="size-1.5 rounded-full bg-[#3D8B62]"></span><x-t en="Online" id="Aktif" /></div>
-                        </div>
-                    </div>
-                    <x-t tag="div" class="rounded-[4px_14px_14px_14px] bg-[#E8F0EA] px-3 py-[9px] text-[13px] leading-normal text-[#0F1A12]"
-                         en="Hello! I'm Sari. What can I help you with today?"
-                         id="Halo! Saya Sari. Ada yang bisa saya bantu hari ini?" />
-                    <div class="mt-2 flex gap-1 pl-1">
-                        <span class="size-[5px] rounded-full bg-[#2A6B4B] opacity-35"></span>
-                        <span class="size-[5px] rounded-full bg-[#2A6B4B] opacity-35"></span>
-                        <span class="size-[5px] rounded-full bg-[#2A6B4B] opacity-35"></span>
-                    </div>
-                </div>
-            </div>
+    </div>
 
-            <div class="w-full max-w-[300px] animate-[bd-bob_6s_ease-in-out_-3s_infinite] motion-reduce:animate-none sm:mt-10 sm:w-[240px] xl:absolute xl:top-[250px] xl:right-[max(24px,calc(50%-600px))] xl:mt-0">
-                <div class="rotate-[1.5deg] rounded-[18px] border border-[#E1E9E3] bg-white px-4 py-3.5 text-left shadow-xl shadow-green-900/10 transition-transform duration-300 hover:-translate-y-1 sm:rotate-3">
-                    <div class="mb-1 text-[11px] font-semibold tracking-[0.04em] text-[#4A5E50]"><x-t en="REPORT" id="LAPORAN" /> #BD-001</div>
-                    <x-t tag="div" class="mb-2.5 text-[13.5px] font-bold text-[#0F1A12]" en="Street light out — Banjar Punggul" id="Lampu jalan mati — Banjar Punggul" />
-                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FDF3DC] px-2.5 py-1 text-xs font-semibold text-[#8A5A00]"><i class="size-1.5 rounded-full bg-[#C8961E]"></i><x-t en="In Progress" id="Dalam Proses" /></span>
-                    <div class="mt-3 h-[5px] overflow-hidden rounded-full bg-[#E8F0EA]"><span class="block h-full w-3/5 rounded-full bg-[#2A6B4B]"></span></div>
-                </div>
-            </div>
-        </div>
+    <div class="relative z-10 mt-4 sm:mt-6">
+        @include('partials.home-demo')
     </div>
 </header>
 
 {{-- ── 3. About ── --}}
-<section id="tentang" class="py-16 sm:py-24">
-    <div class="mx-auto max-w-[760px] px-4 text-center sm:px-6">
+<section id="tentang" class="bg-linear-to-b from-white from-40% to-[#F7F5F0] py-16 sm:py-24">
+    <div data-reveal class="mx-auto max-w-[760px] px-4 text-center sm:px-6">
         <x-t class="mb-3 block text-[13px] font-bold tracking-[0.12em] text-[#2A6B4B] uppercase" en="About" id="Tentang" />
         <x-t tag="h2" class="mb-5 text-[clamp(28px,4vw,40px)] leading-[1.15] font-extrabold tracking-[-0.025em] text-[#0F1A12]" en="What is Bantu Desa?" id="Apa itu Bantu Desa?" />
         <x-t tag="p" class="text-[17px] leading-[1.75] text-[#4A5E50]"
@@ -202,14 +180,16 @@
 {{-- ── 4. Features ── --}}
 <section id="fitur" class="bg-[#F7F5F0] py-16 sm:py-24">
     <div class="mx-auto max-w-[1160px] px-4 sm:px-6">
+        <div data-reveal>
         <x-t class="mb-3 block text-center text-[13px] font-bold tracking-[0.12em] text-[#2A6B4B] uppercase" en="Features" id="Fitur" />
         <x-t tag="h2" class="mb-3.5 text-center text-[clamp(28px,4vw,40px)] leading-[1.15] font-extrabold tracking-[-0.025em] text-[#0F1A12]" en="Everything you need to be heard" id="Semua yang Anda perlukan untuk didengar" />
         <x-t tag="p" class="mx-auto mb-10 max-w-[560px] text-center text-base leading-[1.65] text-[#4A5E50] sm:mb-14"
              en="From the first message to the final fix, Bantu Desa keeps villagers and village staff connected."
              id="Dari pesan pertama hingga masalah selesai, Bantu Desa menghubungkan warga dan perangkat desa." />
-        @php $card = 'rounded-[18px] border border-[#E1E9E3] bg-white px-7 py-8 shadow-[0_1px_2px_rgba(15,26,18,0.04),0_8px_24px_rgba(15,26,18,0.06)] transition-all duration-300 hover:-translate-y-2 hover:shadow-lg'; @endphp
+        </div>
+        @php $card = 'h-full rounded-[18px] border border-[#E1E9E3] bg-white px-7 py-8 shadow-[0_1px_2px_rgba(15,26,18,0.04),0_8px_24px_rgba(15,26,18,0.06)] transition-all duration-300 hover:-translate-y-2 hover:shadow-lg'; @endphp
         <div class="mx-auto grid max-w-[520px] grid-cols-1 gap-6 md:max-w-none md:grid-cols-3">
-            <article class="{{ $card }}">
+            <div data-reveal style="--i:0"><article class="{{ $card }}">
                 <div class="mb-5 inline-flex rounded-full bg-green-50 p-3" aria-hidden="true">
                     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1A4731" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                 </div>
@@ -217,8 +197,8 @@
                 <x-t tag="p" class="text-[14.5px] leading-[1.65] text-[#4A5E50]"
                      en="Sari understands your complaint in Indonesian or English and helps you report problems with ease."
                      id="Sari memahami pengaduan Anda dalam Bahasa Indonesia maupun Inggris dan membantu Anda melaporkan masalah dengan mudah." />
-            </article>
-            <article class="{{ $card }}">
+            </article></div>
+            <div data-reveal style="--i:1"><article class="{{ $card }}">
                 <div class="mb-5 inline-flex rounded-full bg-green-50 p-3" aria-hidden="true">
                     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1A4731" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/></svg>
                 </div>
@@ -226,62 +206,23 @@
                 <x-t tag="p" class="text-[14.5px] leading-[1.65] text-[#4A5E50]"
                      en="Every complaint becomes a ticket and is sent straight to the department responsible."
                      id="Setiap pengaduan dibuat menjadi tiket dan dikirim langsung ke bagian yang bertanggung jawab." />
-            </article>
-            <article class="{{ $card }}">
+            </article></div>
+            <div data-reveal style="--i:2"><article class="{{ $card }}">
                 <div class="mb-5 inline-flex rounded-full bg-green-50 p-3" aria-hidden="true">
                     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1A4731" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
                 </div>
                 <x-t tag="h3" class="mb-2.5 text-lg font-bold text-[#0F1A12]" en="Status Tracking" id="Pantau Status" />
                 <x-t tag="p" class="text-[14.5px] leading-[1.65] text-[#4A5E50]"
-                     en="Check the status of your report at any time using your phone number."
-                     id="Cek status laporan Anda kapan saja menggunakan nomor telepon Anda." />
-            </article>
+                     en="Check the status of your report at any time from your account."
+                     id="Cek status laporan Anda kapan saja dari akun Anda." />
+            </article></div>
         </div>
-    </div>
-</section>
-
-{{-- ── 5. How it works ── --}}
-<section id="cara-guna" class="py-16 sm:py-24">
-    <div class="mx-auto max-w-[1160px] px-4 sm:px-6">
-        <x-t class="mb-3 block text-center text-[13px] font-bold tracking-[0.12em] text-[#2A6B4B] uppercase" en="How It Works" id="Cara Kerja" />
-        <x-t tag="h2" class="mb-3.5 text-center text-[clamp(28px,4vw,40px)] leading-[1.15] font-extrabold tracking-[-0.025em] text-[#0F1A12]" en="Three simple steps" id="Tiga langkah mudah" />
-        <x-t tag="p" class="mx-auto mb-10 max-w-[560px] text-center text-base leading-[1.65] text-[#4A5E50] sm:mb-14"
-             en="No forms to figure out — just tell Sari what's wrong."
-             id="Tidak perlu formulir yang rumit — cukup ceritakan masalah Anda kepada Sari." />
-        @php
-            $steps = [
-                ['Tell Sari', 'Ceritakan kepada Sari', 'Open the chatbot and describe your problem in everyday language.', 'Buka chatbot dan jelaskan masalah Anda dengan bahasa sehari-hari.'],
-                ['Ticket Created', 'Tiket Dibuat', 'Our system automatically categorises your complaint and sends it to the right people.', 'Sistem kami secara otomatis mengkategorikan dan mengirim pengaduan ke pihak yang tepat.'],
-                ['Problem Solved', 'Masalah Selesai', 'Village staff will contact you and resolve the problem within the set time.', 'Perangkat desa akan menghubungi Anda dan menyelesaikan masalah dalam waktu yang ditetapkan.'],
-            ];
-        @endphp
-        {{-- Dashed connector: vertical on mobile, horizontal on desktop.
-             #bd-steps-track overlays it: a solid fill + travelling dot driven
-             by --p (0 → 1) from the script below; each step's number swaps
-             to a ✓ via data-done on its <li>. --}}
-        <ol id="bd-steps" class="relative mx-auto grid max-w-[460px] grid-cols-1 gap-9 before:absolute before:top-7 before:h-[var(--len,calc(100%-56px))] before:left-7 before:border-l-2 before:border-dashed before:border-[#1A4731]/25 before:content-[''] md:max-w-none md:grid-cols-3 md:gap-8 md:before:right-[16.66%] md:before:h-0 md:before:left-[16.66%] md:before:border-t-2 md:before:border-l-0">
-            <div id="bd-steps-track" aria-hidden="true" style="--p:0"
-                 class="pointer-events-none absolute top-7 left-7 h-[var(--len,calc(100%-56px))] md:right-[16.66%] md:left-[16.66%] md:h-0">
-                <div data-fill class="absolute top-0 left-0 w-0.5 -translate-x-1/2 rounded-full bg-[#1A4731] transition-[height,width] duration-[1200ms] ease-in-out h-[calc(var(--p)*100%)] md:h-0.5 md:w-[calc(var(--p)*100%)] md:translate-x-0 md:-translate-y-1/2"></div>
-                <div data-dot class="absolute left-0 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#1A4731] opacity-0 shadow-[0_0_0_5px_rgba(26,71,49,0.18)] transition-[top,left,opacity] duration-[1200ms] ease-in-out top-[calc(var(--p)*100%)] md:top-0 md:left-[calc(var(--p)*100%)]"></div>
-            </div>
-            @foreach ($steps as $i => [$enTitle, $idTitle, $enBody, $idBody])
-                <li data-step class="group relative grid grid-cols-[56px_1fr] gap-x-5 text-left md:block md:px-2 md:text-center">
-                    <div class="relative z-10 row-span-2 flex size-14 items-center justify-center rounded-full bg-[#1A4731] text-xl font-extrabold text-white shadow-[0_0_0_8px_#fff,0_8px_20px_rgba(26,71,49,0.25)] transition-transform duration-300 group-data-[done]:scale-105 md:mx-auto md:mb-[22px]">
-                        <span class="transition-all duration-300 group-data-[done]:scale-50 group-data-[done]:opacity-0">{{ $i + 1 }}</span>
-                        <svg class="absolute scale-50 opacity-0 transition-all duration-300 group-data-[done]:scale-100 group-data-[done]:opacity-100" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>
-                    </div>
-                    <x-t tag="h3" class="mt-1 mb-2 text-lg font-bold text-[#0F1A12] md:mt-0" :en="$enTitle" :id="$idTitle" />
-                    <x-t tag="p" class="text-[14.5px] leading-[1.65] text-[#4A5E50] md:mx-auto md:max-w-[300px]" :en="$enBody" :id="$idBody" />
-                </li>
-            @endforeach
-        </ol>
     </div>
 </section>
 
 {{-- ── 6. CTA banner ── --}}
 <section class="relative overflow-hidden bg-[#1A4731] py-[88px] text-center text-white before:pointer-events-none before:absolute before:-top-[260px] before:-left-[140px] before:size-[520px] before:rounded-full before:bg-[radial-gradient(circle,rgba(255,255,255,0.08)_0%,transparent_70%)] before:content-[''] after:pointer-events-none after:absolute after:-right-[120px] after:-bottom-[240px] after:size-[460px] after:rounded-full after:bg-[radial-gradient(circle,rgba(255,255,255,0.08)_0%,transparent_70%)] after:content-['']">
-    <div class="relative mx-auto max-w-[1160px] px-4 sm:px-6">
+    <div data-reveal class="relative mx-auto max-w-[1160px] px-4 sm:px-6">
         <x-t tag="h2" class="mb-3.5 text-[clamp(28px,4vw,42px)] leading-[1.15] font-extrabold tracking-[-0.025em]" en="Ready to report a problem?" id="Siap melaporkan masalah?" />
         <x-t tag="p" class="mx-auto mb-8 max-w-[520px] text-[16.5px] leading-relaxed text-white/80"
              en="Join the residents of Desa Punggul who already use Bantu Desa."
@@ -326,69 +267,17 @@
 </footer>
 
 <script>
-    // "Cara Kerja" stepper: dot travels 1 → 2 → 3; a step turns into ✓ as the
-    // dot leaves it (step 3 on arrival). Loops while the section is visible;
-    // skipped entirely under reduced motion (static numbers + dashed line).
+    // Reveal each [data-reveal] once, as it comes into view
     (function () {
-        var list = document.getElementById('bd-steps');
-        var track = document.getElementById('bd-steps-track');
-        if (!list || !track) return;
-        var steps = list.querySelectorAll('[data-step]');
-
-        // Mobile (vertical) steps have different heights: size the line to end
-        // at the last circle and compute where circle 2 sits along it.
-        // Desktop columns are equal, so the stops are simply 0 / .5 / 1.
-        var mobile = window.matchMedia('(max-width: 767px)');
-        var stops = [0, 0.5, 1];
-        function layout() {
-            if (!mobile.matches) { list.style.removeProperty('--len'); stops = [0, 0.5, 1]; return; }
-            var top = list.getBoundingClientRect().top;
-            var c = Array.prototype.map.call(steps, function (li) {
-                var r = li.firstElementChild.getBoundingClientRect();
-                return r.top - top + r.height / 2;
+        if (!document.documentElement.classList.contains('bd-reveal-on')) return;
+        var observer = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                if (!entry.isIntersecting) return;
+                entry.target.classList.add('is-in');
+                observer.unobserve(entry.target);
             });
-            var len = c[2] - c[0];
-            list.style.setProperty('--len', len + 'px');
-            stops = [0, (c[1] - c[0]) / len, 1];
-        }
-        layout();
-        window.addEventListener('resize', layout);
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-        var dot = track.querySelector('[data-dot]');
-        var fill = track.querySelector('[data-fill]');
-        var TRAVEL = 1200, timers = [], running = false;
-
-        function at(ms, fn) { timers.push(setTimeout(fn, ms)); }
-        function done(i, on) { steps[i].toggleAttribute('data-done', on); }
-        function move(p) { track.style.setProperty('--p', p); }
-
-        function cycle() {
-            timers.forEach(clearTimeout); timers = [];
-            steps.forEach(function (_, i) { done(i, false); });
-            // Jump back to step 1 without animating the dot/fill backwards
-            [dot, fill].forEach(function (el) { el.style.transition = 'none'; });
-            move(0);
-            track.getBoundingClientRect();
-            [dot, fill].forEach(function (el) { el.style.transition = ''; });
-            at(150, function () { dot.style.opacity = '1'; });
-            var t = 900;
-            at(t, function () { done(0, true); move(stops[1]); }); // leave 1
-            t += TRAVEL + 500;
-            at(t, function () { done(1, true); move(1); });     // leave 2
-            t += TRAVEL;
-            at(t, function () { done(2, true); dot.style.opacity = '0'; }); // arrive 3
-            t += 2400;
-            at(t, cycle);                                        // reset + loop
-        }
-        function stop() {
-            running = false;
-            timers.forEach(clearTimeout); timers = [];
-        }
-        new IntersectionObserver(function (entries) {
-            if (entries[0].isIntersecting && !running) { running = true; cycle(); }
-            else if (!entries[0].isIntersecting && running) stop();
-        }, { threshold: 0.4 }).observe(list);
+        }, { rootMargin: '0px 0px -8% 0px' });
+        document.querySelectorAll('[data-reveal]').forEach(function (el) { observer.observe(el); });
     })();
 
     // Language toggling is handled by js/lang.js + lang-sync.js (see <head>).

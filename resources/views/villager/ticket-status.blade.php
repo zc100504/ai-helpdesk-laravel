@@ -54,7 +54,7 @@
                  :id="'Diselesaikan pada ' . $wita($ticket->resolved_at)->format('d M Y')" />
         @endif
 
-        {{-- Stepper — same idea as home #cara-guna: dashed connector, solid
+        {{-- Stepper: dashed connector, solid
              fill + travelling dot driven by --p (0 → 1, step i sits at i/3).
              Server renders the FINAL state (no-JS / reduced motion). The
              script rewinds to the last finished step ($from) and plays only
