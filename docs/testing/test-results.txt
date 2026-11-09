@@ -239,6 +239,50 @@ Raw outputs
 
 
 -------------------------------------------------------------------------------
+ 4b. CONTAINER / DEPLOYMENT CHECKS (2026-11-09 – 2026-11-10)
+-------------------------------------------------------------------------------
+ Manual smoke tests of the production Docker images (see docs/deployment.md),
+ run locally with Docker Desktop. Not automated except where noted (CI).
+
+ ID   Check                                                    Result
+ ---  -------------------------------------------------------  ---------------
+ C1   Laravel image builds (Vite assets, composer --no-dev,     PASS (912 MB)
+      PHP 8.2 + Apache)
+ C2   Container runs all 25 migrations on an empty Postgres     PASS
+      (RUN_MIGRATIONS=true) and answers /up
+ C3   Pages /, /login, /register, /admin/login, /chat,          PASS (all 200)
+      /forgot-password
+ C4   Hashed Vite CSS served with 1-year immutable caching      PASS
+ C5   Security headers present (CSP, X-Frame-Options); Apache   PASS
+      version hidden ("Server: Apache")
+ C6   Staff login through the container: POST /admin/login →    PASS
+      302 /admin/tickets; /admin/tickets + /admin/dashboard 200
+ C7   Scheduler: sla:notify listed every 15 min and runs        PASS
+ C8   Python image builds (CPU torch, OCR ind, IndoBERT base)   PASS (~4.4 GB)
+ C9   /predict/health finds all three model files               PASS
+ C10  Real /predict on CPU returns category, priority, PIC      PASS
+ C11  Tesseract (eng, ind) + poppler available in the image     PASS
+ C12  Cold model load vs Laravel's 30 s /predict timeout        FAIL → FIXED
+      First /predict took 49–320 s (models load on first use),
+      so the first ticket after a restart would get no AI
+      suggestion. Fix: models load at start-up
+      (PRELOAD_MODELS=1, main._warm_up_models).
+ C13  Concurrent model loading (warm-up + first request)        FAIL → FIXED
+      The PIC model / frozen IndoBERT / tokenizer were loaded
+      twice (~500 MB extra). Fix: every lazy load under one
+      lock (ml_service._load_lock, now an RLock). Regression
+      tests: ai-helpdesk-rag tests/test_model_loading.py
+ C14  After C12 + C13, models on local disk (as on the VM):     PASS
+      server up 16 s, warm-up done 31 s, each model loaded
+      once, first /predict 0.34 s, ~1.9 GB RAM
+ C15  GitHub Actions, Laravel repo: PHPUnit (299) on            PASS (green)
+      Postgres 16, Vite build, image build + /up
+
+ Note: loading models through Docker Desktop's Windows folder share is very
+ slow (minutes); C14 used a Docker volume, like local disk on the GCP VM.
+
+
+-------------------------------------------------------------------------------
  5. FULL TEST LIST (console output of the latest run, run 2)
 -------------------------------------------------------------------------------
    PASS  Tests\Unit\ExampleTest
