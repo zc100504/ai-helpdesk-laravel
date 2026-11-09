@@ -3,9 +3,10 @@
  Laravel frontend: unit + feature tests (PHPUnit)
 ===============================================================================
 
-Latest run      : 2026-11-09 (run 2, after fixing observations O2–O5)
-Result          : PASSED — 299 tests, 1000 assertions, 0 failures, 0 errors, 0 skipped
-Duration        : 34.6 s (whole suite)
+Latest run      : 2026-11-10 (run 3, after the trusted-proxy change)
+Result          : PASSED — 303 tests, 1006 assertions, 0 failures, 0 errors, 0 skipped
+Note            : the class table (section 1) and the full list (section 5)
+                  are from run 2; run 3 only adds Security\TrustedProxyTest (4)
 
 Run history
 -----------
@@ -19,6 +20,11 @@ Run history
                                          (a test still read the reset message as
                                          plain text, not EN/ID); test corrected,
                                          re-run passed
+ 3    2026-11-10    303    1006       0  Deployment prep: Laravel trusts the
+                                         Cloudflare Tunnel's forwarded headers;
+                                         + TrustedProxyTest (4): real visitor IP,
+                                         https URLs, headers from the internet
+                                         ignored, per-visitor login limit
 
 Environment
 -----------
@@ -277,6 +283,13 @@ Raw outputs
       once, first /predict 0.34 s, ~1.9 GB RAM
  C15  GitHub Actions, Laravel repo: PHPUnit (299) on            PASS (green)
       Postgres 16, Vite build, image build + /up
+ C16  GitHub Actions, rag repo: pytest + image build + /      PASS (green)
+ C17  Requests via the tunnel network (cloudflared-style       PASS
+      X-Forwarded-*): https form URLs, Secure cookies;
+      the same headers from a public IP are ignored
+      (automated: Feature/Security/TrustedProxyTest, 4 tests)
+ C18  docker-compose.yml valid with and without the tunnel     PASS
+      profile; cloudflared 2026.10.7 image runs
 
  Note: loading models through Docker Desktop's Windows folder share is very
  slow (minutes); C14 used a Docker volume, like local disk on the GCP VM.

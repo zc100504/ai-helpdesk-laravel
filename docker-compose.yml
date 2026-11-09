@@ -1,15 +1,25 @@
-# Bantu Desa — production stack on one server (AWS EC2). See docs/deployment.md.
+# Bantu Desa — production stack on one server (GCP Compute Engine VM).
+# See docs/deployment.md.
 #
 # Expects both repos side by side:
 #   /opt/bantu-desa/ai-helpdesk-laravel   ← this file, its .env
 #   /opt/bantu-desa/ai-helpdesk-rag       ← its .env, models/, data/, secrets/
 #
-#   docker compose up -d --build
+#   docker compose --profile tunnel up -d --build   (production, with Cloudflare Tunnel)
+#   docker compose up -d --build                    (without the tunnel, e.g. first checks)
 #   docker compose run --rm web php artisan migrate --force   (only when needed)
 #
-# The database is Supabase (not a container here). Only "web" is published;
-# the Python service is reachable from Laravel at http://rag:8001 and, for
-# checks on the server itself, at 127.0.0.1:8001.
+# The database is Supabase (not a container here). NOTHING is published to the
+# internet: visitors arrive through Cloudflare Tunnel (cloudflared opens an
+# outbound connection to Cloudflare), so the VM needs no open HTTP/HTTPS port.
+# web and rag are bound to 127.0.0.1 for checks on the VM itself.
+
+# Docker keeps container logs forever by default and they would fill the disk
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
 
 services:
   web:
@@ -20,9 +30,10 @@ services:
       RAG_SERVICE_URL: http://rag:8001   # container name, overrides the local 127.0.0.1
       LOG_CHANNEL: stderr                # docker compose logs web
     ports:
-      - "80:80"
+      - "127.0.0.1:80:80"
     depends_on:
       - rag
+    logging: *logging
     restart: unless-stopped
 
   # SLA at-risk / overdue notifications (routes/console.php: sla:notify every 15 min)
@@ -36,6 +47,7 @@ services:
     command: ["php", "artisan", "schedule:work"]
     healthcheck:
       disable: true
+    logging: *logging
     restart: unless-stopped
 
   rag:
@@ -54,4 +66,21 @@ services:
       - ../ai-helpdesk-rag/secrets:/app/secrets # service-account.json, drive-token.json
     ports:
       - "127.0.0.1:8001:8001"
+    logging: *logging
+    restart: unless-stopped
+
+  # Cloudflare Tunnel: the only way in from the internet. The tunnel and its
+  # public hostname (→ http://web:80) are created in the Cloudflare dashboard;
+  # its token goes in this folder's .env as CLOUDFLARE_TUNNEL_TOKEN.
+  # Laravel trusts its X-Forwarded-* headers (bootstrap/app.php trustProxies).
+  cloudflared:
+    image: cloudflare/cloudflared:2026.10.7
+    profiles: ["tunnel"]
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      # Empty → cloudflared exits with "missing token" (docker compose logs cloudflared)
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - web
+    logging: *logging
     restart: unless-stopped
