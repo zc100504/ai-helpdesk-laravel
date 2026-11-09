@@ -1,5 +1,6 @@
 // Landing page demo bootstrap. Stays tiny: GSAP and Three.js load after the page
 // has loaded (the hero text never waits for them), Three.js only if the device can use it.
+// Also starts the GSAP section reveals below the demo (reveal.js).
 const stage = document.getElementById('bd-demo-stage');
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -208,7 +209,18 @@ async function start() {
     apply();
 }
 
-if (stage) {
-    if (document.readyState === 'complete') start();
-    else window.addEventListener('load', start, { once: true });
+// Section reveals below the demo (reveal.js). Same GSAP chunk, same "after load"
+// rule. Only when the CSS reveal is on (JS + motion allowed); not on Save-Data,
+// where the plain CSS fade-up stays.
+function startReveal() {
+    if (!document.documentElement.classList.contains('bd-reveal-on') || navigator.connection?.saveData) return;
+    import('./reveal.js').then((m) => m.initReveal()).catch(() => {});
 }
+
+function onLoad() {
+    startReveal();
+    if (stage) start();
+}
+
+if (document.readyState === 'complete') onLoad();
+else window.addEventListener('load', onLoad, { once: true });

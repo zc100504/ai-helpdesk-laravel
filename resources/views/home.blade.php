@@ -37,6 +37,8 @@
            is never hidden otherwise. --i staggers cards in reading order. */
         html.bd-reveal-on [data-reveal] { transition: opacity .5s ease-out, translate .5s cubic-bezier(.2, .7, .2, 1); transition-delay: calc(var(--i, 0) * 70ms); }
         html.bd-reveal-on [data-reveal]:not(.is-in) { opacity: 0; translate: 0 16px; }
+        /* GSAP (resources/js/home-demo/reveal.js) took this one over: no CSS transition */
+        html.bd-reveal-on [data-reveal].bd-gsap { transition: none; }
     </style>
     <script>
         document.documentElement.classList.add('lang-pending');
@@ -189,8 +191,8 @@
         </div>
         @php $card = 'h-full rounded-[18px] border border-[#E1E9E3] bg-white px-7 py-8 shadow-[0_1px_2px_rgba(15,26,18,0.04),0_8px_24px_rgba(15,26,18,0.06)] transition-all duration-300 hover:-translate-y-2 hover:shadow-lg'; @endphp
         <div class="mx-auto grid max-w-[520px] grid-cols-1 gap-6 md:max-w-none md:grid-cols-3">
-            <div data-reveal style="--i:0"><article class="{{ $card }}">
-                <div class="mb-5 inline-flex rounded-full bg-green-50 p-3" aria-hidden="true">
+            <div data-reveal="card" style="--i:0"><article class="{{ $card }}">
+                <div data-reveal-icon class="mb-5 inline-flex rounded-full bg-green-50 p-3" aria-hidden="true">
                     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1A4731" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                 </div>
                 <x-t tag="h3" class="mb-2.5 text-lg font-bold text-[#0F1A12]" en="Smart Chatbot" id="Chatbot Pintar" />
@@ -198,8 +200,8 @@
                      en="Sari understands your complaint in Indonesian or English and helps you report problems with ease."
                      id="Sari memahami pengaduan Anda dalam Bahasa Indonesia maupun Inggris dan membantu Anda melaporkan masalah dengan mudah." />
             </article></div>
-            <div data-reveal style="--i:1"><article class="{{ $card }}">
-                <div class="mb-5 inline-flex rounded-full bg-green-50 p-3" aria-hidden="true">
+            <div data-reveal="card" style="--i:1"><article class="{{ $card }}">
+                <div data-reveal-icon class="mb-5 inline-flex rounded-full bg-green-50 p-3" aria-hidden="true">
                     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1A4731" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/></svg>
                 </div>
                 <x-t tag="h3" class="mb-2.5 text-lg font-bold text-[#0F1A12]" en="Automatic Tickets" id="Tiket Otomatis" />
@@ -207,8 +209,8 @@
                      en="Every complaint becomes a ticket and is sent straight to the department responsible."
                      id="Setiap pengaduan dibuat menjadi tiket dan dikirim langsung ke bagian yang bertanggung jawab." />
             </article></div>
-            <div data-reveal style="--i:2"><article class="{{ $card }}">
-                <div class="mb-5 inline-flex rounded-full bg-green-50 p-3" aria-hidden="true">
+            <div data-reveal="card" style="--i:2"><article class="{{ $card }}">
+                <div data-reveal-icon class="mb-5 inline-flex rounded-full bg-green-50 p-3" aria-hidden="true">
                     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1A4731" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
                 </div>
                 <x-t tag="h3" class="mb-2.5 text-lg font-bold text-[#0F1A12]" en="Status Tracking" id="Pantau Status" />
@@ -222,7 +224,7 @@
 
 {{-- ── 6. CTA banner ── --}}
 <section class="relative overflow-hidden bg-[#1A4731] py-[88px] text-center text-white before:pointer-events-none before:absolute before:-top-[260px] before:-left-[140px] before:size-[520px] before:rounded-full before:bg-[radial-gradient(circle,rgba(255,255,255,0.08)_0%,transparent_70%)] before:content-[''] after:pointer-events-none after:absolute after:-right-[120px] after:-bottom-[240px] after:size-[460px] after:rounded-full after:bg-[radial-gradient(circle,rgba(255,255,255,0.08)_0%,transparent_70%)] after:content-['']">
-    <div data-reveal class="relative mx-auto max-w-[1160px] px-4 sm:px-6">
+    <div data-reveal="cta" class="relative mx-auto max-w-[1160px] px-4 sm:px-6">
         <x-t tag="h2" class="mb-3.5 text-[clamp(28px,4vw,42px)] leading-[1.15] font-extrabold tracking-[-0.025em]" en="Ready to report a problem?" id="Siap melaporkan masalah?" />
         <x-t tag="p" class="mx-auto mb-8 max-w-[520px] text-[16.5px] leading-relaxed text-white/80"
              en="Join the residents of Desa Punggul who already use Bantu Desa."
@@ -267,13 +269,15 @@
 </footer>
 
 <script>
-    // Reveal each [data-reveal] once, as it comes into view
+    // Reveal each [data-reveal] once, as it comes into view (see reveal.js)
     (function () {
         if (!document.documentElement.classList.contains('bd-reveal-on')) return;
         var observer = new IntersectionObserver(function (entries) {
             entries.forEach(function (entry) {
                 if (!entry.isIntersecting) return;
-                entry.target.classList.add('is-in');
+                // GSAP version once reveal.js has loaded, else the CSS fade-up
+                if (window.bdRevealEnter) window.bdRevealEnter(entry.target);
+                else entry.target.classList.add('is-in');
                 observer.unobserve(entry.target);
             });
         }, { rootMargin: '0px 0px -8% 0px' });
