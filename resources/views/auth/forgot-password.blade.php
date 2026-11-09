@@ -33,7 +33,7 @@
                 @endif
 
                 @if (session('success'))
-                    <div class="alert-success">{{ session('success') }}</div>
+                    <div class="alert-success">@include('partials.flash-text', ['msg' => session('success')])</div>
                 @endif
 
                 <form method="POST" action="{{ route('password.forgot.send') }}" novalidate>

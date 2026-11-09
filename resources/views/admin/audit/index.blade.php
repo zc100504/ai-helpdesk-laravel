@@ -8,6 +8,7 @@
         'ticket.approved'         => 'Saran AI disetujui',
         'ticket.overridden'       => 'Saran AI diubah admin',
         'ticket.resolved'         => 'Laporan diselesaikan',
+        'ticket.status_updated'   => 'Status laporan diubah',
         'ticket.sla_updated'      => 'Batas waktu diubah',
         'ticket.walkin_created'   => 'Laporan langsung dibuat',
         'ticket.account_linked'   => 'Laporan ditautkan ke akun warga',

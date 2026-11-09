@@ -37,17 +37,23 @@ class PasswordResetController extends Controller
      */
     public function sendResetToken(Request $request)
     {
+        $t = $this->translator();
+
         $request->validate([
             'identifier' => 'required|string|max:255',
+        ], [
+            'identifier.*' => $t('Enter your email or phone number.', 'Masukkan email atau nomor HP Anda.'),
         ]);
 
         $identifier = trim($request->identifier);
         $isEmail    = (bool) filter_var($identifier, FILTER_VALIDATE_EMAIL);
 
         // Same generic message whether or not the account exists, to
-        // prevent user enumeration.
-        $generic = 'If an account exists with this email or phone, '
-            . 'you will receive reset instructions.';
+        // prevent user enumeration. Flashes are bilingual (partials/flash-text).
+        $generic = [
+            'en' => 'If an account exists with this email or phone, you will receive reset instructions.',
+            'id' => 'Jika ada akun dengan email atau nomor HP ini, petunjuk atur ulang kata sandi akan dikirim.',
+        ];
 
         // Same field detection as AuthController::login
         // Deactivated accounts get the same generic answer as unknown ones
@@ -58,10 +64,12 @@ class PasswordResetController extends Controller
         }
 
         if (! $isEmail && ! $user->email) {
-            return back()->with('success',
-                'This account was registered with phone only. '
-                . 'Please visit the village office in person to reset '
-                . 'your password, or contact admin at admin@desapunggul.id');
+            return back()->with('success', [
+                'en' => 'This account was registered with a phone number only. Please visit the village office in person '
+                    . 'to reset your password, or contact admin at admin@desapunggul.id',
+                'id' => 'Akun ini hanya terdaftar dengan nomor HP. Silakan datang ke kantor desa untuk mengatur ulang '
+                    . 'kata sandi, atau hubungi admin di admin@desapunggul.id',
+            ]);
         }
 
         // Token is always keyed by the email it is delivered to
@@ -102,16 +110,17 @@ class PasswordResetController extends Controller
             Log::error('Password reset email failed: ' . $e->getMessage());
 
             return back()->withErrors([
-                'identifier' => 'We could not send the reset email right now. '
-                    . 'Please try again later or contact admin at '
-                    . 'admin@desapunggul.id',
+                'identifier' => $t(
+                    'We could not send the reset email right now. Please try again later or contact admin at admin@desapunggul.id',
+                    'Email atur ulang kata sandi belum bisa dikirim. Coba lagi nanti atau hubungi admin di admin@desapunggul.id'
+                ),
             ]);
         }
 
-        return back()->with('success', $isEmail
-            ? $generic
-            : 'Reset instructions sent to the email address '
-                . 'registered with this phone number.');
+        return back()->with('success', $isEmail ? $generic : [
+            'en' => 'Reset instructions were sent to the email address registered with this phone number.',
+            'id' => 'Petunjuk atur ulang kata sandi sudah dikirim ke email yang terdaftar dengan nomor HP ini.',
+        ]);
     }
 
     /**
@@ -125,7 +134,7 @@ class PasswordResetController extends Controller
         if (! $token || ! $identifier) {
             return redirect()
                 ->route('password.forgot')
-                ->withErrors(['token' => 'Invalid reset link.']);
+                ->withErrors(['token' => $this->translator()('Invalid reset link.', 'Tautan atur ulang tidak valid.')]);
         }
 
         return view('auth.reset-password', [
@@ -139,10 +148,19 @@ class PasswordResetController extends Controller
      */
     public function resetPassword(Request $request)
     {
+        $t       = $this->translator();
+        $invalid = $t('Invalid or expired reset link.', 'Tautan atur ulang tidak valid atau sudah kedaluwarsa.');
+
         $request->validate([
             'identifier' => 'required|string',
             'token'      => 'required|string',
             'password'   => 'required|string|min:8|confirmed',
+        ], [
+            'identifier.*'       => $invalid,
+            'token.*'            => $invalid,
+            'password.required'  => $t('Enter a new password.', 'Masukkan kata sandi baru.'),
+            'password.min'       => $t('Password must be at least 8 characters.', 'Kata sandi minimal 8 karakter.'),
+            'password.confirmed' => $t('Passwords do not match.', 'Konfirmasi kata sandi tidak cocok.'),
         ]);
 
         $identifier = $request->identifier;
@@ -153,7 +171,7 @@ class PasswordResetController extends Controller
 
         if (! $record || ! Hash::check($request->token, $record->token)) {
             return back()->withErrors([
-                'token' => 'Invalid or expired reset link.',
+                'token' => $invalid,
             ]);
         }
 
@@ -161,7 +179,7 @@ class PasswordResetController extends Controller
             DB::table(self::TABLE)->where('identifier', $identifier)->delete();
 
             return back()->withErrors([
-                'token' => 'Reset link has expired. Please request a new one.',
+                'token' => $t('Reset link has expired. Please request a new one.', 'Tautan atur ulang sudah kedaluwarsa. Silakan minta tautan baru.'),
             ]);
         }
 
@@ -171,7 +189,7 @@ class PasswordResetController extends Controller
 
         if (! $user) {
             return back()->withErrors([
-                'token' => 'Invalid or expired reset link.',
+                'token' => $invalid,
             ]);
         }
 
@@ -199,7 +217,15 @@ class PasswordResetController extends Controller
 
         return redirect()
             ->route('login')
-            ->with('success', 'Password reset successfully. '
-                . 'Please log in with your new password.');
+            ->with('success', [
+                'en' => 'Password reset successfully. Please log in with your new password.',
+                'id' => 'Kata sandi berhasil diatur ulang. Silakan masuk dengan kata sandi baru.',
+            ]);
+    }
+
+    /** Picks the message for the UI language (SetLocale), like ProfileController. */
+    private function translator(): \Closure
+    {
+        return fn (string $en, string $id) => app()->getLocale() === 'en' ? $en : $id;
     }
 }

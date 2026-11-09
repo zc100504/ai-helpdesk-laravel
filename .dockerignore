@@ -1,0 +1,25 @@
+# Never send secrets or local build output into the image build
+.env
+.env.*
+!.env.example
+.git
+.github
+.claude
+CLAUDE.md
+node_modules
+vendor
+public/build
+public/hot
+public/storage
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/pail
+bootstrap/cache/*.php
+docs
+.phpunit.result.cache
+.phpunit.cache
+*.log
+Thumbs.db
+.DS_Store

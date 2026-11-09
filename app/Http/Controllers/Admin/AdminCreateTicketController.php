@@ -83,13 +83,14 @@ class AdminCreateTicketController extends Controller
 
         $mlResult = null;
         try {
-            $ragUrl   = env('RAG_SERVICE_URL', 'http://127.0.0.1:8001');
-            $response = Http::timeout(30)->post($ragUrl . '/predict', [
+            $response = Http::timeout(30)->post(config('services.rag.url') . '/predict', [
                 'text'      => $ticket->subject . ' ' . $ticket->description,
                 'ticket_id' => $ticket->id,
             ]);
 
-            if ($response->successful()) {
+            // /predict answers HTTP 200 with status "error" when a model fails.
+            // $mlResult stays null then, so the admin is told to fill it in.
+            if ($response->successful() && $response->json('status') === 'success') {
                 $mlResult = $response->json();
 
                 $prediction->update([
@@ -99,6 +100,9 @@ class AdminCreateTicketController extends Controller
                     'confidence_category' => $mlResult['confidence_category'] ?? null,
                     'confidence_priority' => $mlResult['confidence_priority'] ?? null,
                 ]);
+            } else {
+                Log::warning('ML triage failed for walk-in ticket ' . $ticket->id . ': '
+                    . ($response->json('error') ?? 'HTTP ' . $response->status()));
             }
         } catch (\Exception $e) {
             Log::warning('ML triage failed for walk-in ticket ' . $ticket->id . ': ' . $e->getMessage());

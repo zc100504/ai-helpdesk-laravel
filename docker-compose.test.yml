@@ -1,0 +1,27 @@
+# Throwaway PostgreSQL for `php artisan test` (see phpunit.xml).
+# The app's migrations and Ticket::slaAtRisk use Postgres-only SQL, so the
+# tests can't run on SQLite. Data lives in tmpfs and vanishes with the container.
+#
+#   docker compose -f docker-compose.test.yml up -d --wait
+#   php artisan test
+#   docker compose -f docker-compose.test.yml down
+services:
+  postgres-test:
+    # Official postgres image via Google's Docker Hub mirror (Docker Hub's own
+    # CDN downloads fail with EOF on the dev network)
+    image: mirror.gcr.io/library/postgres:16-alpine
+    container_name: helpdesk-test-db
+    environment:
+      POSTGRES_DB: helpdesk_test
+      POSTGRES_USER: helpdesk_test
+      POSTGRES_PASSWORD: helpdesk_test
+    ports:
+      - "127.0.0.1:54329:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    command: ["postgres", "-c", "fsync=off", "-c", "full_page_writes=off"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U helpdesk_test -d helpdesk_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

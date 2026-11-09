@@ -32,10 +32,10 @@
 
 @section('content')
     @if (session('success'))
-        <div role="status" class="{{ $flash }} border-[#1A4731]/15 dark:border-[#8FD3AC]/20 bg-[#E8F0EA] dark:bg-[#1E3428] text-[#1A4731] dark:text-[#8FD3AC]">{{ session('success') }}</div>
+        <div role="status" class="{{ $flash }} border-[#1A4731]/15 dark:border-[#8FD3AC]/20 bg-[#E8F0EA] dark:bg-[#1E3428] text-[#1A4731] dark:text-[#8FD3AC]">@include('partials.flash-text', ['msg' => session('success')])</div>
     @endif
     @if (session('error') || $errors->any())
-        <div role="alert" class="{{ $flash }} border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-red-800 dark:text-red-300">{{ session('error') ?? $errors->first() }}</div>
+        <div role="alert" class="{{ $flash }} border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-red-800 dark:text-red-300">@include('partials.flash-text', ['msg' => session('error') ?? $errors->first()])</div>
     @endif
 
     {{-- ── Summary + progress ── --}}

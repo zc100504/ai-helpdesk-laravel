@@ -1,0 +1,320 @@
+   PASS  Tests\Unit\ExampleTest
+  ✓ that true is true                                                                                            0.01s
+   PASS  Tests\Unit\RagServiceConfigTest
+  ✓ url setting with data set "default is the documented port"                                                   0.14s
+  ✓ url setting with data set "taken from the environment"                                                       0.01s
+  ✓ url setting with data set "trailing slash removed"                                                           0.01s
+  ✓ rag service calls the configured url                                                                         0.03s
+  ✓ application code never calls env directly                                                                    0.04s
+   PASS  Tests\Unit\Services\DashboardServiceTest
+  ✓ unknown periods fall back to thirty days                                                                     0.77s
+  ✓ empty database gives zeros and no averages                                                                   0.09s
+  ✓ totals count this period and the one before                                                                  0.33s
+  ✓ ninety days is drawn in weekly blocks                                                                        0.09s
+  ✓ status counts closed as resolved                                                                             0.21s
+  ✓ priority and ai use the admins decision over the prediction                                                  0.15s
+  ✓ on time rate counts resolved tickets with a deadline                                                         0.33s
+  ✓ ratings average and breakdown                                                                                0.13s
+  ✓ active villagers are those who chatted or reported                                                           0.16s
+  ✓ chats solved by sari exclude escalated or reported chats                                                     0.26s
+  ✓ dashboard page renders for each period                                                                       0.58s
+   PASS  Tests\Unit\Services\NotificationServiceTest
+  ✓ send stores an unread notification with all its fields                                                       0.13s
+  ✓ send defaults to normal priority with no link or ticket                                                      0.08s
+  ✓ send to role reaches only that role                                                                          0.07s
+  ✓ send to role can be limited to one department                                                                0.06s
+  ✓ send to role skips deactivated accounts                                                                      0.14s
+  ✓ send to role never notifies the user who acted                                                               0.13s
+  ✓ send to role with nobody to notify stores nothing                                                            0.07s
+  ✓ send to kepala desa is urgent by default                                                                     0.10s
+  ✓ new ticket notifies admins and the predicted pic department                                                  0.12s
+  ✓ darurat ticket is flagged urgent                                                                             0.10s
+  ✓ when ml was down only admins are told and asked to assign a pic                                              0.07s
+  ✓ walk in ticket is labelled for admins                                                                        0.11s
+  ✓ approval notifies the pic and the owner but no one is escalated                                              0.08s
+  ✓ admin pic override beats the predicted department                                                            0.05s
+  ✓ darurat escalation reaches kepala desa                                                                       0.07s
+  ✓ tinggi escalation reaches the sekretaris desa                                                                0.14s
+  ✓ approval of a walk in without an account notifies no villager                                                0.10s
+  ✓ approval skips a deactivated owner                                                                           0.13s
+  ✓ only a villager owner gets the villager notification                                                         0.08s
+  ✓ resolved ticket asks its owner for a rating                                                                  0.07s
+  ✓ resolved ticket without an owner notifies nobody                                                             0.05s
+  ✓ sla at risk notifies pic and admins but not kepala desa                                                      0.14s
+  ✓ sla overdue also notifies kepala desa as urgent                                                              0.17s
+  ✓ kepala desa gets no link to a ticket they cannot open                                                        0.11s
+  ✓ kepala desa gets a link when the ticket is escalated to them                                                 0.13s
+  ✓ sla warning without a pic still reaches admins                                                               0.12s
+  ✓ retrain notifies admins with the trigger and ticket count                                                    0.09s
+  ✓ labelled ticket count includes approved and overridden only                                                  0.10s
+  ✓ a notification failure is logged not thrown                                                                  0.05s
+  ✓ plain send does not swallow errors                                                                           0.07s
+  ✓ unread count is per user and ignores read notifications                                                      0.09s
+  ✓ mark read marks only that notification                                                                       0.11s
+  ✓ a user cannot mark someone elses notification as read                                                        0.17s
+  ✓ mark all read affects only that user                                                                         0.10s
+   PASS  Tests\Unit\Services\SlaServiceTest
+  ✓ deadline is counted from creation by priority with data set "darurat"                                        0.13s
+  ✓ deadline is counted from creation by priority with data set "tinggi"                                         0.06s
+  ✓ deadline is counted from creation by priority with data set "sedang"                                         0.07s
+  ✓ deadline is counted from creation by priority with data set "rendah"                                         0.07s
+  ✓ missing or unknown priority falls back to sedang with data set "null ( m l down)"                            0.05s
+  ✓ missing or unknown priority falls back to sedang with data set "unknown label"                               0.05s
+  ✓ calculating a deadline does not change the creation time                                                     0.04s
+  ✓ admin priority overrides the ml prediction                                                                   0.12s
+  ✓ ml prediction is used when admin has not set a priority                                                      0.11s
+  ✓ priority is null without a prediction                                                                        0.09s
+  ✓ deadline for a ticket uses its effective priority and creation time                                          0.08s
+  ✓ deadline for a ticket without prediction is sedang                                                           0.06s
+  ✓ deadline for an unsaved ticket counts from now                                                               0.05s
+  ✓ closed tickets are resolved even past the deadline with data set "resolved"                                  0.04s
+  ✓ closed tickets are resolved even past the deadline with data set "closed"                                    0.05s
+  ✓ ticket without a deadline has status none                                                                    0.06s
+  ✓ ticket past its deadline is overdue                                                                          0.06s
+  ✓ ticket exactly at its deadline is not yet overdue                                                            0.06s
+  ✓ ticket with plenty of time left is on track                                                                  0.07s
+  ✓ exactly twenty percent of the window left is still on track                                                  0.07s
+  ✓ just under twenty percent of the window left is at risk                                                      0.08s
+  ✓ at risk is measured against the tickets own window                                                           0.07s
+  ✓ on hold does not pause the clock                                                                             0.08s
+  ✓ time label for open tickets with data set "days and hours left"                                              0.09s
+  ✓ time label for open tickets with data set "hours and minutes left"                                           0.08s
+  ✓ time label for open tickets with data set "minutes left"                                                     0.07s
+  ✓ time label for open tickets with data set "exactly at the deadline"                                          0.08s
+  ✓ time label for open tickets with data set "days and hours late"                                              0.07s
+  ✓ time label for open tickets with data set "hours and minutes late"                                           0.07s
+  ✓ time label for open tickets with data set "minutes late"                                                     0.11s
+  ✓ time label without a deadline is a dash                                                                      0.10s
+  ✓ time label for a closed ticket without a deadline                                                            0.07s
+  ✓ time label for a ticket resolved on time                                                                     0.08s
+  ✓ time label for a ticket resolved late                                                                        0.07s
+  ✓ resolving after the deadline marks the ticket as breached                                                    0.06s
+  ✓ resolving exactly at the deadline is not a breach                                                            0.09s
+  ✓ reopening a breached ticket clears the flag                                                                  0.06s
+  ✓ metrics on an empty database                                                                                 0.07s
+  ✓ metrics percentage counts only closed tickets with a deadline                                                0.09s
+  ✓ metrics count open tickets at risk and overdue                                                               0.09s
+  ✓ status and query scopes apply the same rule with data set "24h window, new"                                  0.13s
+  ✓ status and query scopes apply the same rule with data set "24h window, 25% left"                             0.07s
+  ✓ status and query scopes apply the same rule with data set "24h window, 17% left"                             0.06s
+  ✓ status and query scopes apply the same rule with data set "168h window, 40% left"                            0.07s
+  ✓ status and query scopes apply the same rule with data set "168h window, 17% left"                            0.08s
+  ✓ status and query scopes apply the same rule with data set "past deadline"                                    0.06s
+  ✓ status and query scopes apply the same rule with data set "on hold, nearly out"                              0.06s
+  ✓ status and query scopes apply the same rule with data set "on hold, late"                                    0.04s
+  ✓ status and query scopes apply the same rule with data set "in progress, late"                                0.11s
+  ✓ status and query scopes apply the same rule with data set "resolved, past deadline"                          0.07s
+  ✓ status and query scopes apply the same rule with data set "closed, nearly out"                               0.06s
+  ✓ ticket without a deadline is in neither scope                                                                0.10s
+   PASS  Tests\Unit\TestDatabaseGuardTest
+  ✓ this test run is on the local container                                                                      0.14s
+  ✓ local container is accepted                                                                                  0.06s
+  ✓ anything else is refused with data set "supabase pooler host"                                                0.03s
+  ✓ anything else is refused with data set "supabase real database name"                                         0.06s
+  ✓ anything else is refused with data set "default postgres port"                                               0.06s
+  ✓ anything else is refused with data set " d b u r l overrides the host"                                       0.05s
+  ✓ anything else is refused with data set "another driver"                                                      0.06s
+   PASS  Tests\Feature\Account\VillagerAccountTest
+  ✓ profile and settings pages render                                                                            0.18s
+  ✓ staff are sent away from villager account pages                                                              0.07s
+  ✓ name can change without the password                                                                         0.11s
+  ✓ changing phone needs the current password                                                                    0.12s
+  ✓ changing phone keeps the villagers tickets                                                                   0.10s
+  ✓ phone must be 10 to 15 digits                                                                                0.11s
+  ✓ password change signs out other devices                                                                      0.12s
+  ✓ password change rules                                                                                        0.09s
+   PASS  Tests\Feature\Admin\AccountManagementTest
+  ✓ pages render                                                                                                 0.22s
+  ✓ admin creates a pic account                                                                                  0.05s
+  ✓ staff cannot be created as admin or villager                                                                 0.10s
+  ✓ staff email is required                                                                                      0.13s
+  ✓ kepala desa role and department must match                                                                   0.09s
+  ✓ the last active kepala desa cannot be deactivated or demoted                                                 0.09s
+  ✓ a kepala desa can be deactivated when another is active                                                      0.07s
+  ✓ deactivating staff signs them out and reactivating restores them                                             0.20s
+  ✓ changing a staff password signs them out and logs no password                                                0.08s
+  ✓ staff tools cannot touch admin or villager accounts                                                          0.09s
+  ✓ admin updates a villagers details                                                                            0.05s
+  ✓ villager needs a phone or an email                                                                           0.06s
+  ✓ villager phone must be unique                                                                                0.04s
+  ✓ villager tools redirect or refuse staff accounts                                                             0.12s
+  ✓ villager password reset by admin ends their sessions                                                         0.15s
+  ✓ deactivated villager keeps their tickets                                                                     0.12s
+  ✓ deactivated villager still signed in is logged out on the next request                                       0.08s
+   PASS  Tests\Feature\Admin\TicketTriageTest
+  ✓ admin queue and ticket page render                                                                           0.14s
+  ✓ queue search finds a ticket by number                                                                        0.14s
+  ✓ approving starts work and logs it                                                                            0.11s
+  ✓ approving a darurat ticket escalates to kepala desa                                                          0.07s
+  ✓ approving a tinggi ticket escalates to the sekretaris desa                                                   0.15s
+  ✓ approving a ticket without a prediction is refused                                                           0.11s
+  ✓ approving notifies the owner and the department                                                              0.15s
+  ✓ override replaces the suggestion and recalculates the deadline                                               0.06s
+  ✓ override to darurat escalates to kepala desa                                                                 0.06s
+  ✓ override rejects an unknown priority                                                                         0.15s
+  ✓ admin moves the deadline in bali time with a reason                                                          0.09s
+  ✓ deadline cannot be moved into the past                                                                       0.06s
+  ✓ deadline change needs a reason                                                                               0.08s
+  ✓ deadline of a resolved ticket is locked                                                                      0.08s
+  ✓ csv export neutralises spreadsheet formulas                                                                  0.12s
+  ✓ ticket without a prediction can still be routed by hand                                                      0.22s
+   PASS  Tests\Feature\Auth\PasswordResetTest
+  ✓ forgot password page renders                                                                                 0.11s
+  ✓ reset link is emailed and changes the password once                                                          0.11s
+  ✓ phone number sends the link to the accounts email not the screen                                             0.07s
+  ✓ phone only account is told to visit the village office                                                       0.10s
+  ✓ unknown and deactivated accounts get the same answer                                                         0.08s
+  ✓ wrong token is rejected                                                                                      0.10s
+  ✓ link expires after thirty minutes                                                                            0.08s
+  ✓ new password must be confirmed and eight characters                                                          0.09s
+  ✓ messages follow the villagers language                                                                       0.09s
+  ✓ forgot password page shows the message in both languages                                                     0.09s
+  ✓ successful reset tells the villager in both languages on the login page                                      0.17s
+   PASS  Tests\Feature\Auth\StaffAuthTest
+  ✓ login page renders                                                                                           0.08s
+  ✓ each staff role lands on its own dashboard with data set "admin"                                             0.08s
+  ✓ each staff role lands on its own dashboard with data set "pic"                                               0.10s
+  ✓ each staff role lands on its own dashboard with data set "kepala desa"                                       0.10s
+  ✓ login returns to the page that required it                                                                   0.08s
+  ✓ villagers cannot use the staff portal                                                                        0.06s
+  ✓ staff cannot sign in with a phone number                                                                     0.10s
+  ✓ wrong password is rejected and never flashed back                                                            0.32s
+  ✓ unknown email gets the same error as a wrong password                                                        0.28s
+  ✓ a wrong password on a villager account does not reveal its role                                              0.28s
+  ✓ email and password are required                                                                              0.07s
+  ✓ deactivated staff cannot log in                                                                              0.08s
+  ✓ remember me sets the remember cookie                                                                         0.06s
+  ✓ no remember cookie unless asked for                                                                          0.08s
+  ✓ login rotates the session id and csrf token to stop session fixation                                         0.29s
+  ✓ login is limited to five attempts a minute                                                                   1.17s
+  ✓ guests on staff pages are sent to the staff portal                                                           0.10s
+  ✓ logout returns to the staff portal                                                                           0.09s
+  ✓ logout needs a signed in user                                                                                0.07s
+   PASS  Tests\Feature\Auth\VillagerAuthTest
+  ✓ login page renders                                                                                           0.15s
+  ✓ villager can log in with phone                                                                               0.09s
+  ✓ villager can log in with email                                                                               0.11s
+  ✓ login returns to the page that required it                                                                   0.05s
+  ✓ wrong password is rejected and never flashed back                                                            0.25s
+  ✓ unknown account gets the same error as a wrong password                                                      0.31s
+  ✓ credential and password are required with data set "no credential"                                           0.09s
+  ✓ credential and password are required with data set "no password"                                             0.07s
+  ✓ staff accounts cannot use the villager form with data set "admin"                                            0.08s
+  ✓ staff accounts cannot use the villager form with data set "pic"                                              0.10s
+  ✓ staff accounts cannot use the villager form with data set "kepala desa"                                      0.07s
+  ✓ staff error follows the session language                                                                     0.13s
+  ✓ a wrong password on a staff account does not reveal it is staff                                              0.29s
+  ✓ deactivated villager cannot log in                                                                           0.15s
+  ✓ remember me sets the remember cookie                                                                         0.08s
+  ✓ no remember cookie unless asked for                                                                          0.05s
+  ✓ login rotates the session id and csrf token to stop session fixation                                         0.28s
+  ✓ login claims this browsers guest chats only                                                                  0.08s
+  ✓ login is limited to five attempts a minute                                                                   1.15s
+  ✓ logout ends the session and returns home                                                                     0.09s
+  ✓ logout needs a signed in user                                                                                0.07s
+  ✓ registering creates a villager and signs them in                                                             0.13s
+  ✓ email is optional                                                                                            0.08s
+  ✓ registration cannot choose its own role                                                                      0.10s
+  ✓ invalid registrations are rejected with data set "no name"                                                   0.06s
+  ✓ invalid registrations are rejected with data set "phone too short"                                           0.04s
+  ✓ invalid registrations are rejected with data set "phone too long"                                            0.05s
+  ✓ invalid registrations are rejected with data set "phone not digits"                                          0.05s
+  ✓ invalid registrations are rejected with data set "bad email"                                                 0.06s
+  ✓ invalid registrations are rejected with data set "password too short"                                        0.09s
+  ✓ invalid registrations are rejected with data set "password mismatch"                                         0.08s
+  ✓ phone and email must be unique with data set "phone taken"                                                   0.08s
+  ✓ phone and email must be unique with data set "email taken"                                                   0.13s
+  ✓ registering claims only unlinked tickets with that phone                                                     0.11s
+   PASS  Tests\Feature\Chat\ChatTest
+  ✓ guests can open the chat                                                                                     0.19s
+  ✓ a message is answered by sari and both are saved                                                             0.09s
+  ✓ signed in villagers chats belong to their account                                                            0.12s
+  ✓ html is stripped and script injection is rejected                                                            0.10s
+  ✓ empty and overlong messages are rejected                                                                     0.10s
+  ✓ sari still answers politely when the ai service is down                                                      0.10s
+  ✓ a report suggestion freezes the chat                                                                         0.06s
+  ✓ low confidence answers raise the attempt count                                                               0.07s
+  ✓ new chat starts a fresh conversation                                                                         0.09s
+  ✓ villager can reopen their own chat but not someone elses                                                     0.06s
+  ✓ guest cannot open another browsers guest chat                                                                0.04s
+   PASS  Tests\Feature\ExampleTest
+  ✓ the application returns a successful response                                                                0.16s
+   PASS  Tests\Feature\MlTriageFailureTest
+  ✓ villager report stores a successful prediction                                                               0.09s
+  ✓ villager report survives and logs an ml failure with data set " h t t p 200 with status error"               0.08s
+  ✓ villager report survives and logs an ml failure with data set " h t t p 500"                                 0.06s
+  ✓ villager report survives and logs an ml failure with data set " h t t p 200 with an unexpected body"         0.16s
+  ✓ villager report survives and logs an unreachable service                                                     0.11s
+  ✓ walk in says the ai filled it only when it did                                                               0.09s
+  ✓ walk in tells the admin when the ai failed with data set " h t t p 200 with status error"                    0.08s
+  ✓ walk in tells the admin when the ai failed with data set " h t t p 500"                                      0.13s
+  ✓ walk in tells the admin when the ai failed with data set " h t t p 200 with an unexpected body"              0.09s
+  ✓ walk in audit log records that the ai was unavailable                                                        0.14s
+   PASS  Tests\Feature\Pic\PicWorkflowTest
+  ✓ pic sees only their departments tickets                                                                      0.15s
+  ✓ pic cannot open another departments ticket                                                                   0.08s
+  ✓ pic can open their departments ticket                                                                        0.15s
+  ✓ kepala desa sees only tickets escalated to them                                                              0.15s
+  ✓ sekretaris desa also sees tinggi escalations                                                                 0.14s
+  ✓ resolving records who when and how and tells the villager                                                    0.19s
+  ✓ resolving after the deadline is marked as late                                                               0.15s
+  ✓ resolution notes need at least ten characters                                                                0.08s
+  ✓ pic cannot resolve another departments ticket                                                                0.08s
+  ✓ resolution is sent to the knowledge base                                                                     0.14s
+  ✓ pic can put a ticket on hold                                                                                 0.10s
+  ✓ status change to resolved needs notes                                                                        0.09s
+  ✓ pic cannot set an unknown or admin only status                                                               0.12s
+  ✓ resolved page shows only tickets this pic resolved and their rating                                          0.12s
+  ✓ pic cannot act before the admin approves                                                                     0.15s
+  ✓ finished tickets cannot be resolved again                                                                    0.08s
+  ✓ status changes are written to the audit log                                                                  0.11s
+  ✓ saving the same status changes nothing                                                                       0.05s
+   PASS  Tests\Feature\Security\AccessControlTest
+  ✓ admin pages are closed to everyone else with data set " laporan masuk"                                       0.10s
+  ✓ admin pages are closed to everyone else with data set " dasbor"                                              0.07s
+  ✓ admin pages are closed to everyone else with data set " kelola staf"                                         0.07s
+  ✓ admin pages are closed to everyone else with data set " kelola warga"                                        0.10s
+  ✓ admin pages are closed to everyone else with data set " log aktivitas"                                       0.09s
+  ✓ admin pages are closed to everyone else with data set " walk-in"                                             0.05s
+  ✓ admin pages are closed to everyone else with data set " c s v export"                                        0.09s
+  ✓ admin actions are refused for non admins                                                                     0.12s
+  ✓ pic pages are closed to villagers and guests                                                                 0.07s
+  ✓ villager pages are closed to staff                                                                           0.05s
+  ✓ each role reaches its own home page                                                                          0.24s
+  ✓ notifications page works for every role                                                                      0.12s
+  ✓ public pages send the security headers with data set #0                                                      0.13s
+  ✓ public pages send the security headers with data set #1                                                      0.12s
+  ✓ public pages send the security headers with data set #2                                                      0.08s
+  ✓ public pages send the security headers with data set #3                                                      0.08s
+  ✓ public pages send the security headers with data set #4                                                      0.09s
+  ✓ public pages send the security headers with data set #5                                                      0.09s
+  ✓ language switch accepts only en and id                                                                       0.10s
+   PASS  Tests\Feature\Tickets\TicketSubmissionTest
+  ✓ guests are sent to login before reporting                                                                    0.17s
+  ✓ staff cannot use the villager report form                                                                    0.15s
+  ✓ new report without a chat is blank and skips the ai                                                          0.10s
+  ✓ report from a chat is prefilled with the ai summary and subject                                              0.09s
+  ✓ report form falls back to the transcript when the ai is down                                                 0.11s
+  ✓ someone elses chat cannot be opened in the report form                                                       0.10s
+  ✓ report is owned by the account and copies its contact details                                                0.12s
+  ✓ sla deadline starts from the predicted priority                                                              0.09s
+  ✓ report from a chat keeps the chat and its history                                                            0.12s
+  ✓ someone elses chat cannot be attached to a report                                                            0.11s
+  ✓ subject and description are required                                                                         0.08s
+  ✓ subject longer than 255 characters is rejected                                                               0.07s
+  ✓ a new report notifies the admins                                                                             0.09s
+   PASS  Tests\Feature\Villager\MyReportsAndRatingTest
+  ✓ my reports lists only the villagers own tickets                                                              0.15s
+  ✓ villager can open their own ticket                                                                           0.13s
+  ✓ villager cannot open someone elses ticket                                                                    0.07s
+  ✓ same phone number does not grant access to an unlinked ticket                                                0.10s
+  ✓ guests must sign in to see reports                                                                           0.06s
+  ✓ owner can rate a resolved ticket once                                                                        0.13s
+  ✓ open tickets cannot be rated                                                                                 0.09s
+  ✓ only the owner can rate                                                                                      0.07s
+  ✓ rating must be between one and five                                                                          0.16s
+  ✓ rating comment is stripped of html                                                                           0.15s
+  ✓ rating messages are bilingual                                                                                0.20s
+  ✓ rating validation message follows the ui language                                                            0.13s
+  Tests:    299 passed (1000 assertions)
+  Duration: 34.55s

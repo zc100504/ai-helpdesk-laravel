@@ -48,7 +48,7 @@
         </section>
 
         {{-- AI reply generator (sentiment + tone-matched draft) --}}
-        @if ($ticket->status !== 'resolved')
+        @if ($ticket->canBeWorkedOnByPic())
             <section class="bd-card !border-[#1A4731]/15 dark:!border-[#8FD3AC]/15 bg-linear-to-b from-sage/60 to-surface">
                 <h2 class="bd-card-title flex items-center gap-2">
                     <span class="flex size-5 text-brand">@include('partials.bantu-mark', ['size' => 20, 'color' => 'currentColor', 'cut' => 'var(--bd-cut-surface)'])</span>
@@ -162,7 +162,7 @@
             </dl>
         </section>
 
-        @if ($ticket->status !== 'resolved')
+        @if ($ticket->canBeWorkedOnByPic())
             <section class="bd-card">
                 <h2 class="bd-card-title">Tindakan</h2>
 
@@ -195,12 +195,17 @@
                     </button>
                 </form>
             </section>
+        @elseif ($ticket->status === 'open')
+            {{-- PicTicketController refuses actions until the admin approves --}}
+            <div role="status" class="bd-alert bd-alert-info">
+                Laporan ini menunggu persetujuan admin. Anda bisa mengubah status dan menyelesaikannya setelah admin menyetujui saran AI.
+            </div>
         @endif
     </div>
 </div>
 @endsection
 
-@if ($ticket->status !== 'resolved')
+@if ($ticket->canBeWorkedOnByPic())
 @push('scripts')
 <script>
 const AI_REPLY_URL = @json(route('pic.tickets.ai-reply', $ticket));

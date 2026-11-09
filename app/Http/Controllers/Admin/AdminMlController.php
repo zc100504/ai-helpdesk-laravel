@@ -21,8 +21,7 @@ class AdminMlController extends Controller
 
     public function __construct()
     {
-        $this->ragUrl = rtrim(
-            env('RAG_SERVICE_URL', 'http://127.0.0.1:8001'), '/');
+        $this->ragUrl = config('services.rag.url');
     }
 
     public function index()

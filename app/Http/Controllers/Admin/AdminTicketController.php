@@ -283,15 +283,21 @@ class AdminTicketController extends Controller
             'admin_pic'      => 'required|string',
         ]);
 
+        // A ticket with no prediction row (e.g. older data) gets one here, so
+        // the admin can still route it by hand instead of hitting an error
+        $prediction = $ticket->mlPrediction
+            ?? $ticket->mlPrediction()->create(['status' => 'pending']);
+
         $oldPrediction = [
-            'predicted_category' => $ticket->mlPrediction->predicted_category,
-            'predicted_priority' => $ticket->mlPrediction->predicted_priority,
+            'predicted_category' => $prediction->predicted_category,
+            'predicted_priority' => $prediction->predicted_priority,
         ];
 
-        $ticket->mlPrediction->update(array_merge(
+        $prediction->update(array_merge(
             $validated,
             ['status' => 'overridden']
         ));
+        $ticket->setRelation('mlPrediction', $prediction);
 
         // Determine escalation and SLA deadline from the (now-overridden) priority
         $escalation = $ticket->getEscalationLevel();
@@ -380,8 +386,7 @@ class AdminTicketController extends Controller
     public function syncDrive()
     {
         try {
-            $ragUrl = env('RAG_SERVICE_URL',
-                          'http://127.0.0.1:8001');
+            $ragUrl = config('services.rag.url');
 
             // POST triggers async sync,
             // returns immediately with job_id
@@ -445,7 +450,7 @@ class AdminTicketController extends Controller
                 return;
             }
 
-            $ragUrl = rtrim(env('RAG_SERVICE_URL', 'http://127.0.0.1:8001'), '/');
+            $ragUrl = config('services.rag.url');
             $response = Http::connectTimeout(2)->timeout(5)
                 ->post($ragUrl . '/retrain');
             $status = $response->json('status');

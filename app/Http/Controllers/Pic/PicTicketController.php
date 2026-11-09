@@ -173,6 +173,10 @@ class PicTicketController extends Controller
     {
         $this->authorizeTicket($ticket);
 
+        if ($blocked = $this->blockedReason($ticket)) {
+            return back()->with('error', $blocked);
+        }
+
         $validated = $request->validate([
             'resolution_notes' => 'required|string|min:10',
         ]);
@@ -205,10 +209,15 @@ class PicTicketController extends Controller
     {
         $this->authorizeTicket($ticket);
 
+        if ($blocked = $this->blockedReason($ticket)) {
+            return back()->with('error', $blocked);
+        }
+
         $validated = $request->validate([
             'status' => 'required|in:in_progress,resolved,Ditangguhkan',
         ]);
 
+        $oldStatus = $ticket->status;
         $update = ['status' => $validated['status']];
 
         if ($validated['status'] === 'resolved') {
@@ -221,9 +230,23 @@ class PicTicketController extends Controller
                 $request->resolution_notes;
         }
 
+        if ($oldStatus === $validated['status']) {
+            return back()->with('info', 'Status tidak berubah.');
+        }
+
         $ticket->update($update);
 
-        if ($validated['status'] === 'resolved') {
+        // Same audit entries as resolve(); other changes (e.g. on hold) too
+        $resolved = $validated['status'] === 'resolved';
+        \App\Models\AuditLog::log(
+            $resolved ? 'ticket.resolved' : 'ticket.status_updated',
+            $ticket,
+            ['status' => $oldStatus],
+            ['status' => $validated['status']]
+                + ($resolved ? ['resolution_notes' => $update['resolution_notes']] : [])
+        );
+
+        if ($resolved) {
             $this->syncResolution($ticket);
             NotificationService::onTicketResolved($ticket);
         }
@@ -243,6 +266,10 @@ class PicTicketController extends Controller
         // Only the assigned PIC department can reply
         $this->authorizeTicket($ticket);
 
+        if ($blocked = $this->blockedReason($ticket)) {
+            return response()->json(['error' => $blocked], 409);
+        }
+
         $request->validate([
             'resolution_note' => 'nullable|string|max:2000',
         ]);
@@ -250,7 +277,7 @@ class PicTicketController extends Controller
         $prediction = $ticket->mlPrediction;
 
         try {
-            $ragUrl = rtrim(env('RAG_SERVICE_URL', 'http://127.0.0.1:8001'), '/');
+            $ragUrl = config('services.rag.url');
 
             $response = Http::timeout(30)
                 ->post($ragUrl . '/ai-reply', [
@@ -315,7 +342,7 @@ class PicTicketController extends Controller
             $prediction = $ticket->mlPrediction;
 
             try {
-                $ragUrl = rtrim(env('RAG_SERVICE_URL', 'http://127.0.0.1:8001'), '/');
+                $ragUrl = config('services.rag.url');
 
                 $response = Http::timeout(120)
                     ->post($ragUrl . '/resolve-sync', [
@@ -375,6 +402,18 @@ class PicTicketController extends Controller
                 ]);
             }
         })->afterResponse();
+    }
+
+    /** Why the PIC can't act on this ticket yet / any more (null = can act). */
+    private function blockedReason(Ticket $ticket): ?string
+    {
+        if ($ticket->canBeWorkedOnByPic()) {
+            return null;
+        }
+
+        return $ticket->status === 'open'
+            ? 'Laporan ini belum disetujui admin. Tunggu sampai admin menyetujui saran AI.'
+            : 'Laporan ini sudah selesai.';
     }
 
     private function authorizeTicket(Ticket $ticket)

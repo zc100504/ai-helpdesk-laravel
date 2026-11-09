@@ -58,7 +58,7 @@ class TicketController extends Controller
 
         if ($messages->count() > 0) {
             try {
-                $ragUrl = env('RAG_SERVICE_URL', 'http://127.0.0.1:8001');
+                $ragUrl = config('services.rag.url');
 
                 $msgData = $messages->map(fn ($m) => [
                     'role'    => $m->role,
@@ -153,14 +153,14 @@ class TicketController extends Controller
         $ticketText = $ticket->subject . ' ' . $ticket->description;
 
         try {
-            $ragUrl = env('RAG_SERVICE_URL', 'http://127.0.0.1:8000');
             $response = Http::timeout(30)
-                ->post($ragUrl . '/predict', [
+                ->post(config('services.rag.url') . '/predict', [
                     'text'      => $ticketText,
                     'ticket_id' => $ticket->id,
                 ]);
 
-            if ($response->successful()) {
+            // /predict answers HTTP 200 with status "error" when a model fails
+            if ($response->successful() && $response->json('status') === 'success') {
                 $prediction = $response->json();
 
                 $ticket->mlPrediction->update([
@@ -171,6 +171,9 @@ class TicketController extends Controller
                     'confidence_priority' => $prediction['confidence_priority'],
                     'status'              => 'pending',
                 ]);
+            } else {
+                Log::warning('ML prediction failed for ticket ' . $ticket->id . ': '
+                    . ($response->json('error') ?? 'HTTP ' . $response->status()));
             }
         } catch (\Exception $e) {
             // ML service unavailable — ticket still saved, prediction stays null.

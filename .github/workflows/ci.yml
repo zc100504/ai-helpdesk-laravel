@@ -1,0 +1,105 @@
+# Laravel CI: PHPUnit on a throwaway Postgres, the Vite build, the Docker image.
+# Runs on every push and pull request to main. Nothing is deployed from here.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: PHPUnit (PHP 8.2, Postgres 16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # Same database phpunit.xml forces (helpdesk_test on port 54329).
+    # tests/TestCase.php refuses to run on anything else, so Supabase is
+    # never touched from CI.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: helpdesk_test
+          POSTGRES_USER: helpdesk_test
+          POSTGRES_PASSWORD: helpdesk_test
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U helpdesk_test -d helpdesk_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          extensions: pdo_pgsql, intl, zip
+          coverage: none
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: composer-${{ hashFiles('composer.lock') }}
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Prepare .env
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Run tests
+        run: php artisan test --log-junit junit.xml
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phpunit-report
+          path: junit.xml
+
+  assets:
+    name: Vite build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [tests, assets]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image (not pushed)
+        run: docker build -t bantu-desa-web:ci .
+      - name: Image starts and answers /up
+        run: |
+          docker run -d --name web -e APP_KEY=base64:$(openssl rand -base64 32) \
+            -e APP_ENV=production -e DB_CONNECTION=pgsql -e SESSION_DRIVER=array \
+            -e CACHE_STORE=array -e LOG_CHANNEL=stderr -p 8080:80 bantu-desa-web:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/up > /dev/null; then echo "web is up"; exit 0; fi
+            sleep 2
+          done
+          docker logs web
+          exit 1

@@ -1,0 +1,57 @@
+# Bantu Desa — production stack on one server (AWS EC2). See docs/deployment.md.
+#
+# Expects both repos side by side:
+#   /opt/bantu-desa/ai-helpdesk-laravel   ← this file, its .env
+#   /opt/bantu-desa/ai-helpdesk-rag       ← its .env, models/, data/, secrets/
+#
+#   docker compose up -d --build
+#   docker compose run --rm web php artisan migrate --force   (only when needed)
+#
+# The database is Supabase (not a container here). Only "web" is published;
+# the Python service is reachable from Laravel at http://rag:8001 and, for
+# checks on the server itself, at 127.0.0.1:8001.
+
+services:
+  web:
+    build: .
+    image: bantu-desa-web
+    env_file: .env
+    environment:
+      RAG_SERVICE_URL: http://rag:8001   # container name, overrides the local 127.0.0.1
+      LOG_CHANNEL: stderr                # docker compose logs web
+    ports:
+      - "80:80"
+    depends_on:
+      - rag
+    restart: unless-stopped
+
+  # SLA at-risk / overdue notifications (routes/console.php: sla:notify every 15 min)
+  scheduler:
+    build: .           # same Dockerfile + image as web (the second build is all cache)
+    image: bantu-desa-web
+    env_file: .env
+    environment:
+      RAG_SERVICE_URL: http://rag:8001
+      LOG_CHANNEL: stderr
+    command: ["php", "artisan", "schedule:work"]
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+
+  rag:
+    build: ../ai-helpdesk-rag
+    image: bantu-desa-rag
+    env_file: ../ai-helpdesk-rag/.env
+    environment:
+      # Paths inside the container (the local .env may hold Windows paths)
+      GOOGLE_SERVICE_ACCOUNT_JSON: /app/secrets/service-account.json
+      GOOGLE_DRIVE_OAUTH_TOKEN: /app/secrets/drive-token.json
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    volumes:
+      - ../ai-helpdesk-rag/models:/app/models   # champion models; retrain writes here
+      - ../ai-helpdesk-rag/data:/app/data       # training_data.csv, drive_cache, resolutions
+      - ../ai-helpdesk-rag/secrets:/app/secrets # service-account.json, drive-token.json
+    ports:
+      - "127.0.0.1:8001:8001"
+    restart: unless-stopped

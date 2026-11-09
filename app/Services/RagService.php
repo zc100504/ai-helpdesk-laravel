@@ -10,7 +10,7 @@ class RagService
 
     public function __construct()
     {
-        $this->baseUrl = env('RAG_SERVICE_URL', 'http://127.0.0.1:8000');
+        $this->baseUrl = config('services.rag.url');
     }
 
     public function query(string $message, string $sessionId, int $attempt = 1, array $conversationHistory = []): array

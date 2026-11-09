@@ -172,9 +172,11 @@
         </section>
 
         {{-- Decision --}}
-        @if ($prediction && $prediction->status === 'pending')
+        {{-- No prediction row at all: the admin can still route it by hand (override creates the row) --}}
+        @if (! $prediction || $prediction->status === 'pending')
             <section class="bd-card">
                 <h2 class="bd-card-title">{{ $en ? 'Admin Decision' : 'Keputusan Admin' }}</h2>
+                @if ($prediction)
                 <form method="POST" action="{{ route('admin.tickets.approve', $ticket) }}" class="mt-4">
                     @csrf
                     <button type="submit" class="bd-btn bd-btn-primary bd-btn-block">
@@ -186,6 +188,9 @@
                 <div class="my-4 flex items-center gap-3 text-xs font-semibold text-faint">
                     <span class="h-px flex-1 bg-line"></span>atau ubah saran<span class="h-px flex-1 bg-line"></span>
                 </div>
+                @else
+                <p class="mt-3 mb-4 text-sm text-muted">Tentukan kategori, prioritas dan bagian secara manual.</p>
+                @endif
 
                 <form method="POST" action="{{ route('admin.tickets.override', $ticket) }}" class="space-y-4">
                     @csrf
@@ -193,7 +198,7 @@
                         <label class="bd-label" for="admin_category">Kategori</label>
                         <select id="admin_category" name="admin_category" class="bd-input" required>
                             @foreach ($categories as $category)
-                                <option value="{{ $category }}" @selected($category === $prediction->predicted_category)>{{ $category }}</option>
+                                <option value="{{ $category }}" @selected($category === $prediction?->predicted_category)>{{ $category }}</option>
                             @endforeach
                         </select>
                     </div>

@@ -39,6 +39,18 @@ class Ticket extends Model
             && $this->rated_at === null;
     }
 
+    /**
+     * A PIC can only act on a ticket (status, resolve, AI reply) once the
+     * admin has approved or overridden the AI's suggestion — before that
+     * the department may still change — and not after it is finished.
+     */
+    public const PIC_WORKABLE_STATUSES = ['in_progress', 'Ditangguhkan'];
+
+    public function canBeWorkedOnByPic(): bool
+    {
+        return in_array($this->status, self::PIC_WORKABLE_STATUSES, true);
+    }
+
     protected static function booted(): void
     {
         // Keep sla_breached in sync wherever a ticket is resolved or

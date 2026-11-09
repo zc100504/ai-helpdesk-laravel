@@ -119,7 +119,7 @@
                         <div role="alert" class="rounded-[7px] bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{{ $errors->first() }}</div>
                     @endif
                     @if (session('success'))
-                        <div role="status" class="rounded-[7px] bg-green-50 px-3.5 py-2.5 text-sm text-green-800">{{ session('success') }}</div>
+                        <div role="status" class="rounded-[7px] bg-green-50 px-3.5 py-2.5 text-sm text-green-800">@include('partials.flash-text', ['msg' => session('success')])</div>
                     @endif
 
                     {{-- Field stays `credential`: AuthController accepts phone OR email.

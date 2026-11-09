@@ -22,14 +22,12 @@ class RagServiceConfigTest extends TestCase
         $saved = [$_ENV['RAG_SERVICE_URL'] ?? null, $_SERVER['RAG_SERVICE_URL'] ?? null, getenv('RAG_SERVICE_URL')];
 
         try {
-            foreach ([$value] as $current) {
-                if ($current === null) {
-                    unset($_ENV['RAG_SERVICE_URL'], $_SERVER['RAG_SERVICE_URL']);
-                    putenv('RAG_SERVICE_URL');
-                } else {
-                    $_ENV['RAG_SERVICE_URL'] = $_SERVER['RAG_SERVICE_URL'] = $current;
-                    putenv("RAG_SERVICE_URL={$current}");
-                }
+            if ($value === null) {
+                unset($_ENV['RAG_SERVICE_URL'], $_SERVER['RAG_SERVICE_URL']);
+                putenv('RAG_SERVICE_URL');
+            } else {
+                $_ENV['RAG_SERVICE_URL'] = $_SERVER['RAG_SERVICE_URL'] = $value;
+                putenv("RAG_SERVICE_URL={$value}");
             }
 
             return (require base_path('config/services.php'))['rag']['url'];
