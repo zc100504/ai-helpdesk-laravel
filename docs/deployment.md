@@ -33,7 +33,7 @@ Update this when anything on the server changes. Test evidence for each step:
 | Firewall | GCP defaults only: SSH 22, ICMP, internal, RDP 3389 (unused). No 80/443/8001 |
 | Linux user | `helpdesk_desapunggul` (uid 1002, in `docker` + group 1000); owns `/opt/bantu-desa` and the saved read-only GitHub token |
 | Connect from the PC | `gcloud compute ssh helpdesk_desapunggul@bantu-desa --zone asia-northeast3-a` |
-| Code | `/opt/bantu-desa/ai-helpdesk-laravel` (commit a556a40 at first deploy), `/opt/bantu-desa/ai-helpdesk-rag` |
+| Code | `/opt/bantu-desa/ai-helpdesk-laravel` (deployed: `81094f2`, 2026-11-11), `/opt/bantu-desa/ai-helpdesk-rag` (deployed: `e6643c5`, 2026-11-11) |
 | rag files | `models/` (3 champion files, SHA-256 checked), `data/`, `secrets/` owned by uid 1000 (the container user), group-writable; secrets 640 |
 | Laravel `.env` | copy of the dev `.env`, chmod 600, with `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=warning`, `SESSION_SECURE_COOKIE=true`, `APP_URL=https://bantudesa.dpdns.org`, `CLOUDFLARE_TUNNEL_TOKEN` (pasted by the student); Gmail SMTP as on the dev PC |
 | Running | `docker compose --profile tunnel up -d`: web, rag, scheduler, cloudflared |
@@ -46,6 +46,9 @@ Update this when anything on the server changes. Test evidence for each step:
 | 2026-11-10 | Sections 0–5: trial, project, VM, Docker + swap, clone, secrets + models, `.env`, first start | All checks pass (D1–D16); two setup problems found and fixed (D6 SSH user, D7 container file permissions); one prediction to re-check in UAT (DO1) |
 | 2026-11-10 | Private browser preview via SSH port-forward (PC port 8090, because `php artisan serve` holds 8080) | D17 pass: pages, admin login, Pengaturan AI. Found DO2: retrain text promises a GPU the VM doesn't have |
 | 2026-11-10 | Section 6a: free domain bantudesa.dpdns.org → Cloudflare, tunnel `bantu-desa` started with `--profile tunnel`, route → `http://web:80` | D18–D21 pass: site live over HTTPS via Cloudflare, https links, Secure cookies. D22 found: http not redirected → fixed the same day with Always Use HTTPS (http → 301 https). Section 6c protection rules not done yet |
+
+| 2026-11-11 | First update via section 8: pulled Laravel `81094f2` + rag `8b76b2a` (DO2–DO5 fixes; CI green on both, confirmed by the student), `docker compose --profile tunnel up -d --build` | web/rag/scheduler recreated, models warm in ~30 s, public site 200, no API key in the new rag log. Live demo-data replay found **DO6** (first question of a chat rewritten and cut off by Gemini) → fixed in the next rag commit |
+| 2026-11-11 | rag `e6643c5` (DO6 fix): pull + `docker compose --profile tunnel up -d --build rag` (only rag rebuilt) | Warm in ~30 s; live replay 12/12 demo questions answered with stable scores, demo story OK in the runs that completed. Found **DO7**: the replay's ~50 Gemini calls hit the key's per-minute quota (429) and one chat request hung > 2 min |
 
 Lessons from section 6a (the order that worked): register the domain with
 "Configure later" → add it to Cloudflare first (Free plan, skip records)

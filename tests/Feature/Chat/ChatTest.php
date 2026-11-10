@@ -126,6 +126,30 @@ class ChatTest extends TestCase
         $this->assertSame([1, 2, 3], Message::where('role', 'user')->orderBy('id')->pluck('attempt')->all());
     }
 
+    /**
+     * DO7: when Gemini stays rate-limited, the Python service answers with a
+     * "Sari sedang sibuk" reply and confidence null. That turn must neither
+     * count towards the report suggestion nor reset the count.
+     */
+    public function test_a_busy_reply_neither_counts_nor_resets_the_attempt_count(): void
+    {
+        $low = ['answer' => null, 'confidence' => 0.4, 'clarification' => 'Di mana lokasinya?', 'suggest_ticket' => false];
+        $busy = ['answer' => 'Maaf, Sari sedang sibuk melayani banyak pertanyaan.', 'confidence' => null,
+                 'clarification' => null, 'suggest_ticket' => false];
+        Http::fake(['rag.test/query' => Http::sequence()
+            ->push([...$low, 'sources' => []])
+            ->push([...$busy, 'sources' => []])
+            ->push([...$low, 'sources' => []])]);
+
+        foreach (['Got di depan rumah saya tersumbat', 'Banjar Tengah, gang samping warung', 'Sudah tiga hari'] as $text) {
+            $this->postJson(route('chat.send'), ['message' => $text])->assertOk();
+        }
+
+        // 1st low → attempt 1; busy reply skipped → the 3rd message is attempt 2
+        $this->assertSame([1, 2, 2], Message::where('role', 'user')->orderBy('id')->pluck('attempt')->all());
+        $this->assertNull(Message::where('role', 'assistant')->orderBy('id')->skip(1)->value('confidence'));
+    }
+
     public function test_new_chat_starts_a_fresh_conversation(): void
     {
         $this->get(route('chat.index'));

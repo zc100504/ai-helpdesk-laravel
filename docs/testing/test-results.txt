@@ -3,8 +3,8 @@
  Laravel frontend: unit + feature tests (PHPUnit)
 ===============================================================================
 
-Latest run      : 2026-11-11 (run 4, after the DO2 fix — retrain note)
-Result          : PASSED — 306 tests, 1017 assertions, 0 failures, 0 errors, 0 skipped
+Latest run      : 2026-11-11 (run 5, + DO7 chat busy-reply test)
+Result          : PASSED — 307 tests, 1022 assertions, 0 failures, 0 errors, 0 skipped
 Note            : the class table (section 1) and the full list (section 5)
                   are from run 2; run 3 only adds Security\TrustedProxyTest (4)
 
@@ -28,6 +28,9 @@ Run history
  4    2026-11-11    306    1017       0  DO2 fixed: Pengaturan AI retrain note
                                          follows the AI server's device;
                                          + Admin\MlSettingsPageTest (3)
+ 5    2026-11-11    307    1022       0  DO7: + ChatTest busy reply (confidence
+                                         null) neither counts nor resets the
+                                         report-suggestion streak
 
 Environment
 -----------
@@ -52,6 +55,7 @@ Raw outputs
   Run 1: docs/testing/full-run-2026-11-09.txt     + junit-2026-11-09.xml
   Run 2: docs/testing/full-run-2026-11-09-r2.txt  + junit-2026-11-09-r2.xml
   Run 4: docs/testing/full-run-2026-11-11-r4.txt  + junit-2026-11-11-r4.xml
+  Run 5: docs/testing/full-run-2026-11-11-r5.txt  + junit-2026-11-11-r5.xml
   (console output with every test listed + JUnit XML, machine-readable)
 
 
@@ -403,8 +407,9 @@ Raw outputs
       tanpa GPU … beberapa jam … memakai banyak memori", GPU (cuda) → "di
       GPU … sekitar satu jam"; unknown (service down) → the cautious CPU
       note. Test: Feature\Admin\MlSettingsPageTest (3 tests) — pass (run 4,
-      2026-11-11, after Docker Desktop was updated). Whether a retrain fits
-      in 4 GB stays open (decide at 50 labels).
+      2026-11-11, after Docker Desktop was updated). Deployed 2026-11-11
+      (Laravel 81094f2). Whether a retrain fits in 4 GB stays open (decide
+      at 50 labels).
 
  Found while preparing the demo data (2026-11-10, live rag service; each
  conversation replayed the way ChatController sends it — docs/demo/demo-data.md)
@@ -427,8 +432,41 @@ Raw outputs
       long-reply drain stories, which never reached the suggestion before,
       now do. Limit: follow-up scores still vary run to run (the follow-up
       is rewritten by Gemini first), so a turn can occasionally land just
-      over 0.65 and be answered from a loosely related document. Not
-      deployed yet.
+      over 0.65 and be answered from a loosely related document (demo
+      story: 5 of 6 runs reached the suggestion on 2026-11-11). Deployed
+      2026-11-11 (rag 8b76b2a).
+ DO6  First question of a chat rewritten and cut off (found 2026-11-11 by
+      replaying the demo data on the live site after the deploy above).
+      Sari's coreference step sent EVERY first message to Gemini, because
+      ChatController saves the message before building the history (so the
+      history is never empty); the "rewrite" sometimes came back cut off —
+      "Bagaimana aturan pengelolaan sampah di Desa Punggul?" → "Bagaimana
+      aturan" — and a question Sari normally answers (0.795) scored 0.478.
+      STATUS: FIXED in the rag repo (run 8, 201 tests): no rewrite without
+      an earlier turn, cut-off rewrites rejected, every text part of a
+      Gemini reply read. Real check: 12/12 demo questions answered, scores
+      identical to the first measurements. Deployed 2026-11-11 (rag
+      e6643c5); live replay: 12/12 answered with the same scores, the
+      first-message rewrite skipped every time, demo story reached the
+      report suggestion in both runs that completed.
+ DO7  Rate limit makes the chat hang. The third live story run timed out
+      (> 2 min): the replays had sent ~50 Gemini requests in a few minutes
+      and the API key's per-minute quota answered HTTP 429. The service
+      waits 10 + 20 + 30 s per Gemini call (also after the last try), so a
+      single chat message can take over a minute — Laravel gives up after
+      30 s and the villager sees "Layanan AI tidak dapat dihubungi".
+      Normal use (a villager typing) stays far below the quota; this was
+      caused by the test load.
+      STATUS: FIXED 2026-11-11 (ai-helpdesk-rag run 9, 208 tests; Laravel
+      run 5, 307 tests): per-request time budgets inside Laravel's
+      timeouts, 2 s / 4 s rate-limit waits and none after the last try,
+      a timeout on every Gemini call (a 39 s reply with no retry was also
+      seen), and a busy Gemini becomes "Maaf, Sari sedang sibuk…" with
+      confidence null. Laravel test ChatTest::test_a_busy_reply_neither_
+      counts_nor_resets_the_attempt_count confirms the busy turn is skipped
+      by the report-suggestion streak. Real 20-query burst: slowest reply
+      13.2 s (was > 2 min). Not deployed yet. Demo rule stays: don't
+      load-test right before recording.
  DO4  Gemini outage → error instead of a retry. One /query got "503
       Service Unavailable" from Gemini; rag_service doesn't catch it, so
       /query answered HTTP 500. Laravel handled it (villager sees "Layanan
@@ -439,7 +477,7 @@ Raw outputs
       500/502/503/504 are retried in every Gemini call, overload waits 1.5 s
       and 3 s (inside Laravel's 30 s), embeddings retried too; if Gemini
       stays down the villager gets "Maaf, sistem sedang sibuk…" instead of
-      an error. Not deployed yet.
+      an error. Deployed 2026-11-11 (rag 8b76b2a).
  DO5  Gemini API key written to the logs. rag_service / ingest_service put
       the key in the request URL (?key=…); when Gemini fails, the
       exception text (with the full URL and key) goes to the container log.
@@ -447,9 +485,10 @@ Raw outputs
       tests): the key goes in the x-goog-api-key header in all 5 files
       that call Gemini; a guard test scans the code for "?key=". Checked
       against the real API (embedding + generate OK; error text has no
-      key). STILL TO DO: deploy to the VM (rebuild rag) and rotate the key
-      in Google AI Studio — the old one appeared in the VM's docker log
-      and in a development session's output.
+      key). Deployed 2026-11-11 (rag 8b76b2a): the new rag container's log
+      has no key (the old container and its log are gone). STILL TO DO:
+      rotate the key in Google AI Studio — the old one appeared in the
+      VM's docker log and in a development session's output.
 
  Not checked yet (need the tunnel / a browser): login and full ticket flow
  on the VM, https + Secure cookies through Cloudflare, real email delivery,

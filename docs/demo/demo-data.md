@@ -17,7 +17,10 @@ time of testing: 24 documents, 272 chunks.
 ## Scene 3A — questions Sari answers from the knowledge base
 
 Pick 1–2 for the video (the first is the best: short, clear steps). All
-scored above 0.65 and came from the right document.
+scored above 0.65 and came from the right document. Since the DO6 fix the
+first question of a chat is used exactly as typed, so these scores are the
+same every time (re-checked 2026-11-11: 12/12 answered, identical scores).
+**Ask your chosen question as the FIRST message of a new chat.**
 
 | # | Type this | Score | Answer comes from |
 |---|---|---|---|
@@ -61,7 +64,11 @@ reply each time:
 
 Re-tested 2026-11-11 with the DO3 fix (Sari no longer "answers" with "that's
 not in my information"): this exact story reached the report suggestion
-**3/3**. A score of exactly 0.640 means the documents looked related but
+**3/3**, and **2/3** in a second set of runs with the DO6 fix — **5 of 6
+overall**. When it fails, a follow-up was rewritten into something a
+village document partly covers and Sari gave a real answer (the count
+restarts). So: **record the chat in its own take**, and redo it if Sari
+answers instead of asking. A score of exactly 0.640 means the documents looked related but
 didn't hold the answer — the fix turned that into a clarifying question.
 The old 4th message *"Iya, mohon segera dicek petugas."* only worked 2/3
 (once it scored 0.676 and Sari answered from a complaint-handling document).
