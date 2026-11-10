@@ -3,8 +3,8 @@
  Laravel frontend: unit + feature tests (PHPUnit)
 ===============================================================================
 
-Latest run      : 2026-11-10 (run 3, after the trusted-proxy change)
-Result          : PASSED — 303 tests, 1006 assertions, 0 failures, 0 errors, 0 skipped
+Latest run      : 2026-11-11 (run 4, after the DO2 fix — retrain note)
+Result          : PASSED — 306 tests, 1017 assertions, 0 failures, 0 errors, 0 skipped
 Note            : the class table (section 1) and the full list (section 5)
                   are from run 2; run 3 only adds Security\TrustedProxyTest (4)
 
@@ -25,6 +25,9 @@ Run history
                                          + TrustedProxyTest (4): real visitor IP,
                                          https URLs, headers from the internet
                                          ignored, per-visitor login limit
+ 4    2026-11-11    306    1017       0  DO2 fixed: Pengaturan AI retrain note
+                                         follows the AI server's device;
+                                         + Admin\MlSettingsPageTest (3)
 
 Environment
 -----------
@@ -48,6 +51,7 @@ Raw outputs
 -----------
   Run 1: docs/testing/full-run-2026-11-09.txt     + junit-2026-11-09.xml
   Run 2: docs/testing/full-run-2026-11-09-r2.txt  + junit-2026-11-09-r2.xml
+  Run 4: docs/testing/full-run-2026-11-11-r4.txt  + junit-2026-11-11-r4.xml
   (console output with every test listed + JUnit XML, machine-readable)
 
 
@@ -293,6 +297,163 @@ Raw outputs
 
  Note: loading models through Docker Desktop's Windows folder share is very
  slow (minutes); C14 used a Docker volume, like local disk on the GCP VM.
+
+
+-------------------------------------------------------------------------------
+ 4c. DEPLOYMENT CHECKS ON THE GCP VM (2026-11-10)
+-------------------------------------------------------------------------------
+ First deployment, docs/deployment.md sections 1–5. VM bantu-desa, project
+ bantu-desa-helpdesksystem, zone asia-northeast3-a (Seoul), e2-medium
+ (2 vCPU, 4 GB), Ubuntu 24.04.5 LTS, 30 GB balanced disk, Shielded VM.
+ Checks run over SSH from the dev PC (curl / docker compose on the VM).
+ The site is NOT public yet: the Cloudflare Tunnel (section 6) waits for
+ the domain, so nothing below went through Cloudflare.
+
+ ID   Check                                                    Result
+ ---  -------------------------------------------------------  ---------------
+ D1   VM created; firewall has only GCP defaults (SSH 22,       PASS
+      ICMP, internal, RDP 3389) — no rule for 80 / 443 / 8001
+ D2   SSH host key matches the fingerprint in the VM's own      PASS
+      boot log (serial port) before it was trusted
+ D3   Docker 29.1 + Compose 2.40 installed; 2 GB swap (kept     PASS
+      after reboot via fstab); automatic security updates on
+ D4   Both private repos cloned with a read-only fine-grained   PASS
+      GitHub token; Laravel at commit a556a40
+ D5   Model files copied from the dev PC; SHA-256 of all three  PASS
+      identical on PC and VM (no corruption in transfer)
+ D6   Two different Linux users: the console SSH button logs   FOUND → FIXED
+      in as helpdesk_desapunggul (owns the code + token), but
+      gcloud ssh from the PC used "zc" — git refused the repos
+      ("dubious ownership"). Fix: always connect as
+      helpdesk_desapunggul (deployment.md section 1 updated)
+ D7   The rag container runs as uid 1000 (the "ubuntu" user)  FOUND → FIXED
+      but the files belonged to uid 1002 with secrets at 600,  (before 1st start)
+      so the container could not have read service-account.json
+      / drive-token.json or written retrain/sync files. Fix:
+      models, data, secrets → 1000:1000, group access kept for
+      the student's user (deployment.md section 3 updated)
+ D8   `docker compose up -d --build`: web healthy, rag          PASS
+      healthy, scheduler running
+ D9   Models load at start-up: category, priority, PIC +       PASS
+      frozen IndoBERT, "[ML] Models warmed up" ~40 s after start;
+      /predict/health finds all three (F1 0.7832 / 0.6819 / 0.8024)
+ D10  Laravel → Supabase from the VM: migrate:status all ran;  PASS
+      13 users, 8 tickets read
+ D11  Pages /, /login, /admin/login, /chat → 200 in            PASS
+      0.11–0.26 s (server side, includes the Supabase queries)
+ D12  Real /predict on the VM CPU: 0.34 s                       PASS
+ D13  Real /query (Gemini + pgvector, Supabase): "Bagaimana    PASS
+      cara membuat surat keterangan domisili?" → correct steps
+      in Indonesian with sources, 6.1 s
+ D14  Only 127.0.0.1:80 and 127.0.0.1:8001 listening — nothing PASS
+      reachable from the internet
+ D15  web container log: 0 lines with error / exception         PASS
+ D16  Resources after warm-up: RAM 2.5 of 3.8 GB used (1.3 GB  INFO
+      available + 2 GB swap); disk 15 of 29 GB used
+ D17  Browser preview through an SSH port-forward (PC          PASS
+      localhost:8090 → VM 127.0.0.1:80): landing page with Vite
+      assets, no console errors; links use the request host;
+      admin login → /admin/tickets with the real 8 tickets
+      (session + Secure cookie OK on http://localhost);
+      Pengaturan AI shows the 3 models + "Berjalan di CPU" and
+      5/50 labelled tickets (Laravel → rag inside Docker OK)
+
+ D18  Domain bantudesa.dpdns.org (DigitalPlat, free) delegated  PASS
+      to Cloudflare (alaric / arya.ns.cloudflare.com); public DNS
+      returns Cloudflare addresses only — the VM's IP is not public
+ D19  cloudflared on the VM: 4 tunnel connections registered     PASS
+      (Cloudflare Seoul, icn06 / icn07, QUIC)
+ D20  Public site through Cloudflare (tested from Malaysia, edge  PASS
+      KUL): /up, /, /login, /register, /admin/login, /chat → 200
+      in 0.24–0.47 s; "Server: cloudflare" + CF-RAY present
+ D21  Behind the tunnel Laravel builds https://bantudesa.dpdns.org PASS
+      links (trusted proxy headers); session + XSRF cookies are
+      Secure, HttpOnly (session), SameSite=Lax; CSP and
+      X-Frame-Options present
+ D22  http:// was NOT redirected to https:// (200 over http)    FOUND → FIXED
+      — Cloudflare "Always Use HTTPS" not switched on yet. Over
+      http the Secure cookies are not sent, so logins would fail.
+      Fix: student turned on SSL/TLS → Edge Certificates → Always
+      Use HTTPS (first attempt didn't take; re-checked in the
+      domain's own settings). Re-test: http://…/login → 301
+      https://bantudesa.dpdns.org/login, https → 200
+      Not tested: logging in on the live site (real accounts —
+      the student does it), WAF / rate-limit rules (section 6c)
+
+ Observation (open — check in user acceptance testing)
+ DO1  /predict on "Jalan di banjar rusak berlubang besar dan berbahaya bagi
+      pengendara" (a damaged road) returned category "Tata Kelola dan
+      Keadilan" (confidence 0.70), priority tinggi, PIC Kasi Pemerintahan.
+      A road would be expected under "Infrastruktur dan Inovasi Desa".
+      One sample only; the deployment is working (same model + file hash as
+      the PC). Test more infrastructure texts in UAT and record per-category
+      results; if it repeats, it is a model-quality finding (category F1 is
+      0.7832, so some misclassification is expected) and the admin
+      approve/override step is the safeguard.
+ DO2  Pengaturan AI says retraining "berjalan di GPU server AI … satu jam
+      atau lebih", but the VM is CPU-only (e2-medium, 4 GB). Fine-tuning two
+      IndoBERT models on 2 CPUs would take many hours and may run out of
+      memory (deployment.md section 1 already says e2-standard-2 / 8 GB for
+      retraining on the server). Not urgent: the button stays locked until
+      50 labelled tickets (now 5). Options: correct the page text, retrain
+      on the dev PC's GPU and copy the champion files up, or resize the VM
+      for a retrain. Decide before the first real retrain.
+      STATUS: TEXT FIXED 2026-11-10 — the note and the confirm dialog follow
+      the device /predict/health reports: CPU → "server AI ini berjalan
+      tanpa GPU … beberapa jam … memakai banyak memori", GPU (cuda) → "di
+      GPU … sekitar satu jam"; unknown (service down) → the cautious CPU
+      note. Test: Feature\Admin\MlSettingsPageTest (3 tests) — pass (run 4,
+      2026-11-11, after Docker Desktop was updated). Whether a retrain fits
+      in 4 GB stays open (decide at 50 labels).
+
+ Found while preparing the demo data (2026-11-10, live rag service; each
+ conversation replayed the way ChatController sends it — docs/demo/demo-data.md)
+ DO3  "I don't know" answers stop the report suggestion. Confidence is
+      only the similarity of the best chunk (0.65 threshold). Longer,
+      detailed follow-ups ("Lokasinya di Banjar Tengah … sudah tiga hari")
+      scored 0.656–0.668, so Sari ANSWERED with "Maaf, informasi … tidak
+      terdapat dalam konteks" — that counts as a confident answer, resets
+      the low-confidence streak, and the villager never gets the report
+      suggestion. Happened in 3 of 4 trial stories. Possible fix: treat a
+      "not in the context" answer as low confidence (or let Gemini return a
+      found / not-found flag), or count clarification turns instead of
+      scores.
+      STATUS: FIXED 2026-11-11 (ai-helpdesk-rag run 7, 197 tests): Gemini
+      answers NOT_FOUND only when nothing in the documents helps; that turn
+      becomes a clarifying question (4th → report suggestion) with
+      confidence 0.64 so ChatController's streak keeps counting — no
+      Laravel change. Live check (real Gemini + knowledge base): 13/13
+      answerable demo questions still answered; the dog, street-light and
+      long-reply drain stories, which never reached the suggestion before,
+      now do. Limit: follow-up scores still vary run to run (the follow-up
+      is rewritten by Gemini first), so a turn can occasionally land just
+      over 0.65 and be answered from a loosely related document. Not
+      deployed yet.
+ DO4  Gemini outage → error instead of a retry. One /query got "503
+      Service Unavailable" from Gemini; rag_service doesn't catch it, so
+      /query answered HTTP 500. Laravel handled it (villager sees "Layanan
+      AI tidak dapat dihubungi. Silakan coba lagi sebentar.") but the
+      message was lost. Possible fix: retry Gemini 429/503 1–2 times with
+      a short back-off, and return a clean error body.
+      STATUS: FIXED 2026-11-10 (ai-helpdesk-rag run 6, 187 tests): 429 and
+      500/502/503/504 are retried in every Gemini call, overload waits 1.5 s
+      and 3 s (inside Laravel's 30 s), embeddings retried too; if Gemini
+      stays down the villager gets "Maaf, sistem sedang sibuk…" instead of
+      an error. Not deployed yet.
+ DO5  Gemini API key written to the logs. rag_service / ingest_service put
+      the key in the request URL (?key=…); when Gemini fails, the
+      exception text (with the full URL and key) goes to the container log.
+      STATUS: FIXED in code 2026-11-10 (ai-helpdesk-rag test run 5, 180
+      tests): the key goes in the x-goog-api-key header in all 5 files
+      that call Gemini; a guard test scans the code for "?key=". Checked
+      against the real API (embedding + generate OK; error text has no
+      key). STILL TO DO: deploy to the VM (rebuild rag) and rotate the key
+      in Google AI Studio — the old one appeared in the VM's docker log
+      and in a development session's output.
+
+ Not checked yet (need the tunnel / a browser): login and full ticket flow
+ on the VM, https + Secure cookies through Cloudflare, real email delivery,
+ behaviour from a phone in Indonesia.
 
 
 -------------------------------------------------------------------------------

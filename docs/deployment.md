@@ -17,6 +17,54 @@ Kept here so the report can explain them.
 | 2026-11-10 | **Laravel trusts the tunnel's forwarded headers** (`bootstrap/app.php`) | Otherwise every visitor shares one IP (rate limits lock everyone out, audit logs useless) and Laravel builds `http://` links on the `https://` site |
 | 2026-11-10 | **Docker log size limits** (`docker-compose.yml`) | Docker keeps logs forever by default and would fill the disk |
 | 2026-11-10 | **Python service loads its models at start-up** | A cold load (30 s – minutes) is longer than Laravel waits for `/predict` (30 s) |
+| 2026-11-10 | **Free DigitalPlat domain `bantudesa.dpdns.org` for now** (Student Pack domain later) | The Student Pack approval was pending. `publicvm.com` names were rejected: not on the Public Suffix List, so Cloudflare's free plan can't add them; DigitalPlat's suffixes are on it. Swapping the domain later = new Cloudflare zone + tunnel route + `APP_URL` |
+| 2026-11-10 | **Database stays on Supabase (not Cloud SQL, not a Postgres container on the VM)** | Considered moving it to GCP. Supabase is free, already holds the data and knowledge-base vectors, and keeps the data safe if the GCP trial ends (~2027-02-08) — only the app would stop. Cloud SQL in Singapore/Jakarta (with the VM there) = future work for a long-term deployment |
+
+## Current deployment (live record)
+
+Update this when anything on the server changes. Test evidence for each step:
+`docs/testing/test-results.txt` section 4c (D1–D17, observations DO1–DO2).
+
+| Setting | Value |
+|---|---|
+| GCP project | `bantu-desa-helpdesksystem` (free trial, US$300 credit, registered 2026-11-10, ends ~2027-02-08 — check Billing → Credits) |
+| VM | `bantu-desa`, zone `asia-northeast3-a`, e2-medium (2 vCPU, 4 GB), Ubuntu 24.04.5 LTS, 30 GB pd-balanced, Shielded VM, no network tags |
+| External IP | ephemeral (changes after stop/start; nothing depends on it) |
+| Firewall | GCP defaults only: SSH 22, ICMP, internal, RDP 3389 (unused). No 80/443/8001 |
+| Linux user | `helpdesk_desapunggul` (uid 1002, in `docker` + group 1000); owns `/opt/bantu-desa` and the saved read-only GitHub token |
+| Connect from the PC | `gcloud compute ssh helpdesk_desapunggul@bantu-desa --zone asia-northeast3-a` |
+| Code | `/opt/bantu-desa/ai-helpdesk-laravel` (commit a556a40 at first deploy), `/opt/bantu-desa/ai-helpdesk-rag` |
+| rag files | `models/` (3 champion files, SHA-256 checked), `data/`, `secrets/` owned by uid 1000 (the container user), group-writable; secrets 640 |
+| Laravel `.env` | copy of the dev `.env`, chmod 600, with `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=warning`, `SESSION_SECURE_COOKIE=true`, `APP_URL=https://bantudesa.dpdns.org`, `CLOUDFLARE_TUNNEL_TOKEN` (pasted by the student); Gmail SMTP as on the dev PC |
+| Running | `docker compose --profile tunnel up -d`: web, rag, scheduler, cloudflared |
+| Public URL | **https://bantudesa.dpdns.org** (live 2026-11-10) |
+| Domain | `bantudesa.dpdns.org`, free from DigitalPlat (registered 2026-11-10, expires 2027-11-10, free renewal within 120 days of expiry), nameservers `alaric.ns.cloudflare.com` + `arya.ns.cloudflare.com`. Temporary while the GitHub Student Pack domain is pending |
+| Cloudflare | Free plan, zone `bantudesa.dpdns.org`; AI bots: search allowed, training blocked, agents disallowed. Tunnel `bantu-desa` (ID f76b9138-…), published application `bantudesa.dpdns.org` → `http://web:80` (DNS record created by the route). Token only in the VM's Laravel `.env` |
+
+| Date | Step | Result |
+|---|---|---|
+| 2026-11-10 | Sections 0–5: trial, project, VM, Docker + swap, clone, secrets + models, `.env`, first start | All checks pass (D1–D16); two setup problems found and fixed (D6 SSH user, D7 container file permissions); one prediction to re-check in UAT (DO1) |
+| 2026-11-10 | Private browser preview via SSH port-forward (PC port 8090, because `php artisan serve` holds 8080) | D17 pass: pages, admin login, Pengaturan AI. Found DO2: retrain text promises a GPU the VM doesn't have |
+| 2026-11-10 | Section 6a: free domain bantudesa.dpdns.org → Cloudflare, tunnel `bantu-desa` started with `--profile tunnel`, route → `http://web:80` | D18–D21 pass: site live over HTTPS via Cloudflare, https links, Secure cookies. D22 found: http not redirected → fixed the same day with Always Use HTTPS (http → 301 https). Section 6c protection rules not done yet |
+
+Lessons from section 6a (the order that worked): register the domain with
+"Configure later" → add it to Cloudflare first (Free plan, skip records)
+to get the two nameservers → paste them into the registrar → create the
+tunnel (choose **Docker** to copy the token; nothing is installed on the PC)
+→ the tunnel shows "Connected" only after `docker compose --profile tunnel
+up -d` on the VM → add the route as a **Published application** with service
+`http://web:80` (not https, not localhost). A PC that looked the name up
+before it existed keeps a cached "does not exist" for a while; check with
+`nslookup bantudesa.dpdns.org 1.1.1.1`.
+
+**Private preview before the domain** (only you can see it, only while the
+command runs). From PowerShell `--` gets eaten, so use `--ssh-flag`:
+
+```bash
+gcloud compute ssh helpdesk_desapunggul@bantu-desa --zone asia-northeast3-a --ssh-flag="-N" --ssh-flag="-L 8090:127.0.0.1:80"
+```
+
+Then open http://localhost:8090 (8080 is taken by `php artisan serve`).
 
 ## Architecture
 
@@ -45,6 +93,10 @@ GCP VM (asia-northeast3) ── Docker Compose ───────────
 `web` and `rag` are bound to `127.0.0.1` only (for checks on the VM). No
 queue worker is needed. Supabase is not a container.
 
+Report-quality versions of this picture (draw.io, Google Cloud icons):
+`docs/diagrams/gcp-architecture.drawio` and `system-architecture.drawio` —
+update them when the deployment changes (see `docs/diagrams/README.md`).
+
 ## 0. Accounts and costs (do these first)
 
 | What | Cost | Notes |
@@ -69,6 +121,18 @@ queue worker is needed. Supabase is not a container.
   restart and has no WAF/rules, so it is not for production.
 - **Not suitable:** link shorteners like dub.co (they redirect links; they
   cannot serve a web app or be managed in Cloudflare).
+- **Not suitable: free sub-domains** such as `bantudesa.publicvm.com`
+  (checked 2026-11-10). Cloudflare's free plan only accepts a whole
+  registered domain; `publicvm.com` is not on the Public Suffix List, so
+  Cloudflare treats the name as a sub-domain of someone else's domain and
+  won't add it, and the tunnel's public hostname needs a domain in your own
+  Cloudflare account. Free names that ARE on that list can work:
+  `*.eu.org` (approval can take days to weeks) and DigitalPlat's
+  `*.dpdns.org`, `*.us.kg`, `*.qzz.io`, `*.xx.kg` (all on the list,
+  checked 2026-11-10). With those, set the domain's nameservers to the two
+  Cloudflare gives you (section 6a). Free suffixes carry some risk: a whole
+  suffix can be blocked by spam/phishing filters or school networks, so
+  test the reset-password email and the site from a phone network.
 
 ## 1. Create the VM (Google Cloud console)
 
@@ -84,6 +148,13 @@ queue worker is needed. Supabase is not a container.
 
 Connect with the **SSH** button in the console, or from your PC
 (`gcloud compute ssh bantu-desa --zone asia-northeast3-a`).
+
+**Use one Linux user.** The console SSH button logs in as a user named after
+the Google account (here `helpdesk_desapunggul`), while `gcloud compute ssh`
+from a PC defaults to the Windows user name. Whoever runs the git clone owns
+the code and its saved GitHub token, so from the PC connect as that same user:
+`gcloud compute ssh helpdesk_desapunggul@bantu-desa --zone asia-northeast3-a`,
+and give it Docker access (`sudo usermod -aG docker helpdesk_desapunggul`).
 
 ## 2. Prepare the VM
 
@@ -145,8 +216,16 @@ skipped and resolutions are still learned (see ai-helpdesk-rag CLAUDE.md).
 
 The Laravel `.env` is written on the VM in section 4 (it differs from local).
 
-The rag container runs as uid 1000. If retrain or Drive sync can't write:
-`sudo chown -R 1000:1000 ai-helpdesk-rag/models ai-helpdesk-rag/data`.
+The rag container runs as uid 1000 (on Ubuntu GCP images that is the `ubuntu`
+user, NOT the console SSH user, which gets 1001+). Hand it the mounted folders
+and keep group access for your own user (it is in group 1000 by default):
+
+```bash
+cd /opt/bantu-desa/ai-helpdesk-rag
+sudo chown -R 1000:1000 models data secrets
+sudo chmod -R g+rwX models data
+sudo chmod 750 secrets && sudo chmod 640 secrets/*
+```
 
 ## 4. Laravel production `.env`
 
@@ -264,6 +343,27 @@ press Ctrl+C. Fine to show someone the site; not for real use.
   with `docker image prune`.
 
 ## 8. Updating and rolling back
+
+How a code change reaches the live site (nothing deploys automatically):
+
+1. Change and test on the PC (`php artisan serve`, `php artisan test`, and
+   for the Python service `python -m pytest`).
+2. Commit and push to GitHub (the student does every git command).
+3. Wait for GitHub Actions to be green on that commit.
+4. On the VM (SSH as `helpdesk_desapunggul`), pull and rebuild — below.
+   Claude can run this step on request ("deploy the latest").
+5. Check `https://bantudesa.dpdns.org/up` and the page that changed.
+
+**The dev PC and the live site use the SAME Supabase database.** Anything
+done while testing locally (reports, accounts, ratings, notifications) is
+real data on the live site, and a migration run locally changes the live
+database at once — back up first (section 7) and only run migrations that
+the deployed code can live with. `php artisan test` is safe (it refuses any
+database but the local test Postgres).
+
+Not in git, so copied by hand when they change: either `.env` (edit on
+the VM, then `docker compose --profile tunnel up -d`), model files and
+`secrets/` (`gcloud compute scp`, see section 3).
 
 ```bash
 cd /opt/bantu-desa/ai-helpdesk-rag && git pull

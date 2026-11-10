@@ -113,12 +113,18 @@
             dan hanya menggantikannya jika skornya lebih tinggi. AI penentu bagian tidak dilatih ulang.
         </p>
 
+        @php
+            // Say what the AI server really has (/predict/health "device"):
+            // the live VM is CPU-only, a dev PC may have a GPU (cuda) — DO2
+            $onGpu = str_starts_with((string) ($health['device'] ?? 'cpu'), 'cuda');
+            $retrainTime = $onGpu ? 'sekitar satu jam' : 'beberapa jam';
+        @endphp
         <div class="mt-4">
             @if ($running || $activeJobId)
                 <button class="bd-btn bd-btn-secondary" disabled>Pelatihan ulang sedang berjalan…</button>
             @elseif ($ready && $mlStatus)
                 <form method="POST" action="{{ route('admin.ml.retrain') }}"
-                      onsubmit="return confirm('Mulai pelatihan ulang? Proses berjalan di latar belakang di server AI dan bisa memakan waktu satu jam atau lebih.')">
+                      onsubmit="return confirm('Mulai pelatihan ulang? Proses berjalan di latar belakang di server AI dan bisa memakan waktu {{ $retrainTime }}.')">
                     @csrf
                     <button type="submit" class="bd-btn bd-btn-primary">@include('partials.icon', ['name' => 'refresh', 'size' => 16]) Latih Ulang AI</button>
                 </form>
@@ -130,8 +136,14 @@
         </div>
 
         <p class="mt-4 rounded-xl bg-page px-4 py-3 text-[13px] text-muted">
-            <strong class="text-ink">Catatan:</strong> pelatihan berjalan di GPU server AI dan bisa memakan waktu
-            satu jam atau lebih. Penentuan kategori laporan tetap berjalan, tetapi mungkin lebih lambat sampai selesai.
+            <strong class="text-ink">Catatan:</strong>
+            @if ($onGpu)
+                pelatihan berjalan di GPU server AI dan bisa memakan waktu sekitar satu jam.
+            @else
+                server AI ini berjalan tanpa GPU, jadi pelatihan bisa memakan waktu beberapa jam dan memakai
+                banyak memori. Sebaiknya dijalankan saat kantor sepi.
+            @endif
+            Penentuan kategori laporan tetap berjalan, tetapi mungkin lebih lambat sampai selesai.
         </p>
     </section>
 
