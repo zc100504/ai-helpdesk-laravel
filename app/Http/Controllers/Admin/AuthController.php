@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Rules\Turnstile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -20,13 +21,14 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         // Staff sign in with their work email only (phone login is for villagers)
-        $credentials = $request->validate([
+        $request->validate([
             'email'    => 'required|email',
             'password' => 'required|string',
-        ], [
+        ] + Turnstile::rules('Selesaikan dulu pemeriksaan keamanan (bukan robot), lalu coba lagi.'), [
             'email.required' => 'Masukkan email staf Anda.',
             'email.email'    => 'Masuk menggunakan email staf, bukan nomor HP.',
         ]);
+        $credentials = $request->only('email', 'password');
 
         // Check the password without logging in, so a villager never gets a
         // session (or remember cookie) from this form

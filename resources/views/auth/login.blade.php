@@ -164,6 +164,8 @@
                             <a href="{{ route('password.forgot') }}" class="py-1 text-[11px] font-semibold text-[#1A4731] transition-colors hover:text-[#2A6B4B] hover:underline {{ $focus }}"><x-t en="Forgot password?" id="Lupa kata sandi?" /></a>
                         </div>
 
+                        @include('partials.turnstile')
+
                         <button type="submit" class="h-10 w-full rounded-[7px] bg-[#1A4731] text-sm font-semibold text-white transition-colors hover:bg-[#2A6B4B] active:bg-[#0F2A1D] {{ $focus }}">
                             <x-t en="Log In" id="Masuk" />
                         </button>

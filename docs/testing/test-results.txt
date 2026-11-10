@@ -3,8 +3,8 @@
  Laravel frontend: unit + feature tests (PHPUnit)
 ===============================================================================
 
-Latest run      : 2026-11-11 (run 5, + DO7 chat busy-reply test)
-Result          : PASSED — 307 tests, 1022 assertions, 0 failures, 0 errors, 0 skipped
+Latest run      : 2026-11-11 (run 6, + Cloudflare Turnstile)
+Result          : PASSED — 318 tests, 1096 assertions, 0 failures, 0 errors, 0 skipped
 Note            : the class table (section 1) and the full list (section 5)
                   are from run 2; run 3 only adds Security\TrustedProxyTest (4)
 
@@ -31,6 +31,31 @@ Run history
  5    2026-11-11    307    1022       0  DO7: + ChatTest busy reply (confidence
                                          null) neither counts nor resets the
                                          report-suggestion streak
+ 6    2026-11-11    318    1096       0  Turnstile bot check on register,
+                                         villager login, staff login, forgot
+                                         password + Security\TurnstileTest
+                                         (11): off without keys (forms as
+                                         before), widget on all 4 forms with
+                                         keys (secret never in the page), CSP
+                                         allows only challenges.cloudflare.com,
+                                         missing / rejected token refused
+                                         (no account created), valid token
+                                         accepted with secret + token +
+                                         visitor IP sent to Cloudflare, EN/ID
+                                         message, staff login still signs in
+                                         (the token is not a credential), a
+                                         Cloudflare outage doesn't lock people
+                                         out. Also checked by hand: widget
+                                         renders on 3 forms in the browser
+                                         and a real siteverify round trip with
+                                         Cloudflare's test keys passed.
+                                         First attempt at this run: 40 failed
+                                         — the dev .env had just been given
+                                         Cloudflare's test keys, so Turnstile
+                                         was ON in every older login/register
+                                         test. Fix: phpunit.xml forces both
+                                         TURNSTILE_* keys empty (like the DB
+                                         settings); re-run: 318 passed
 
 Environment
 -----------
@@ -56,6 +81,7 @@ Raw outputs
   Run 2: docs/testing/full-run-2026-11-09-r2.txt  + junit-2026-11-09-r2.xml
   Run 4: docs/testing/full-run-2026-11-11-r4.txt  + junit-2026-11-11-r4.xml
   Run 5: docs/testing/full-run-2026-11-11-r5.txt  + junit-2026-11-11-r5.xml
+  Run 6: docs/testing/full-run-2026-11-11-r6.txt  + junit-2026-11-11-r6.xml
   (console output with every test listed + JUnit XML, machine-readable)
 
 
@@ -465,8 +491,22 @@ Raw outputs
       confidence null. Laravel test ChatTest::test_a_busy_reply_neither_
       counts_nor_resets_the_attempt_count confirms the busy turn is skipped
       by the report-suggestion streak. Real 20-query burst: slowest reply
-      13.2 s (was > 2 min). Not deployed yet. Demo rule stays: don't
-      load-test right before recording.
+      13.2 s (was > 2 min). Deployed 2026-11-11 (rag 83a9416).
+ DO8  Gemini free-tier DAILY quota used up by testing (2026-11-11). After
+      the DO7 deploy a gentle live check got the busy reply; Gemini's 429
+      said: quota GenerateRequestsPerDayPerProjectPerModel-FreeTier, limit
+      500 per day for gemini-3.5-flash-lite, retry in ~14.7 h (resets at
+      midnight US Pacific ≈ 16:00 Malaysia time). The day's replays,
+      bursts and real checks used it up. Until the reset the live Sari,
+      the AI report summary and the PIC AI reply answer "busy" (the DO7
+      fix makes that quick and polite instead of a hang). A new API key in
+      the same project shares the same quota. Each chat message uses 1–3
+      generate calls, so 500/day is enough for a demo recording or a small
+      UAT session, but not for automated testing on the same day.
+      Options: wait for the reset; or enable billing on the Gemini API
+      project (paid tier: far higher limits; flash-lite costs a few cents
+      for a day of testing) — the student's decision. Rule: never run
+      real-Gemini test batches on a recording or UAT day.
  DO4  Gemini outage → error instead of a retry. One /query got "503
       Service Unavailable" from Gemini; rag_service doesn't catch it, so
       /query answered HTTP 500. Laravel handled it (villager sees "Layanan

@@ -196,6 +196,8 @@
                             </div>
                         @endforeach
 
+                        @include('partials.turnstile')
+
                         <button type="submit" class="mt-2 h-10 w-full rounded-[7px] bg-[#1A4731] text-sm font-semibold text-white transition-colors hover:bg-[#2A6B4B] active:bg-[#0F2A1D] {{ $focus }}">
                             <x-t en="Register" id="Daftar" />
                         </button>

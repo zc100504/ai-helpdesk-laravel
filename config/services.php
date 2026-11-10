@@ -34,6 +34,15 @@ return [
         'url' => rtrim(env('RAG_SERVICE_URL', 'http://127.0.0.1:8001'), '/'),
     ],
 
+    // Cloudflare Turnstile (bot check on register, login, staff login and
+    // forgot password). Off unless BOTH keys are set — local dev and the
+    // tests run without it. Keys: Cloudflare dashboard → Turnstile → widget.
+    'turnstile' => [
+        'site_key'   => env('TURNSTILE_SITE_KEY'),
+        'secret_key' => env('TURNSTILE_SECRET_KEY'),
+        'verify_url' => 'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Rules\Turnstile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -16,12 +17,20 @@ class AuthController extends Controller
         return view('auth.login');
     }
 
+    /** Turnstile failure message in the villager's UI language */
+    private function botCheckMessage(): string
+    {
+        return app()->getLocale() === 'en'
+            ? 'Please complete the security check (are you human?) and try again.'
+            : 'Selesaikan dulu pemeriksaan keamanan (bukan robot), lalu coba lagi.';
+    }
+
     public function login(Request $request)
     {
         $request->validate([
             'credential' => 'required|string',
             'password'   => 'required|string',
-        ]);
+        ] + Turnstile::rules($this->botCheckMessage()));
 
         $input    = $request->input('credential');
         $password = $request->input('password');
@@ -82,7 +91,7 @@ class AuthController extends Controller
             'phone'    => 'required|digits_between:10,15|unique:users,phone',
             'email'    => 'nullable|email|max:255|unique:users,email',
             'password' => 'required|string|min:8|confirmed',
-        ]);
+        ] + Turnstile::rules($this->botCheckMessage()));
 
         $user = User::create([
             'name'     => $validated['name'],

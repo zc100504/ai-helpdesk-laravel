@@ -41,7 +41,10 @@ class PasswordResetController extends Controller
 
         $request->validate([
             'identifier' => 'required|string|max:255',
-        ], [
+        ] + \App\Rules\Turnstile::rules($t(
+            'Please complete the security check (are you human?) and try again.',
+            'Selesaikan dulu pemeriksaan keamanan (bukan robot), lalu coba lagi.'
+        )), [
             'identifier.*' => $t('Enter your email or phone number.', 'Masukkan email atau nomor HP Anda.'),
         ]);
 

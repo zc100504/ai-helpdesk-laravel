@@ -33,7 +33,7 @@ Update this when anything on the server changes. Test evidence for each step:
 | Firewall | GCP defaults only: SSH 22, ICMP, internal, RDP 3389 (unused). No 80/443/8001 |
 | Linux user | `helpdesk_desapunggul` (uid 1002, in `docker` + group 1000); owns `/opt/bantu-desa` and the saved read-only GitHub token |
 | Connect from the PC | `gcloud compute ssh helpdesk_desapunggul@bantu-desa --zone asia-northeast3-a` |
-| Code | `/opt/bantu-desa/ai-helpdesk-laravel` (deployed: `81094f2`, 2026-11-11), `/opt/bantu-desa/ai-helpdesk-rag` (deployed: `e6643c5`, 2026-11-11) |
+| Code | `/opt/bantu-desa/ai-helpdesk-laravel` (deployed: `81094f2`, 2026-11-11), `/opt/bantu-desa/ai-helpdesk-rag` (deployed: `83a9416`, 2026-11-11) |
 | rag files | `models/` (3 champion files, SHA-256 checked), `data/`, `secrets/` owned by uid 1000 (the container user), group-writable; secrets 640 |
 | Laravel `.env` | copy of the dev `.env`, chmod 600, with `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=warning`, `SESSION_SECURE_COOKIE=true`, `APP_URL=https://bantudesa.dpdns.org`, `CLOUDFLARE_TUNNEL_TOKEN` (pasted by the student); Gmail SMTP as on the dev PC |
 | Running | `docker compose --profile tunnel up -d`: web, rag, scheduler, cloudflared |
@@ -49,6 +49,15 @@ Update this when anything on the server changes. Test evidence for each step:
 
 | 2026-11-11 | First update via section 8: pulled Laravel `81094f2` + rag `8b76b2a` (DO2–DO5 fixes; CI green on both, confirmed by the student), `docker compose --profile tunnel up -d --build` | web/rag/scheduler recreated, models warm in ~30 s, public site 200, no API key in the new rag log. Live demo-data replay found **DO6** (first question of a chat rewritten and cut off by Gemini) → fixed in the next rag commit |
 | 2026-11-11 | rag `e6643c5` (DO6 fix): pull + `docker compose --profile tunnel up -d --build rag` (only rag rebuilt) | Warm in ~30 s; live replay 12/12 demo questions answered with stable scores, demo story OK in the runs that completed. Found **DO7**: the replay's ~50 Gemini calls hit the key's per-minute quota (429) and one chat request hung > 2 min |
+
+| 2026-11-11 | rag `83a9416` (DO7: time budgets, short waits, timeouts, busy reply) + Laravel `e5137c6` (test + records only, web not rebuilt) | rag healthy, public site 200, no key in the log. A gentle 3-query check got one busy reply: the **Gemini free tier's daily quota (500 generate requests/day for gemini-3.5-flash-lite) was used up by the day's testing** (DO8) — resets ~16:00 Malaysia time |
+
+**Gemini quota (free tier, checked 2026-11-11):** 500 generate requests per
+day per project for `gemini-3.5-flash-lite`, plus a per-minute limit. A
+chat message uses 1–3 of them. Plan recording and UAT days around it, run
+no automated real-Gemini tests on those days. Decision (2026-11-11): stay
+on the free tier and plan around it — revisit only if UAT runs out. A new
+key in the same project does not get a new quota.
 
 Lessons from section 6a (the order that worked): register the domain with
 "Configure later" → add it to Cloudflare first (Free plan, skip records)
@@ -323,8 +332,26 @@ press Ctrl+C. Fine to show someone the site; not for real use.
   `/login`, `/register`, `/forgot-password`, `/admin/login` → more than 20
   requests per 10 seconds from one IP → Block for 10 seconds. (Laravel's own
   limits stay: login 5/min, chat 30/min, tickets 10/min.)
-- **Turnstile** (CAPTCHA alternative) on register / login / forgot password
-  needs a small code change — planned, not done yet.
+- **Turnstile** (Cloudflare's "are you human?" check) on register, villager
+  login, staff login and forgot password — built 2026-11-11, switched on by
+  two keys:
+  1. Cloudflare → **Turnstile → Add widget**: name `Bantu Desa`, hostnames
+     `bantudesa.dpdns.org` (+ `localhost` if you want the real widget on
+     the PC), mode **Managed** → copy the **Site Key** and **Secret Key**.
+  2. On the VM, in `/opt/bantu-desa/ai-helpdesk-laravel/.env` (the student
+     pastes them; the secret is a credential):
+     `TURNSTILE_SITE_KEY=…` and `TURNSTILE_SECRET_KEY=…`
+  3. `docker compose --profile tunnel up -d` (web + scheduler pick up the
+     new `.env`), then open `/register`: the widget shows above the button.
+  - Without the keys the check is simply off (local dev, tests). The dev
+    PC uses Cloudflare's public test keys (always pass, red "testing only"
+    line in the widget).
+  - If Cloudflare's verify endpoint is unreachable, sign-in still works and
+    a warning is logged (`Turnstile verify unreachable`); a token Cloudflare
+    rejects is always refused.
+  - Code: `app/Rules/Turnstile.php`, `resources/views/partials/turnstile.blade.php`,
+    CSP in `app/Http/Middleware/SecurityHeaders.php` allows
+    `challenges.cloudflare.com` (script + frame) only.
 
 ## 7. Monitoring, backups, updates
 

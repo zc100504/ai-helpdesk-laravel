@@ -35,6 +35,10 @@
         <env name="DB_URL" value="" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="RAG_SERVICE_URL" value="http://rag.test" force="true"/>
+        <!-- Turnstile off in tests whatever .env says (the dev .env has
+             Cloudflare's test keys); TurnstileTest switches it on itself -->
+        <env name="TURNSTILE_SITE_KEY" value="" force="true"/>
+        <env name="TURNSTILE_SECRET_KEY" value="" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>

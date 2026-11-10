@@ -52,6 +52,7 @@
                             Enter your email or phone number. Phone-only accounts must visit the village office to reset passwords.
                         </p>
                     </div>
+                    <div class="form-group">@include('partials.turnstile')</div>
                     <button type="submit" class="submit-btn"
                             data-en="Send Reset Instructions" data-id="Kirim Instruksi Reset">Send Reset Instructions</button>
                 </form>

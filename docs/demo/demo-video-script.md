@@ -17,6 +17,12 @@ appears once, in the order it is used in real life.
 
 ## Before you record (checklist)
 
+**Gemini quota:** the free tier allows 500 AI requests per day (each chat
+message uses 1–3). Record on a day when no automated tests ran, and don't
+rehearse the whole video many times on the same day. If Sari only answers
+"Maaf, Sari sedang sibuk…", the day's quota is used up — it resets at
+about 16:00 Malaysia time.
+
 **The day before**
 - [ ] Start the VM (GCP Console → Compute Engine → Start) and open
       https://bantudesa.dpdns.org/up — it should say OK
@@ -167,13 +173,16 @@ Claude to help clean up).
 
 **SHOW**
 1. Click **Masuk untuk Kirim Laporan** → login page → **Daftar**.
-2. Fill in phone, name, (email), password, confirm → submit.
+2. Fill in phone, name, (email), password, confirm. Point at the small
+   **Cloudflare check** above the button (it usually ticks itself) → submit.
 3. You land straight back on the report form, with the chat attached.
 4. *(optional)* Open the chat sidebar: the guest chat is now in this
    account's **history**.
 
 **SAY**
-> Registration needs only a phone number or email. After signing up, the
+> Registration needs only a phone number or email, plus an invisible bot
+> check from Cloudflare, so automated scripts can't create fake accounts
+> and flood the village with fake reports. After signing up, the
 > villager is sent straight back to where they were, and the guest chat now
 > belongs to their account — nothing has to be typed again.
 
@@ -350,9 +359,11 @@ Claude to help clean up).
 >
 > The server has no open web ports. Visitors reach it only through a
 > Cloudflare Tunnel, which provides HTTPS, a web application firewall and
-> rate limiting in front of the site. In the application itself, logins,
-> chat and reports are rate-limited, passwords are hashed, security headers
-> are set, and staff and villager areas are separated by role.
+> rate limiting in front of the site. The sign-in, registration and
+> password-reset forms carry Cloudflare's Turnstile bot check. In the
+> application itself, logins, chat and reports are rate-limited, passwords
+> are hashed, security headers are set, and staff and villager areas are
+> separated by role.
 >
 > The project has over 450 automated tests across both services, run on
 > every push by GitHub Actions — and testing found real bugs, which I fixed
@@ -406,5 +417,6 @@ Pick any:
 | Audit log | 10 |
 | Dark mode | 10 (optional) |
 | AI settings, F1, retraining, Drive sync | 11 |
+| Turnstile bot check on sign-in forms | 4, 12 |
 | HTTPS, Cloudflare Tunnel, WAF, rate limits, GCP, CI, tests | 12 |
 | Walk-in reports, forgot password, profile | 13 (optional) |
