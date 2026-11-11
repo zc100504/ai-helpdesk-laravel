@@ -226,6 +226,20 @@ class VillagerAuthTest extends TestCase
         $this->login(self::PHONE, 'salah-sekali')->assertTooManyRequests();
     }
 
+    public function test_registration_is_limited_to_five_attempts_a_minute(): void
+    {
+        // Failing sign-ups (password mismatch) keep the visitor a guest, so
+        // each one reaches the limiter (O6: /register had no limit)
+        $bad = $this->registration(['password_confirmation' => 'beda-sekali']);
+
+        for ($attempt = 1; $attempt <= 5; $attempt++) {
+            $this->from('/register')->post('/register', $bad)->assertRedirect('/register');
+        }
+
+        $this->from('/register')->post('/register', $bad)->assertTooManyRequests();
+        $this->assertDatabaseCount('users', 0);
+    }
+
     // ── Logout ──────────────────────────────────────────────────────────
 
     public function test_logout_ends_the_session_and_returns_home(): void

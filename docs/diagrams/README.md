@@ -5,13 +5,22 @@
 | `system-architecture.drawio` | Logical architecture: users → Cloudflare → VM (cloudflared, web/Laravel layers, scheduler, rag/FastAPI services, volumes) → Supabase, Gemini, Drive, Gmail | Done 2026-11-10 |
 | `gcp-architecture.drawio` | Deployment on Google Cloud with the official Google Cloud icons: project, region asia-northeast3, VPC + firewall, zone, Compute Engine VM, containers, Persistent Disk; Cloudflare, external services, developer PC + GitHub | Done 2026-11-10 |
 | `use-case-diagram.drawio` | Figure 4.15, iteration 3: the student's iteration-2 diagram redrawn with all 14 review points below applied | Done 2026-11-10 |
+| `rag-architecture.drawio` | How Sari works, in three lanes: ① indexing (Drive sync and resolved reports → extract / OCR → chunk → embed → English summary), ② knowledge store (Supabase `knowledge_base` pgvector table + in-memory BM25 index), ③ answering (`/query`: rewrite follow-ups → hybrid retrieval with RRF → confidence ≥ 0.65? → answer / clarifying question / suggest a report → reply to Laravel). Gemini calls marked ◆ | Done 2026-11-11 |
+| `code-reference.md` | Facts for the class diagram / structure chart / sequence diagrams, taken from the code on 2026-11-11: all 68 routes, each model's fields, relationships and methods, the public methods of the services, the FastAPI endpoints and the main functions of each Python module, plus answers on ticket statuses (no reject / cancel; `closed` unused), O3, NotificationService names and the Iteration 2 deployment | Done 2026-11-11 (regenerate if the code changes) |
+| `use-case-descriptions.md` | All 32 use cases of the iteration 3 diagram (same names/numbers), one compact template each: actors, relations, description, pre-conditions, main flow, alternative flows, post-conditions, "implemented in". Checked against the code 2026-11-11. Keep the ones described in the body there, the rest go in the appendix | Draft done 2026-11-11 |
+| Class diagram / ERD | Models and tables (users, conversations, messages, tickets, ml_predictions, audit_logs, app_notifications, …) | To do |
+| Sequence diagrams | e.g. report → ML triage → admin approve → PIC resolve; chat → RAG answer / report suggestion | To do |
+| Activity diagrams | e.g. chat-to-report flow; SLA + escalation | To do |
 
 Open them in draw.io (desktop app or app.diagrams.net → File → Open). For the
 report: File → Export as → PNG (zoom 200 %, border 10) or PDF.
 
-Both diagrams match the deployment as of 2026-11-10 (docs/deployment.md
-"Current deployment"). Things marked *planned* (Turnstile, Cloud Monitoring
-uptime check, disk snapshots) are not built yet; update the diagrams when they are.
+The two architecture diagrams match the deployment as of 2026-11-11
+(docs/deployment.md "Current deployment"): Cloudflare with WAF managed rules,
+Bot Fight Mode, the rate-limit rule and Turnstile on the sign-in forms
+(regenerated 2026-11-11 — Turnstile was "planned" before). Still marked
+*planned*: Cloud Monitoring uptime check and disk snapshots (not set up);
+update the diagrams when they are.
 
 ## How they were made
 
@@ -23,7 +32,15 @@ runs through a box or label, or two boxes overlap. Re-run after changing it:
 ```bash
 python docs/diagrams/tools/gen_diagrams.py docs/diagrams
 python docs/diagrams/tools/gen_usecase.py docs/diagrams
+python docs/diagrams/tools/gen_rag.py docs/diagrams
 ```
+
+`gen_rag.py` reuses the Diagram class and checks from `gen_diagrams.py`. Its
+facts come from the rag code (rag_service, ingest_service, drive_service,
+resolution_service, db_service) and Laravel's ChatController — numbers shown:
+threshold 0.65, 4-turn rule, top 10 + top 10 → RRF (k = 60) → top 3, BM25
+weight 1.0 / 0.3, chunks 100–500 words with 12 % overlap, 3072-dimension
+vectors, 22 s budget. Update the script when any of these change.
 
 `gen_usecase.py` does the same for the use case diagram (crossing lines,
 lines through a use case / actor name / label, overlapping shapes).

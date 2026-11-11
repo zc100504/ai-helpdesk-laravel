@@ -176,7 +176,7 @@ def system():
         d.box(cid, 300 + i * 280, 100, 240, 52, lbl, card)
 
     d.box("cf", 700, 220, 300, 70,
-          "<b>Cloudflare</b> (edge)<br>DNS · HTTPS / TLS · WAF · rate limiting<br><i>Turnstile on forms — planned</i>",
+          "<b>Cloudflare</b> (edge)<br>DNS · HTTPS / TLS · WAF · bot + rate limits<br>Turnstile on sign-in forms",
           "rounded=1;arcSize=8;fillColor=#FEF3E7;strokeColor=#F38020;")
     d.text("cf_lbl", 470, 180, 370, 30, "HTTPS (443)", 10, "right")
 
@@ -272,7 +272,7 @@ def gcp():
 
     d.icon("users", 70, 300, 48, 48, USER_SVG, "Villagers and<br>village staff", 110, 30)
     d.box("cf", 200, 280, 230, 90,
-          "<b>Cloudflare</b><br>DNS · HTTPS · WAF · rate limits<br>public hostname",
+          "<b>Cloudflare</b><br>DNS · HTTPS · WAF · rate limits<br>Turnstile · public hostname",
           "rounded=1;arcSize=8;fillColor=#FEF3E7;strokeColor=#F38020;")
     d.text("https_lbl", 120, 302, 78, 20, "HTTPS 443", 10)
     d.text("tun_lbl", 200, 376, 230, 44,
@@ -346,6 +346,7 @@ def gcp():
     return d
 
 
-ok = system().save(OUT / "system-architecture.drawio")
-ok = gcp().save(OUT / "gcp-architecture.drawio") and ok
-sys.exit(0 if ok else 1)
+if __name__ == "__main__":   # gen_rag.py imports Diagram from here
+    ok = system().save(OUT / "system-architecture.drawio")
+    ok = gcp().save(OUT / "gcp-architecture.drawio") and ok
+    sys.exit(0 if ok else 1)

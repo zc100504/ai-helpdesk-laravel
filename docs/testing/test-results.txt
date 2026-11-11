@@ -3,8 +3,8 @@
  Laravel frontend: unit + feature tests (PHPUnit)
 ===============================================================================
 
-Latest run      : 2026-11-11 (run 6, + Cloudflare Turnstile)
-Result          : PASSED — 318 tests, 1096 assertions, 0 failures, 0 errors, 0 skipped
+Latest run      : 2026-11-11 (run 7, + register rate limit — O6)
+Result          : PASSED — 319 tests, 1108 assertions, 0 failures, 0 errors, 0 skipped
 Note            : the class table (section 1) and the full list (section 5)
                   are from run 2; run 3 only adds Security\TrustedProxyTest (4)
 
@@ -56,6 +56,14 @@ Run history
                                          test. Fix: phpunit.xml forces both
                                          TURNSTILE_* keys empty (like the DB
                                          settings); re-run: 318 passed
+ 7    2026-11-11    319    1108       0  O6 fixed: POST /register limited to
+                                         5 a minute like /login (it had no
+                                         limit) + VillagerAuthTest
+                                         test_registration_is_limited_to_
+                                         five_attempts_a_minute (5 failing
+                                         sign-ups → redirect, 6th → 429, no
+                                         account created). full-run / junit
+                                         -2026-11-11-r7
 
 Environment
 -----------
@@ -265,6 +273,17 @@ Raw outputs
             test_forgot_password_page_shows_the_message_in_both_languages,
             test_successful_reset_tells_the_villager_in_both_languages_on_the_login_page
 
+ O6  (found 2026-11-11 while writing the use case descriptions)
+     POST /register has no Laravel rate limit (route:list: middleware
+     "guest" only), unlike /login (5/min), /forgot-password (5/min) and
+     /ticket/store (10/min). On the live site it is covered by Turnstile
+     and the Cloudflare rate-limit rule (D23, D24); locally nothing limits
+     it.
+     STATUS: FIXED (run 7) — routes/web.php: POST /register
+     ->middleware('throttle:5,1'), same as /login. Not deployed yet (needs
+     commit + push + rebuild of web on the VM).
+     Test: test_registration_is_limited_to_five_attempts_a_minute
+
 
 -------------------------------------------------------------------------------
  4. NOT COVERED BY THESE AUTOMATED TESTS
@@ -330,7 +349,7 @@ Raw outputs
 
 
 -------------------------------------------------------------------------------
- 4c. DEPLOYMENT CHECKS ON THE GCP VM (2026-11-10)
+ 4c. DEPLOYMENT CHECKS ON THE GCP VM (2026-11-10 – 2026-11-11, D1–D25)
 -------------------------------------------------------------------------------
  First deployment, docs/deployment.md sections 1–5. VM bantu-desa, project
  bantu-desa-helpdesksystem, zone asia-northeast3-a (Seoul), e2-medium
@@ -407,8 +426,31 @@ Raw outputs
       Use HTTPS (first attempt didn't take; re-checked in the
       domain's own settings). Re-test: http://…/login → 301
       https://bantudesa.dpdns.org/login, https → 200
-      Not tested: logging in on the live site (real accounts —
-      the student does it), WAF / rate-limit rules (section 6c)
+ D23  Turnstile enforced on the live /login (2026-11-11, curl,   PASS
+      made-up email, no real account): the page carries the real
+      site key (0x4AAA…); POST with NO token and POST with a FAKE
+      token → both back to /login with "Selesaikan dulu
+      pemeriksaan keamanan (bukan robot), lalu coba lagi." — the
+      password is never checked. No "verify unreachable" warning
+      in laravel.log, so Cloudflare's siteverify itself rejected
+      the fake token. Still open: a real person passing the check
+      (no sign-in / sign-up since Turnstile went live — the last
+      ones were the 04:09–04:27 MYT run-through, before it)
+ D24  Cloudflare rate-limit rule "login-forms" (URI path in      PASS
+      /login /register /forgot-password /admin/login, 20 req /
+      10 s per IP → Block 10 s), deployed by the student
+      2026-11-11. Test from the dev PC: 30 parallel GET /login →
+      all 200 (Cloudflare counts with a few seconds' delay);
+      80 more → 20 × 200 then 60 × 429 "error code: 1015",
+      Retry-After 8; /up unaffected (200); /login back to 200
+      12 s later
+ D25  Free Managed Ruleset + Bot Fight Mode switched on by the    PASS
+      student (dashboard, not visible from outside); afterwards
+      /, /chat, /login, /up still 200 from the dev PC
+      Not tested yet: a real person passing Turnstile and logging
+      in on the live site (real accounts — the student does it,
+      Claude then confirms in audit_logs / sessions); minimum TLS
+      1.2 (the Windows PC's curl can't force TLS versions)
 
  Observation (open — check in user acceptance testing)
  DO1  /predict on "Jalan di banjar rusak berlubang besar dan berbahaya bagi
