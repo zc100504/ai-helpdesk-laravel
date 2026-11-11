@@ -507,6 +507,33 @@ Raw outputs
       project (paid tier: far higher limits; flash-lite costs a few cents
       for a day of testing) — the student's decision. Rule: never run
       real-Gemini test batches on a recording or UAT day.
+      Later the same day: a single request from the dev PC got HTTP 200,
+      but the same key from the VM still got the daily-quota 429 (retry
+      ~12.9 h, same reset moment) — the live site stays "busy" until the
+      reset even when the PC works. Check quota from the VM.
+      Decision: stay on the free tier. 16:46 MYT: quota reset confirmed
+      from the VM (HTTP 200); live model switched back to
+      gemini-3.5-flash-lite; 2 demo questions answered in 2–3 s.
+ DO9  The demo story stops working once the demo has been run through
+      (2026-11-11, live check after the quota reset). The blocked-drain
+      story now gets ANSWERS (confidence 0.66, then 0.81–0.84, 2 of 2
+      runs) instead of ending in the report suggestion. Cause: a run-
+      through's drain report (TICKET-020, resolved on the live site 04:19
+      MYT) was turned into resolution_TICKET-020.md and added to Sari's
+      knowledge base — the "system learns from resolved reports" feature
+      working as designed, but it removes the gap the story depends on.
+      The file exists only on the VM (data/resolutions/) + Supabase
+      knowledge_base: the VM has no Drive write token, so it never reached
+      Drive and "Perbarui Referensi Sari" would not remove it (the clean-
+      up step in docs/demo/demo-data.md was wrong). Fix = remove its
+      chunks (db_service.delete_chunks_by_source) + the file, restart rag.
+      Status: FIXED 2026-11-11 ~17:00 MYT (student's OK): 2 chunks of
+      resolution_TICKET-020.md deleted (knowledge_base 274 -> 272), the
+      file removed (backup kept on the VM in /tmp), rag restarted. Re-test
+      on the live rag: clarify 0.51 / 0.62 / 0.63, then the report
+      suggestion at message 4 ("Iya, tolong"); 1.8–3.3 s per reply.
+      Note for the recording: scene 8 adds the resolution again, so a
+      retake of the chat scenes needs the same clean-up.
  DO4  Gemini outage → error instead of a retry. One /query got "503
       Service Unavailable" from Gemini; rag_service doesn't catch it, so
       /query answered HTTP 500. Laravel handled it (villager sees "Layanan

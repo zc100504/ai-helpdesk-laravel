@@ -156,8 +156,15 @@ writes an anonymised resolution into Google Drive and Sari's knowledge
 base. After recording:
 1. *Kelola Warga* → deactivate **Made Wirawan** (accounts can't be deleted).
 2. Decide whether to keep the drain resolution in the knowledge base (it's
-   realistic and harmless) or delete it from the Drive *Resolutions* folder
-   and press **Perbarui Referensi Sari**.
+   realistic and harmless). **But while it is there, the drain story above
+   no longer ends in a report suggestion** — Sari answers from it (tested
+   2026-11-11: 0.66–0.84). So before any retake of the chat scenes, it must
+   be removed. On the live site it is written only to the VM
+   (`data/resolutions/resolution_TICKET-0NN.md`) and Supabase — not to Drive
+   (no Drive token on the VM), so **Perbarui Referensi Sari does not remove
+   it**. Ask Claude to remove it (delete its chunks + the file, restart rag).
+   Done once on 2026-11-11 for a run-through's TICKET-020; afterwards the
+   story reached the report suggestion again at message 4.
 3. The demo report and its audit-log entries stay — that's expected.
 
 *Optional extra for the video:* after scene 8, ask Sari *"Got di depan rumah

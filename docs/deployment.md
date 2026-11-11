@@ -33,10 +33,11 @@ Update this when anything on the server changes. Test evidence for each step:
 | Firewall | GCP defaults only: SSH 22, ICMP, internal, RDP 3389 (unused). No 80/443/8001 |
 | Linux user | `helpdesk_desapunggul` (uid 1002, in `docker` + group 1000); owns `/opt/bantu-desa` and the saved read-only GitHub token |
 | Connect from the PC | `gcloud compute ssh helpdesk_desapunggul@bantu-desa --zone asia-northeast3-a` |
-| Code | `/opt/bantu-desa/ai-helpdesk-laravel` (deployed: `81094f2`, 2026-11-11), `/opt/bantu-desa/ai-helpdesk-rag` (deployed: `83a9416`, 2026-11-11) |
+| Code | `/opt/bantu-desa/ai-helpdesk-laravel` (deployed: `40cedfa`, 2026-11-11), `/opt/bantu-desa/ai-helpdesk-rag` (deployed: `71ba88c`, 2026-11-11; rag `.env` has no `GEMINI_MODEL` since 16:46 MYT 2026-11-11 → default `gemini-3.5-flash-lite`) |
 | rag files | `models/` (3 champion files, SHA-256 checked), `data/`, `secrets/` owned by uid 1000 (the container user), group-writable; secrets 640 |
 | Laravel `.env` | copy of the dev `.env`, chmod 600, with `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=warning`, `SESSION_SECURE_COOKIE=true`, `APP_URL=https://bantudesa.dpdns.org`, `CLOUDFLARE_TUNNEL_TOKEN` (pasted by the student); Gmail SMTP as on the dev PC |
 | Running | `docker compose --profile tunnel up -d`: web, rag, scheduler, cloudflared |
+| Turnstile | Widget `Bantu Desa` (Managed) for `bantudesa.dpdns.org`; keys only in the VM's Laravel `.env` (`TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`). Live since 2026-11-11 |
 | Public URL | **https://bantudesa.dpdns.org** (live 2026-11-10) |
 | Domain | `bantudesa.dpdns.org`, free from DigitalPlat (registered 2026-11-10, expires 2027-11-10, free renewal within 120 days of expiry), nameservers `alaric.ns.cloudflare.com` + `arya.ns.cloudflare.com`. Temporary while the GitHub Student Pack domain is pending |
 | Cloudflare | Free plan, zone `bantudesa.dpdns.org`; AI bots: search allowed, training blocked, agents disallowed. Tunnel `bantu-desa` (ID f76b9138-…), published application `bantudesa.dpdns.org` → `http://web:80` (DNS record created by the route). Token only in the VM's Laravel `.env` |
@@ -52,9 +53,26 @@ Update this when anything on the server changes. Test evidence for each step:
 
 | 2026-11-11 | rag `83a9416` (DO7: time budgets, short waits, timeouts, busy reply) + Laravel `e5137c6` (test + records only, web not rebuilt) | rag healthy, public site 200, no key in the log. A gentle 3-query check got one busy reply: the **Gemini free tier's daily quota (500 generate requests/day for gemini-3.5-flash-lite) was used up by the day's testing** (DO8) — resets ~16:00 Malaysia time |
 
+| 2026-11-11 | Laravel `40cedfa` (Turnstile): student added the real widget keys to the VM `.env`, `docker compose --profile tunnel up -d --build web scheduler` | Live `/register` serves the widget with the real site key; in the (automated) browser pane Cloudflare's Managed mode showed the "Verifikasi bahwa Anda adalah manusia" box, i.e. domain + key accepted. The full sign-up / sign-in with the check is confirmed by the student in their own browser. Noticed: Cloudflare auto-injects its Web Analytics beacon (`static.cloudflareinsights.com`), which the CSP blocks (console error only) |
+| 2026-11-11 | rag `71ba88c` (answer model = setting); VM rag `.env` `GEMINI_MODEL=gemini-3.1-flash-lite` (flash-lite's daily quota used up), `up -d --build rag` | Live Sari answers again (domicile ID + EN in 5–8 s); 2 of 4 story turns got the busy reply — Google answered 503 / timed out for gemini-3.1-flash-lite (overload on Google's side, not quota). Switch back to `gemini-3.5-flash-lite` after its reset if 3.1 stays flaky |
+| 2026-11-11 16:46 MYT | Quota check from the VM: `gemini-3.5-flash-lite` HTTP 200 (daily quota reset). Removed `GEMINI_MODEL` from the VM rag `.env` (backup `/tmp/rag.env.bak`), `docker compose up -d rag` | rag healthy, `printenv GEMINI_MODEL` empty → default `gemini-3.5-flash-lite`. 2 demo questions answered in 2–3 s, no busy replies. Demo drain story NOT reaching the report suggestion any more (0.66 → 0.81–0.84, 2 runs): `resolution_TICKET-020.md` (a run-through's drain ticket, resolved on the live site 2026-11-11 04:19 MYT, written only to the VM's `data/resolutions/` + Supabase `knowledge_base` — no Drive token on the VM) now answers it. See test-results DO9 |
+| 2026-11-11 ~17:00 MYT | DO9 clean-up (student's OK): `delete_chunks_by_source('resolution_TICKET-020.md')` inside the rag container (2 chunks, 274 → 272), file copied to `/tmp/resolution_TICKET-020.md.removed` then deleted via `docker compose exec rag rm …` (the host user can't write `data/resolutions/`), `docker compose restart rag` | rag healthy; demo story: clarify ×3, report suggestion at message 4, 1.8–3.3 s per reply |
+
 **Gemini quota (free tier, checked 2026-11-11):** 500 generate requests per
 day per project for `gemini-3.5-flash-lite`, plus a per-minute limit. A
-chat message uses 1–3 of them. Plan recording and UAT days around it, run
+chat message uses 1–3 of them. Check it **from the VM** (a request from the
+dev PC with the same key can succeed while the VM is still over its quota):
+a direct `generateContent` call on the VM returns `quotaId` and
+`retryDelay` when the quota is used up.
+
+**Switching the answer model** (each model has its own free daily quota):
+set `GEMINI_MODEL=<model>` in `/opt/bantu-desa/ai-helpdesk-rag/.env`, then
+`docker compose up -d rag` (no rebuild; models reload in ~30 s). Default
+`gemini-3.5-flash-lite`; tested fallback `gemini-3.1-flash-lite`.
+`gemini-3.5-flash` allows only 20 requests/day on the free tier — don't use
+it for the live site. Never change the embedding model (the stored
+knowledge-base vectors depend on it). Optional `GEMINI_THINKING=minimal`
+only for models that think by default (verified on gemini-3.5-flash). Plan recording and UAT days around it, run
 no automated real-Gemini tests on those days. Decision (2026-11-11): stay
 on the free tier and plan around it — revisit only if UAT runs out. A new
 key in the same project does not get a new quota.
