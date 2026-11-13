@@ -1,0 +1,219 @@
+# System and user acceptance testing (UAT) — Bantu Desa
+
+Test cases to run **by hand on the live site** (https://bantudesa.dpdns.org),
+one per expected behaviour, traced to the 32 use cases in
+[../diagrams/use-case-descriptions.md](../diagrams/use-case-descriptions.md).
+Written 2026-11-12 from the use case descriptions and the code; **not run
+yet**. Fill in the *Result* column (and the defect log) as you go.
+
+| Kind of testing | Where | Status |
+|---|---|---|
+| Automated unit/feature tests (322 Laravel + 211 Python) | [test-results.txt](test-results.txt) sections 1–5 | Pass |
+| Deployment checks on the live server (D1–D27) | [test-results.txt](test-results.txt) section 4c | Pass |
+| **System / acceptance testing: this file** — real browser, real AI, real accounts | live site | To run |
+| Usability with villagers and staff (SUS questionnaire) | [usability-evaluation.md](usability-evaluation.md) | To run |
+
+The automated tests fake the AI service and never use a real browser. These
+cases cover what they can't: the real Gemini answers and IndoBERT
+predictions, the browser (JavaScript, phone layout, dark mode, language
+switch), Turnstile, email delivery, the scheduler, and the whole flow across
+the three roles.
+
+## 1. Before testing
+
+- [ ] **Staff passwords changed** in *Kelola Staf* (the dev passwords are the
+      live ones). Use the new ones below; never write them in this file
+- [ ] **Drain resolution removed** from Sari's knowledge base
+      (`resolution_TICKET-021.md`, CLAUDE.md DO9 steps — ask Claude),
+      otherwise UAT-B04 can't reach the report suggestion
+- [ ] Latest code deployed (Deploy button or deployment.md section 8) and
+      `https://bantudesa.dpdns.org/up` answers
+- [ ] **Gemini quota:** this plan uses about 60–70 Gemini requests (chat,
+      summaries, AI reply, resolution documents) of the 500/day. Run no
+      other real-Gemini tests that day; check the quota from the VM first
+      (CLAUDE.md "GEMINI QUOTA")
+- [ ] Two browsers or windows at once: **window 1** villager (a phone if
+      possible), **window 2** admin, **window 3** PIC (a private window
+      each, so the sessions don't mix)
+- [ ] Write down the start time (for the audit log and SLA checks)
+
+## 2. Test data and conventions
+
+| Item | Value |
+|---|---|
+| Report subjects | always start with **[UAT]** so the reports are easy to find and clean up |
+| Villager A | name "UAT Warga A", a spare phone number (10–15 digits), **an email inbox you can open** (UAT-A05) |
+| Villager B | name "UAT Warga B", another spare number, no email |
+| Staff | the seeded accounts with their **new** passwords: admin, Kasi Pelayanan (PIC), Sekretaris Desa, Kepala Desa |
+| Devices | PC Chrome (all cases) + an Android phone (the cases marked 📱) |
+
+**Result:** Pass · Fail (→ defect log) · Blocked (couldn't run; say why) ·
+N/A. **Severity of a defect:** Critical (blocks the main flow or exposes
+data) · Major (a feature doesn't work, there is a workaround) · Minor
+(works, but wrong text or awkward) · Cosmetic.
+
+Suggested order (one realistic story first, then the rest):
+**A01–A04 → B01–B05 → C01–C04 → D01–D04 → E01–E07 → F01–F04 → C05 (DO1)
+→ D05–D10 → G01–G10 → H01–H12 → A05–A10.**
+Time: about 2½–3 hours including the SLA wait (H09–H10).
+
+## 3. Test cases
+
+### A. Access and accounts
+
+| ID | UC | Steps | Expected result | Result |
+|---|---|---|---|---|
+| UAT-A01 | UC-02 | Window 1: open `/register`, enter Villager A's details, pass Turnstile, submit | Account created, signed in, lands on `/chat` | |
+| UAT-A02 | UC-02 | Register again with Villager A's phone number | Error "already registered"; no second account | |
+| UAT-A03 | UC-01 | Sign out. `/login` with Villager A's **phone** + password. Sign out, sign in again with the **email** | Both work; lands on `/chat` | |
+| UAT-A04 | UC-01 | On `/login`, enter the **admin** email + password | Refused; no session (staff must use `/admin/login`) | |
+| UAT-A05 | UC-01a | Sign out. *Lupa kata sandi?* → Villager A's email → submit. Open the email, follow the link, set a new password | Same generic message on screen; email arrives (Indonesian, expiry in WITA); new password works, old one doesn't; using the link a second time is refused | |
+| UAT-A06 | UC-01a | *Lupa kata sandi?* with Villager B's **phone** (no email) | Told to reset in person at the village office; no email sent | |
+| UAT-A07 | UC-03 | Villager A → *Profil*: change the name only, save. Then change the email without the current password | Name saved; the email change asks for the current password | |
+| UAT-A08 | UC-03 | *Pengaturan* → change the password (current + new, min. 8, confirmed) | Saved; sign in with the new one works | |
+| UAT-A09 | UC-23 📱 | On `/`, `/chat` and *Laporan Saya*, switch EN ↔ ID; reload the page | Text switches at once, no flash of the other language after reload; the choice is kept | |
+| UAT-A10 | UC-04 📱 | Villager: *Pengaturan → Tampilan* → Gelap; staff: account menu → *Tampilan* → Gelap. Open a few pages, then back to Terang | Dark theme on villager + staff pages, readable everywhere; no white flash between pages; landing/login stay light | |
+
+### B. Chat with Sari
+
+| ID | UC | Steps | Expected result | Result |
+|---|---|---|---|---|
+| UAT-B01 | UC-05, UC-06 | As a **guest** (private window) on `/chat`: ask *Bagaimana cara membuat surat keterangan domisili?* | Answer in Indonesian with the steps, sources shown; reply within ~10 s | |
+| UAT-B02 | UC-05, UC-06 | Same chat: *How do I get a certificate of domicile?* | Answer in **English** | |
+| UAT-B03 | UC-05 | Tap one of the 4 suggested questions; then open the history sidebar and reopen the first chat | Chip sends its question; the chat is in the history and reopens with its messages | |
+| UAT-B04 | UC-05, UC-06 | **New chat**, type the drain story from [demo-data.md](../demo/demo-data.md): *Got di depan rumah saya tersumbat dan air meluap saat hujan.* → *Di Banjar Tengah, gang samping warung.* → *Airnya sudah masuk ke halaman dan banyak nyamuk.* → *Iya, tolong* | Messages 1–3: clarifying questions; message 4: report suggestion banner, the input is disabled ("Chat ditutup…"); as a guest the banner says sign in first | |
+| UAT-B05 | UC-05, UC-02 | Click the banner as the guest → register Villager B (or sign in) | Returns to the report form; the guest chat now belongs to the account (in its history) | |
+
+### C. Reporting and AI triage
+
+| ID | UC | Steps | Expected result | Result |
+|---|---|---|---|---|
+| UAT-C01 | UC-24 | (Continues B05) Look at the report form | Subject and description prefilled in Indonesian from the chat, "Ringkasan AI" badge; came within 15 s | |
+| UAT-C02 | UC-07 | Add **[UAT]** to the subject, submit | Confirmation with a report number; the button shows a spinner while saving (no double submit) | |
+| UAT-C03 | UC-08–10, UC-12 | Window 2 (admin): open the report | AI category, priority and department with confidences; SLA badge; the chat transcript; admin got a notification | |
+| UAT-C04 | UC-07 | Villager A → *Laporan Saya* → *Laporan baru*: blank form, subject "[UAT] Lampu jalan mati di Banjar Kaja", short description, submit | Saved with no AI summary step; appears in *Laporan Saya* as *Menunggu verifikasi* | |
+| UAT-C05 | UC-08 (**DO1**) | Submit 5 infrastructure reports (villager form or walk-in, subject "[UAT] DO1-n"): 1 *Jalan di banjar rusak berlubang besar dan berbahaya bagi pengendara*; 2 *Jembatan kecil di dekat sawah retak dan hampir roboh*; 3 *Lampu penerangan jalan di gang utama mati sejak seminggu*; 4 *Atap balai banjar bocor saat hujan*; 5 *Saluran irigasi tersumbat dan jalan tergenang*. Record each predicted category | Category *Infrastruktur dan Pemukiman Desa* for each. Record x of 5; a wrong one is a model-quality finding (the admin override is the safeguard), not a system defect | |
+
+### D. Admin review and routing
+
+| ID | UC | Steps | Expected result | Result |
+|---|---|---|---|---|
+| UAT-D01 | UC-13, UC-14 | *Laporan Masuk*: check the 4 KPI cards and the greeting; search "[UAT]"; filter by status *open* | KPIs show numbers; the search lists only the [UAT] reports; the filter works | |
+| UAT-D02 | UC-13a | Open the drain report (C02) → *Setujui Saran AI* | Status *in_progress*; audit `ticket.approved`; the predicted department's PIC and the villager get notifications | |
+| UAT-D03 | UC-13b | Open the street-light report (C04) → override: category *Infrastruktur dan Pemukiman Desa*, priority **tinggi**, department Kasi Pelayanan → save | Saved as *overridden*; status *in_progress*; **Sekretaris Desa** also notified (tinggi escalation) | |
+| UAT-D04 | UC-13c | On the drain report set a new deadline (WITA) **with no reason**; then with a reason | First refused; second saved, badge changes, audit `ticket.sla_updated` with the reason | |
+| UAT-D05 | UC-14a | With the "[UAT]" search active → *Unduh CSV*; open it in Excel / Sheets | Only the filtered reports; columns as in UC-14a; Indonesian text displays correctly | |
+| UAT-D06 | UC-15 | *Buat Laporan Langsung*: name "UAT Walk-in", **Villager B's phone** → the account name appears → tick "Link to …" → subject "[UAT] Walk-in …" → submit | Saved as walk-in, linked to Villager B (shows in B's *Laporan Saya*); AI triage present; audit `ticket.walkin_created` | |
+| UAT-D07 | UC-15, UC-02 | Walk-in with a **new** phone number not registered (don't link). Then register a villager with that number | After registering, the walk-in report appears in the new account's *Laporan Saya* | |
+| UAT-D08 | UC-13b | Override one DO1 report with priority **darurat** | Kepala Desa notified; it appears in Kepala Desa's *Laporan Saya* | |
+| UAT-D09 | UC-13 (**O7**) | Open a new **open** [UAT] report in **two admin tabs**. Tab 1: *Setujui Saran AI*. Tab 2 (not reloaded): press *Setujui Saran AI* again | Refused with "Laporan ini sudah diputuskan sebelumnya…"; nothing changes (no second notification or audit entry). Checks the **O7** fix (run 8) on the live site — deploy it first | |
+| UAT-D10 | UC-12 | Admin bell: badge count, open *Notifikasi*, follow a link, *tandai semua dibaca* | Badge matches; link opens the right report; all marked read | |
+
+### E. PIC work
+
+| ID | UC | Steps | Expected result | Result |
+|---|---|---|---|---|
+| UAT-E01 | UC-14 | Window 3: sign in at `/admin/login` as **Kasi Pelayanan** | Lands on `/pic/tickets`; sees only its department's reports (+ none of the others') | |
+| UAT-E02 | UC-16 | Open a [UAT] report of this department that is still **open** (not approved) | View only, "menunggu persetujuan admin"; no status / resolve buttons | |
+| UAT-E03 | UC-25 | Open the approved drain report → *Ditangguhkan* → *Simpan Status*; choose the same status again | Saved + audit `ticket.status_updated`; the second time "Status tidak berubah"; the villager's tracker shows *Ditangguhkan* | |
+| UAT-E04 | UC-16 | Type a short note, press *Buat Balasan AI* | Within ~20 s: tone (e.g. *netral*) with a face icon and a polite Indonesian reply draft | |
+| UAT-E05 | UC-16 | *Pakai Balasan Ini* → edit → *Tandai Selesai*. Then try notes shorter than 10 characters on another report | Resolved; audit `ticket.resolved`; villager notified. Short notes refused | |
+| UAT-E06 | UC-26 | *Tiket Diselesaikan* (after F02's rating) | The resolved report listed; average + count + star breakdown include the new rating | |
+| UAT-E07 | UC-14 | Sign in as **Sekretaris Desa**, then **Kepala Desa** | Sekdes sees its own department + the *tinggi* escalation (D03); Kepala Desa sees the *darurat* one (D08) and not the others | |
+
+### F. Villager follow-up
+
+| ID | UC | Steps | Expected result | Result |
+|---|---|---|---|---|
+| UAT-F01 | UC-11, UC-12 📱 | Window 1 (Villager B, phone): bell → notification "selesai" → open the report | Tracker at step 4 (animates once); *Tindakan penyelesaian* shows who resolved it and the notes | |
+| UAT-F02 | UC-11 | Rate 4 stars + a comment → submit; try to rate again | Saved, stars shown; second rating refused (bilingual message) | |
+| UAT-F03 | UC-11 | Villager A opens Villager B's report URL (change the number in the address bar) | 404, nothing shown | |
+| UAT-F04 | UC-27 | (After E05, wait 1–2 minutes) **New chat** as any user: *Got di depan rumah saya tersumbat dan air meluap saat hujan.* | Sari now answers from the resolution (the system learned from the solved report). **Then remove that resolution again** (DO9 steps) if the drain story is needed later | |
+
+### G. Admin management
+
+| ID | UC | Steps | Expected result | Result |
+|---|---|---|---|---|
+| UAT-G01 | UC-19 | *Dasbor*: switch 7 / 30 / 90 days; hover a chart; *Lihat tabel* | Numbers change with the period; tooltips; tables match the charts; the [UAT] reports and the rating counted | |
+| UAT-G02 | UC-20 | *Log Aktivitas* | Today's actions listed with user, action in Indonesian, target, IP (a real visitor IP, not one shared address); no passwords anywhere | |
+| UAT-G03 | UC-21 | *Kelola Warga*: edit Villager B's name; reset its password | Saved (`user.updated`, `user.password_reset`); B's open session is signed out | |
+| UAT-G04 | UC-21, UC-01 | Deactivate Villager B → try to sign in as B → reactivate | Sign-in refused "dinonaktifkan"; after reactivating, works; B's reports kept | |
+| UAT-G05 | UC-22 | *Kelola Staf* → create a PIC "UAT PIC" (Kasi Kesejahteraan) → sign in with it | Works at `/admin/login`; sees only that department | |
+| UAT-G06 | UC-22 | Try to set "UAT PIC"'s role to Kepala Desa while keeping department Kasi Kesejahteraan; try to deactivate the only Kepala Desa | Both refused with a clear message | |
+| UAT-G07 | UC-22 | Deactivate "UAT PIC" at the end | Inactive (grey "Tidak aktif"), can't sign in | |
+| UAT-G08 | UC-18 (**DO2**) | *Pengaturan AI* | Champions with F1, labelled count (< 50 → *Latih Ulang* locked); the note says retraining runs on **CPU** on this server (DO2 re-check) | |
+| UAT-G09 | UC-17 | *Perbarui Referensi Sari* once | Started message; audit `knowledge.synced`; no error. Record what it reports (new files indexed or "nothing new") | |
+| UAT-G10 | UC-12 | Check that the actor is never notified of their own action (admin approving in D02 got no "approved" notification) | Correct | |
+
+### H. Security and non-functional
+
+| ID | Area | Steps | Expected result | Result |
+|---|---|---|---|---|
+| UAT-H01 | Access control | Signed in as Villager A, open `/admin/tickets` and `/pic/tickets`; as the PIC open `/admin/staff` | Refused (redirect to sign-in or 403); no data shown | |
+| UAT-H02 | Access control | Signed out, open `/my-reports` and `/ticket/create` | Redirected to `/login` | |
+| UAT-H03 | Turnstile | On `/login` the check box appears; sign-in works only after it passes | As expected | |
+| UAT-H04 | Rate limit | 6 wrong villager logins within a minute | 6th answered "too many attempts" (429) | |
+| UAT-H05 | HTTPS | Open `http://bantudesa.dpdns.org` | Redirected to `https://`; padlock; no mixed-content warning | |
+| UAT-H06 | Input safety | Send Sari `<script>alert(1)</script> halo`; use it as a report subject too | Shown as plain text everywhere (chat, admin, CSV); no pop-up | |
+| UAT-H07 | Phone 📱 | On the phone: landing page demo (plays, pause works), chat, report form, *Laporan Saya*, admin page | Usable at phone width: no sideways scrolling, buttons tappable, sidebar opens/closes | |
+| UAT-H08 | Performance | Time 5 Sari replies and 2 report submissions (stopwatch) | Sari ≤ ~10 s each; report saved ≤ ~15 s; record the times | |
+| UAT-H09 | SLA (UC-13c, UC-12) | On an approved [UAT] report created ≥ 30 min ago, set the deadline to **5 minutes from now**. Wait up to 15 minutes | "at risk" notification to the PIC + admins (scheduler runs every 15 min) | |
+| UAT-H10 | SLA | Wait until the deadline has passed (+ up to 15 min) | "overdue" notification, also to Kepala Desa; red badge | |
+| UAT-H11 | Busy AI | (Only if it happens naturally — don't force it) any "Sari sedang sibuk" reply | The chat doesn't hang; the next message works; it doesn't count toward the report suggestion | |
+| UAT-H12 | Deploy (CD) | Run the Deploy button once (after it is set up) | Green run; site stays up; `/opt/bantu-desa/deploy.log` shows OK | |
+
+## 4. Defect log
+
+| # | Test | What happened (steps, screenshot) | Severity | Fixed in (commit) / decision | Re-test |
+|---|---|---|---|---|---|
+| | | | | | |
+
+## 5. Traceability (use case → test)
+
+| Use case | Tests | Use case | Tests |
+|---|---|---|---|
+| UC-01 Login | A03, A04, G04, H03, H04 | UC-13 Review ticket | C03, D01, D09 (O7) |
+| UC-01a Reset password | A05, A06 | UC-13a Approve | D02 |
+| UC-02 Register | A01, A02, B05, D07 | UC-13b Override | D03, D08 |
+| UC-03 Profile + password | A07, A08 | UC-13c Adjust SLA | D04, H09 |
+| UC-04 Theme | A10 | UC-14 Search / filter | D01, E01, E07 |
+| UC-05 Chat with Sari | B01–B05, H11 | UC-14a Export CSV | D05 |
+| UC-06 RAG | B01, B02, B04 | UC-15 Walk-in | D06, D07 |
+| UC-07 Submit report | C02, C04 | UC-16 Resolve + AI reply | E02, E04, E05 |
+| UC-08 Category | C03, C05 (DO1) | UC-17 Knowledge base | G09 |
+| UC-09 Priority | C03 | UC-18 Retrain | G08 (DO2) |
+| UC-10 PIC | C03, E01 | UC-19 Dashboard | G01 |
+| UC-11 Track + rate | F01–F03 | UC-20 Audit log | G02 |
+| UC-12 Notifications | C03, D02, D03, D10, F01, G10, H09, H10 | UC-21 Villager accounts | G03, G04 |
+| UC-23 Language | A09 | UC-22 Staff accounts | G05–G07 |
+| UC-24 AI summary | C01 | UC-25 Update status | E03 |
+| UC-27 Resolution → KB | F04 | UC-26 My resolved + rating | E06 |
+
+All 32 use cases have at least one test.
+
+## 6. Summary (fill in after the run)
+
+| | Count |
+|---|---|
+| Test cases | 63 (A 10 · B 5 · C 5 · D 10 · E 7 · F 4 · G 10 · H 12) |
+| Pass | |
+| Fail | |
+| Blocked / N/A | |
+| Defects: critical / major / minor / cosmetic | |
+| DO1: infrastructure texts correct | x of 5 |
+| Date, tester, devices | |
+
+**Acceptance:** the system is accepted when every Critical and Major
+defect is fixed and re-tested, and the remaining Minor/Cosmetic ones are
+listed with a decision. Optional sign-off by a village representative
+(name, role, date) makes this a true *user* acceptance test.
+
+## 7. After testing
+
+- [ ] Remove the resolutions created by the test (DO9 steps), so they don't
+      change Sari's answers
+- [ ] Deactivate the test villagers and "UAT PIC"; note the [UAT] report
+      numbers (reports can't be deleted in the app — they stay as test data
+      in the dashboard numbers; say so in the report)
+- [ ] Copy the results into `test-results.txt` (a new section 4d) and the
+      defects into the report's testing chapter

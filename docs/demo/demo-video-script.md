@@ -5,6 +5,14 @@ problem, the admin checks the AI's triage, a PIC resolves it, the villager
 rates it — then the management, AI and deployment side. Every main feature
 appears once, in the order it is used in real life.
 
+> **Status: recorded by the student on 2026-11-12.** Kept for retakes. Before
+> a retake of the chat scenes: the recording resolved ticket #21, so its
+> resolution (`resolution_TICKET-021.md`) is now in Sari's knowledge base and
+> the drain story will be *answered* instead of ending in a report
+> suggestion — remove it first (CLAUDE.md, DO9 steps). A retake of scene 12
+> (security and deployment) could also show the new Deploy button
+> (GitHub → Actions → Deploy) once it is pushed.
+
 - **Length:** about 15–17 minutes (times per scene below; cut the parts
   marked *optional* to get to ~12 minutes)
 - **Site:** https://bantudesa.dpdns.org (the live site, not localhost)

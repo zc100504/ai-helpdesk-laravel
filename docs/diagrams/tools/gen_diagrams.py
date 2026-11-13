@@ -329,8 +329,10 @@ def gcp():
         d.text(cid + "_lbl", 1326, y + 2, 130, 30, elbl, 10)
         d.edge("e_" + cid, "vm", cid, [(1220, y + 35), (1460, y + 35)], EDGE)
 
-    d.box("gh", 1460, 860, 240, 70, "<b>GitHub</b> (private repositories)<br>Actions CI: tests + image build", ext, 10)
+    d.box("gh", 1460, 860, 240, 70,
+          "<b>GitHub</b> (private repositories)<br>Actions: CI (tests + image build)<br>+ Deploy button (CD)", ext, 10)
     d.text("pull_lbl", 1326, 852, 130, 34, "git pull (HTTPS,<br>read-only token)", 10)
+    d.text("cd_lbl", 1300, 796, 156, 34, "Deploy (CD): SSH :22<br>restricted deploy key", 10, "left")
     d.box("dev", 200, 820, 230, 70, "<b>Developer PC</b><br>Google Cloud SDK (gcloud) · git", ext, 10)
     d.text("ssh_lbl", 434, 820, 82, 30, "SSH :22<br>(gcloud)", 10, "left")
     d.text("push_lbl", 860, 962, 200, 20, "git push", 10)
@@ -342,6 +344,7 @@ def gcp():
     d.edge("e_pd", "rag", "pd", [(1046, 636), (1046, 690)], EDGE)
     d.edge("e_ssh", "dev", "vm", [(430, 855), (680, 855), (680, 820)], EDGE)
     d.edge("e_pull", "vm", "gh", [(1140, 820), (1140, 890), (1460, 890)], EDGE)
+    d.edge("e_cd", "gh", "vm", [(1490, 860), (1490, 790), (1220, 790)], EDGE)
     d.edge("e_push", "dev", "gh", [(315, 890), (315, 960), (1580, 960), (1580, 930)], EDGE)
     return d
 

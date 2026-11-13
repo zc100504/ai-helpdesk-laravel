@@ -227,8 +227,29 @@ class AdminTicketController extends Controller
                     compact('ticket', 'openCount'));
     }
 
+    /**
+     * O7: the admin decides once, while the report is still waiting ("open").
+     * The page hides the buttons afterwards, but a stale second tab or a
+     * resubmitted form would otherwise re-approve it (duplicate notifications
+     * and audit entries) or even pull a resolved report back to in_progress.
+     */
+    private function alreadyDecided(Ticket $ticket)
+    {
+        if ($ticket->status === 'open') {
+            return null;
+        }
+
+        return back()->with('error',
+            'Laporan ini sudah diputuskan sebelumnya, jadi keputusan ini tidak disimpan. ' .
+            'Muat ulang halaman untuk melihat status terbarunya.');
+    }
+
     public function approve(Ticket $ticket)
     {
+        if ($refused = $this->alreadyDecided($ticket)) {
+            return $refused;
+        }
+
         $prediction = $ticket->mlPrediction;
         if (!$prediction) {
             return back()->with('error',
@@ -277,6 +298,10 @@ class AdminTicketController extends Controller
     public function override(Request $request,
                              Ticket $ticket)
     {
+        if ($refused = $this->alreadyDecided($ticket)) {
+            return $refused;
+        }
+
         $validated = $request->validate([
             'admin_category' => 'required|string',
             'admin_priority' => 'required|in:darurat,tinggi,sedang,rendah',

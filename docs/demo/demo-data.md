@@ -1,5 +1,10 @@
 # Demo data — what to type during the video
 
+> Used for the recording on 2026-11-12. The drain story (section on the
+> report suggestion) only works while no drain resolution is in Sari's
+> knowledge base — after the recording `resolution_TICKET-021.md` is there,
+> so remove it before re-using the story (CLAUDE.md, DO9 steps).
+
 Every chat line below was **tested on the live service on 2026-11-10, and
 again with the DO3/DO4 fixes (real Gemini + knowledge base) on 2026-11-11**
 (same knowledge base, same models, same rules as the chat page). Scores

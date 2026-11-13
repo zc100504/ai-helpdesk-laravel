@@ -114,6 +114,51 @@ class TicketTriageTest extends TestCase
         $this->assertDatabaseHas('app_notifications', ['user_id' => $pic->id, 'ticket_id' => $ticket->id]);
     }
 
+    // ── O7: a decision is taken once ─────────
+
+    public function test_a_second_approve_from_a_stale_page_is_refused(): void
+    {
+        $admin = $this->admin();
+        $owner = $this->villager();
+        $ticket = $this->ticket(['user_id' => $owner->id]);
+
+        $this->actingAs($admin)->post(route('admin.tickets.approve', $ticket))->assertSessionHas('success');
+        $notifications = \App\Models\Notification::count();
+
+        $this->actingAs($admin)->post(route('admin.tickets.approve', $ticket))->assertSessionHas('error');
+
+        $this->assertSame(1, AuditLog::where('action', 'ticket.approved')->count());
+        $this->assertSame($notifications, \App\Models\Notification::count(), 'no duplicate notifications');
+    }
+
+    public function test_approving_a_resolved_ticket_does_not_reopen_it(): void
+    {
+        $ticket = $this->ticket(['status' => 'resolved', 'resolved_at' => now()]);
+
+        $this->actingAs($this->admin())->post(route('admin.tickets.approve', $ticket))->assertSessionHas('error');
+
+        $ticket->refresh();
+        $this->assertSame('resolved', $ticket->status);
+        $this->assertSame('pending', $ticket->mlPrediction->status);
+        $this->assertFalse(AuditLog::where('action', 'ticket.approved')->exists());
+    }
+
+    public function test_override_after_the_decision_is_refused(): void
+    {
+        foreach (['in_progress', 'Ditangguhkan', 'resolved'] as $status) {
+            $ticket = $this->ticket(['status' => $status], ['predicted_priority' => 'sedang']);
+
+            $this->actingAs($this->admin())->post(route('admin.tickets.override', $ticket), $this->override(['admin_priority' => 'darurat']))
+                ->assertSessionHas('error');
+
+            $ticket->refresh();
+            $this->assertSame($status, $ticket->status, "a $status ticket keeps its status");
+            $this->assertNull($ticket->mlPrediction->admin_priority);
+            $this->assertNull($ticket->escalated_to);
+        }
+        $this->assertFalse(AuditLog::where('action', 'ticket.overridden')->exists());
+    }
+
     // ── Override ─────────────────────────────
 
     public function test_override_replaces_the_suggestion_and_recalculates_the_deadline(): void

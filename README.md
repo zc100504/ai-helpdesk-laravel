@@ -1,172 +1,130 @@
-# 🏡 Desa Punggul AI Helpdesk — Laravel Frontend
+# 🏡 Bantu Desa — Desa Punggul AI Helpdesk (Laravel)
 
 [![Laravel](https://img.shields.io/badge/Laravel-12.x-FF2D20?logo=laravel)](https://laravel.com)
 [![PHP](https://img.shields.io/badge/PHP-8.2-777BB4?logo=php)](https://php.net)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Supabase-3ECF8E?logo=supabase)](https://supabase.com)
 
-AI-driven FAQ and Help Desk Management System for
-Desa Punggul Digital Village, Badung, Bali, Indonesia.
+AI-driven FAQ and help desk system for Desa Punggul Digital Village,
+Badung, Bali, Indonesia. Live at **https://bantudesa.dpdns.org**.
 
 ## Overview
 
-This repository contains the Laravel frontend and
-backend for the Desa Punggul Helpdesk system.
-It provides:
+This repository is the web application (front end + back end). The AI
+assistant and ML triage run in the companion Python service,
+[ai-helpdesk-rag](https://github.com/zc100504/ai-helpdesk-rag).
 
-- **Villager interface** — Bilingual (EN/ID) chat
-  interface powered by RAG-based AI assistant "Sari"
-- **Admin dashboard** — Ticket management with
-  ML-powered triage recommendations
-- **PIC dashboard** — Department-based ticket
-  resolution workflow
-- **Staff management** — Admin creates and manages
-  PIC staff accounts
+- **Villagers** — chat with the AI assistant **Sari** in Bahasa Indonesia or
+  English (no account needed); with an account, turn a chat into a report
+  (AI-written summary), follow its status, get notifications and rate the
+  result
+- **Admin** — incoming-report queue with ML triage suggestions (category,
+  priority, PIC) to approve or override, walk-in reports, analytics
+  dashboard, staff and villager accounts, audit log, AI settings + retrain
+- **PIC / Kepala Desa** — their department's reports, status updates, an
+  AI-drafted reply, resolution notes, personal ratings
+- **SLA tracking** — deadlines by priority, at-risk / overdue notifications
 
-## System Architecture
+## Architecture
 
 ```
-Villager/Tourist (Browser)
-    ↓
-Laravel 12 Application (this repo)
-├── Chat Interface → RAG Python Service
-├── Ticket Management → Supabase PostgreSQL
-├── Admin Dashboard → ML Predictions
-└── PIC Dashboard → Resolution Workflow
-    ↓
-Supabase (PostgreSQL + pgvector)
+Villager / staff browser
+        │ HTTPS
+Cloudflare (DNS, SSL, WAF, rate limits, Turnstile)
+        │ Cloudflare Tunnel (no open web port on the server)
+GCP Compute Engine VM (Seoul) — Docker Compose
+ ├─ cloudflared ─► web (this repo: Laravel + Apache) ─► rag (FastAPI: Sari, ML)
+ └─ scheduler (SLA notifications every 15 min)
+        │
+Supabase PostgreSQL + pgvector · Gemini API · Google Drive · Gmail SMTP
 ```
 
-## Tech Stack
+Full picture and diagrams: [docs/deployment.md](docs/deployment.md) and
+[docs/diagrams/](docs/diagrams/README.md).
+
+## Tech stack
 
 | Component | Technology |
 |-----------|-----------|
 | Framework | Laravel 12, PHP 8.2 |
-| Database | Supabase PostgreSQL |
-| Frontend | Blade Templates, Plain CSS |
-| Auth | Custom phone/email authentication |
-| AI Integration | HTTP calls to Python RAG service |
+| Database | Supabase PostgreSQL (pgvector for the knowledge base) |
+| Front end | Blade, Tailwind CSS v4 (Vite); Three.js + GSAP on the landing page only |
+| Auth | Phone or email (villagers), email (staff portal), Cloudflare Turnstile |
+| AI | HTTP calls to the Python service (RAG with Gemini, IndoBERT triage) |
+| Deployment | Docker, GitHub Actions CI + one-click CD, GCP VM, Cloudflare Tunnel |
 
-## Prerequisites
+## Local setup
 
-- PHP 8.2+
-- Composer
-- Node.js 18+
-- PostgreSQL client (pgsql PHP extension)
+Requirements: PHP 8.2 (pdo_pgsql), Composer, Node.js 18+, the Python
+service running on port 8001.
 
-## Installation
-
-### 1. Clone the repository
-```bash
-git clone https://github.com/YOUR_USERNAME/ai-helpdesk-laravel.git
-cd ai-helpdesk-laravel
-```
-
-### 2. Install dependencies
 ```bash
 composer install
 npm install
 npm run build
-```
-
-### 3. Configure environment
-```bash
 cp .env.example .env
 php artisan key:generate
-```
-
-Edit `.env` with your credentials:
-```env
-DB_CONNECTION=pgsql
-DB_HOST=aws-0-xx-xxxx-x.pooler.supabase.com
-DB_PORT=5432
-DB_DATABASE=postgres
-DB_USERNAME=postgres.your-project-ref
-DB_PASSWORD=your-supabase-password
-
-RAG_SERVICE_URL=http://127.0.0.1:8001
-```
-
-### 4. Run migrations and seeders
-```bash
-php artisan migrate
-php artisan db:seed --class=AdminSeeder
-php artisan db:seed --class=PicSeeder
-```
-
-### 5. Start development server
-```bash
 php artisan serve --port=8080
 ```
 
-Visit `http://127.0.0.1:8080`
+Set the Supabase connection (`DB_*`) and `RAG_SERVICE_URL=http://127.0.0.1:8001`
+in `.env`. The dev PC and the live site share one database — see
+[docs/deployment.md](docs/deployment.md) section 8 before running migrations.
 
-## Default Accounts
+## Accounts
 
-| Role | Credential | Password |
-|------|-----------|----------|
-| Admin | admin@desapunggul.id | Admin@2026 |
-| Kasi Pelayanan | 081234560001 | Staff@2026 |
-| Kasi Pemerintahan | 081234560002 | Staff@2026 |
-| Kasi Kesejahteraan | 081234560003 | Staff@2026 |
-| Sekretaris Desa | 081234560004 | Staff@2026 |
-| Kepala Desa | 081234560005 | Kepala@2026 |
+- Villagers sign in at `/login` with phone **or** email, or register.
+- Staff (admin, PIC, Kepala Desa) sign in at `/admin/login` with **email**
+  only; each portal rejects the other's accounts.
+- Seeded development accounts are listed in `CLAUDE.md`. They exist on the
+  live site too: change their passwords in *Kelola Staf* before sharing the
+  link.
 
-> ⚠️ Change all default passwords before
-> deploying to production.
+## Tests
 
-## Key Features
-
-### Villager Features
-- Bilingual chatbot (Bahasa Indonesia + English)
-- AI-powered FAQ responses from village knowledge base
-- 3-attempt clarification loop before ticket suggestion
-- AI-summarised ticket submission
-- Ticket status tracking via My Reports
-
-### Admin Features
-- Analytics dashboard (ML agreement rate, resolution time)
-- ML triage recommendation (approve/override)
-- Staff account management
-- Google Drive knowledge base sync
-
-### PIC Features
-- Department-filtered ticket view
-- Status updates (In Progress / On Hold / Resolved)
-- Resolution notes with attribution
-
-## Project Structure
-
-```
-app/
-├── Http/Controllers/
-│   ├── Admin/              # Admin controllers
-│   ├── Auth/               # Authentication
-│   ├── Pic/                # PIC controllers
-│   ├── ChatController.php
-│   └── TicketController.php
-├── Models/
-│   ├── User.php
-│   ├── Conversation.php
-│   ├── Message.php
-│   ├── Ticket.php
-│   └── MlPrediction.php
-resources/views/
-├── admin/                  # Admin dashboard
-├── auth/                   # Login/Register
-├── chat/                   # Chatbot interface
-├── pic/                    # PIC dashboard
-├── ticket/                 # Ticket forms
-└── villager/               # My Reports
+```bash
+docker compose -f docker-compose.test.yml up -d --wait
+php artisan test
+docker compose -f docker-compose.test.yml down
 ```
 
-## Related Repository
+322 PHPUnit tests on a throwaway local Postgres (never Supabase); the Python
+service is faked. Results, bugs found by testing and live deployment checks:
+[docs/testing/test-results.txt](docs/testing/test-results.txt). Usability
+study (SUS questionnaire): [docs/testing/usability-evaluation.md](docs/testing/usability-evaluation.md).
 
-Python RAG + ML Backend:
-[ai-helpdesk-rag](https://github.com/zc100504/ai-helpdesk-rag)
+## Deployment, CI and CD
 
-## Academic Context
+- **CI** (`.github/workflows/ci.yml`, every push): PHPUnit, Vite build,
+  Docker image build + `/up` check.
+- **CD** (`.github/workflows/deploy.yml`): Actions → **Deploy** → Run
+  workflow. Refuses unless CI passed on that commit, deploys over SSH with a
+  key that can only run `/opt/bantu-desa/deploy.sh`, health-checks and rolls
+  back by itself.
+- Everything else (VM, Cloudflare, secrets, updates, rollback):
+  [docs/deployment.md](docs/deployment.md).
+
+## Documentation
+
+| Document | Contents |
+|----------|----------|
+| [docs/deployment.md](docs/deployment.md) | Deployment guide, live record, changes from the original plan, CI/CD |
+| [docs/testing/](docs/testing/) | Test results, UAT test cases, usability evaluation + Google Form generator |
+| [docs/diagrams/](docs/diagrams/README.md) | Architecture, use case diagram + descriptions, code reference |
+| [docs/demo/](docs/demo/) | Demo video script and tested demo data |
+
+## Project structure
+
+```
+app/Http/Controllers/   Admin/, Pic/, Auth/, ChatController, TicketController, …
+app/Services/           SLA, notifications, dashboard, RAG client
+resources/views/        home, auth, chat, ticket, villager, admin, pic, layouts
+docker/                 Apache/PHP config, entrypoint, deploy.sh (server side of CD)
+docs/                   deployment, testing, diagrams, demo
+```
+
+## Academic context
 
 **Project:** BIT 304/305 Final Year Project
 **Institution:** HELP University
 **Student:** Lim Zhen Cong (B2301202)
-**Supervisors:** Dr Umi Najiah, Dr Yudi Agusta,
+**Supervisors:** Dr Umi Najiah, Dr Yudi Agusta

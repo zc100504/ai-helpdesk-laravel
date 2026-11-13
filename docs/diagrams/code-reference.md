@@ -25,7 +25,7 @@ if the code changes.
   | From → to | Who | Where |
   |---|---|---|
   | (new) → `open` | villager (online) or admin (walk-in) | `TicketController@store`, `Admin\AdminCreateTicketController@store` |
-  | `open` → `in_progress` | admin, approve or override | `Admin\AdminTicketController@approve` / `@override` |
+  | `open` → `in_progress` | admin, approve or override — only from `open` (since O7, 2026-11-12: any other status is refused) | `Admin\AdminTicketController@approve` / `@override` |
   | `in_progress` ↔ `Ditangguhkan` | PIC / Kepala Desa | `Pic\PicTicketController@updateStatus` |
   | `in_progress` / `Ditangguhkan` → `resolved` | PIC / Kepala Desa | `Pic\PicTicketController@resolve` (or `@updateStatus` with `resolved`) |
 
@@ -54,7 +54,7 @@ if the code changes.
   `onTicketResolved(Ticket)`, `onSlaWarning(Ticket, string $status)` and
   `onRetrainTriggered(int $ticketCount, string $trigger = 'auto')`.
   **`onTicketApproved` is called for both approve AND override**
-  (`AdminTicketController` lines 262 and 319); there is no
+  (`AdminTicketController` lines 283 and 344 since O7); there is no
   `onTicketOverridden`. All are static. The full list is in section 3.
 - **Callers:** `onTicketCreated` comes from `TicketController` and
   `AdminCreateTicketController`; `onTicketResolved` from
@@ -198,7 +198,7 @@ if the code changes.
 | GET | `/profile` | profile.edit | ProfileController@edit | auth, role:villager |
 | PUT | `/profile` | profile.update | ProfileController@update | auth, role:villager, throttle:10,1 |
 | GET | `/register` | register | Auth\AuthController@showRegister | guest |
-| POST | `/register` |  | Auth\AuthController@register | guest |
+| POST | `/register` |  | Auth\AuthController@register | guest, throttle:5,1 (since O6, 2026-11-12 `a48251c`) |
 | GET | `/reset-password` | password.reset.form | Auth\PasswordResetController@showResetForm | guest |
 | POST | `/reset-password` | password.reset.submit | Auth\PasswordResetController@resetPassword | guest, throttle:5,1 |
 | GET | `/settings` | settings.edit | SettingsController@edit | auth, role:villager |

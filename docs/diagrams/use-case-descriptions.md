@@ -541,6 +541,9 @@ on **2026-11-11** (Laravel `40cedfa`, rag `71ba88c`).
      villager (UC-12).
   4. The system checks whether a labelled-ticket threshold (50, 100, 200,
      500, 1000) has been reached, and if so starts a retrain (UC-18).
+- **Alternative / exception flows:** The report is no longer `open` (e.g.
+  approved in another tab, or already resolved) → refused, nothing changes
+  (since O7, 2026-11-12).
 - **Postconditions:** The PIC can now work on the report. The approved
   labels count as human-validated training data.
 - **Implemented in:** `Admin\AdminTicketController@approve`.
@@ -559,8 +562,9 @@ on **2026-11-11** (Laravel `40cedfa`, rag `71ba88c`).
   3. The rest is as UC-13a steps 2–4: status `in_progress`, escalation, SLA
      recalculated, notifications, retrain check. The audit entry is
      `ticket.overridden`.
-- **Alternative / exception flows:** A missing or invalid field → validation
-  error.
+- **Alternative / exception flows:**
+  - A missing or invalid field → validation error.
+  - The report is no longer `open` → refused, nothing changes (since O7).
 - **Postconditions:** The report is routed with the admin's labels, which
   become training data.
 - **Implemented in:** `Admin\AdminTicketController@override`.

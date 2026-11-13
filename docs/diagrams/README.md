@@ -18,7 +18,10 @@ report: File → Export as → PNG (zoom 200 %, border 10) or PDF.
 The two architecture diagrams match the deployment as of 2026-11-11
 (docs/deployment.md "Current deployment"): Cloudflare with WAF managed rules,
 Bot Fight Mode, the rate-limit rule and Turnstile on the sign-in forms
-(regenerated 2026-11-11 — Turnstile was "planned" before). Still marked
+(regenerated 2026-11-11 — Turnstile was "planned" before). Regenerated
+2026-11-12: the GCP diagram's GitHub box now says "Actions: CI + Deploy
+button (CD)" and has a GitHub → VM arrow "Deploy (CD): SSH :22, restricted
+deploy key" (the PNG exported for the report needs re-exporting). Still marked
 *planned*: Cloud Monitoring uptime check and disk snapshots (not set up);
 update the diagrams when they are.
 
