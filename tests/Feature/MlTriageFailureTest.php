@@ -97,7 +97,7 @@ class MlTriageFailureTest extends TestCase
         Http::fake(['rag.test/predict' => Http::response(self::PREDICTION)]);
         Log::spy();
 
-        $this->submitAsVillager()->assertOk();
+        $this->submitAsVillager()->assertRedirect(); // redirect after POST (DEF-1)
 
         $prediction = Ticket::firstOrFail()->mlPrediction;
         $this->assertSame('tinggi', $prediction->predicted_priority);
@@ -111,7 +111,7 @@ class MlTriageFailureTest extends TestCase
         Http::fake(['rag.test/predict' => Http::response($body, $status)]);
         Log::spy();
 
-        $this->submitAsVillager()->assertOk();
+        $this->submitAsVillager()->assertRedirect(); // redirect after POST (DEF-1)
 
         $ticket = Ticket::firstOrFail();
         $this->assertNoPrediction($ticket);
@@ -124,7 +124,7 @@ class MlTriageFailureTest extends TestCase
         Http::fake(['rag.test/predict' => Http::failedConnection('connection refused')]);
         Log::spy();
 
-        $this->submitAsVillager()->assertOk();
+        $this->submitAsVillager()->assertRedirect(); // redirect after POST (DEF-1)
 
         $this->assertNoPrediction(Ticket::firstOrFail());
         $this->assertFailureLogged('connection refused');

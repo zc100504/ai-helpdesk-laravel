@@ -92,22 +92,34 @@ class AdminTicketController extends Controller
 
         AuditLog::log('tickets.exported', null, [], array_filter($filters));
 
-        $filename = 'tickets_' . now()->format('Y-m-d_His') . '.csv';
-        $date = fn ($value) => $value ? $value->format('Y-m-d H:i') : '';
+        $filename = 'laporan_' . now()->format('Y-m-d_His') . '.csv';
+        // Bali time (WITA), like the SLA form — the database stores UTC
+        $date = fn ($value) => $value ? $value->copy()->setTimezone(self::LOCAL_TZ)->format('Y-m-d H:i') : '';
 
-        return response()->streamDownload(function () use ($query, $date) {
+        // DEF-3: the same Indonesian words the admin pages show
+        // (partials/staff-badge, the queue's SLA filter labels), not raw keys
+        $label = fn (array $map, $value) => $map[$value] ?? ($value ?? '');
+        $statusLabels = ['open' => 'Belum ditangani', 'in_progress' => 'Sedang ditangani',
+            'Ditangguhkan' => 'Ditangguhkan', 'resolved' => 'Selesai', 'closed' => 'Ditutup'];
+        $priorityLabels = ['darurat' => 'Darurat', 'tinggi' => 'Tinggi', 'sedang' => 'Sedang', 'rendah' => 'Rendah'];
+        $mlLabels = ['pending' => 'Menunggu tinjauan', 'approved' => 'Disetujui', 'overridden' => 'Diubah admin'];
+        $sourceLabels = ['online' => 'Online', 'walkin' => 'Datang langsung'];
+        $slaLabels = ['on_track' => 'Masih dalam waktu', 'at_risk' => 'Hampir terlambat',
+            'overdue' => 'Terlambat', 'resolved' => 'Selesai', 'none' => '-'];
+
+        return response()->streamDownload(function () use ($query, $date, $label, $statusLabels, $priorityLabels, $mlLabels, $sourceLabels, $slaLabels) {
             $handle = fopen('php://output', 'w');
 
             // UTF-8 BOM so Excel shows Indonesian characters correctly
             fwrite($handle, "\xEF\xBB\xBF");
 
             fputcsv($handle, [
-                'ID', 'Subject', 'Description',
-                'Villager Name', 'Phone', 'Email',
-                'Status', 'Priority', 'Category', 'PIC Department',
-                'ML Status', 'Source',
-                'SLA Deadline', 'SLA Status', 'SLA Breached',
-                'Rating', 'Created At', 'Resolved At',
+                'ID', 'Judul', 'Detail',
+                'Nama Warga', 'No. HP', 'Email',
+                'Status', 'Prioritas', 'Kategori', 'Bagian (PIC)',
+                'Saran AI', 'Sumber',
+                'Batas Waktu (WITA)', 'Status Batas Waktu', 'Melewati Batas Waktu',
+                'Rating', 'Dibuat (WITA)', 'Diselesaikan (WITA)',
             ]);
 
             foreach ($query->lazy(200) as $ticket) {
@@ -120,15 +132,15 @@ class AdminTicketController extends Controller
                     $ticket->user_name,
                     $ticket->user_phone,
                     $ticket->user_email,
-                    $ticket->status,
-                    SlaService::priorityOf($ticket) ?? '',
+                    $label($statusLabels, $ticket->status),
+                    $label($priorityLabels, SlaService::priorityOf($ticket)),
                     $pred?->admin_category ?? $pred?->predicted_category ?? '',
                     $pred?->admin_pic ?? $pred?->predicted_pic ?? '',
-                    $pred?->status ?? '',
-                    $ticket->source ?? 'online',
+                    $label($mlLabels, $pred?->status),
+                    $label($sourceLabels, $ticket->source ?? 'online'),
                     $date($ticket->sla_deadline),
-                    SlaService::getStatus($ticket),
-                    $ticket->sla_breached ? 'yes' : 'no',
+                    $label($slaLabels, SlaService::getStatus($ticket)),
+                    $ticket->sla_breached ? 'Ya' : 'Tidak',
                     $ticket->rating ?? '',
                     $date($ticket->created_at),
                     $date($ticket->resolved_at),

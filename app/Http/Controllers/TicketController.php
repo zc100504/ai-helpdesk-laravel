@@ -36,9 +36,36 @@ class TicketController extends Controller
         return $conversation;
     }
 
+    /**
+     * DEF-1 (UAT 2026-11-14): one chat = one report. Going back to the chat
+     * and pressing its "Kirim Laporan" banner again (or an old form) leads to
+     * the report already sent instead of creating a second one.
+     */
+    private function alreadyReported(?Conversation $conversation)
+    {
+        $existing = $conversation
+            ? Ticket::where('conversation_id', $conversation->id)->orderBy('id')->first()
+            : null;
+
+        if (! $existing) {
+            return null;
+        }
+
+        $no = '#' . str_pad($existing->id, 3, '0', STR_PAD_LEFT);
+
+        return redirect()->route('my.reports.show', $existing)->with('success', [
+            'en' => "This chat was already sent as report {$no}. You can follow it here.",
+            'id' => "Chat ini sudah dikirim sebagai laporan {$no}. Anda bisa memantaunya di sini.",
+        ]);
+    }
+
     public function create(Request $request)
     {
         $conversation = $this->ownedConversation($request->query('chat'));
+
+        if ($sent = $this->alreadyReported($conversation)) {
+            return $sent;
+        }
 
         $messages = $conversation
             ? $conversation->messages()->orderBy('created_at')->get()
@@ -109,6 +136,10 @@ class TicketController extends Controller
 
         // Manual reports (no chat) are saved with no conversation, like walk-ins
         $conversation = $this->ownedConversation($validated['conversation_id'] ?? null);
+
+        if ($sent = $this->alreadyReported($conversation)) {
+            return $sent;
+        }
 
         $chatHistory = $conversation?->messages()
             ->orderBy('created_at')
@@ -187,6 +218,16 @@ class TicketController extends Controller
 
         // PIC department (from the ML prediction) + admins
         NotificationService::onTicketCreated($ticket);
+
+        // Redirect after POST (DEF-1): refreshing the confirmation page must
+        // not send the report again
+        return redirect()->route('ticket.sent', $ticket);
+    }
+
+    /** Confirmation page after sending a report (owner only). */
+    public function sent(Ticket $ticket)
+    {
+        abort_unless($ticket->isOwnedBy(auth()->user()), 404);
 
         return view('ticket.confirmation', compact('ticket'));
     }

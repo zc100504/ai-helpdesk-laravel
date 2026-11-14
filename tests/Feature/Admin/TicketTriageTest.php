@@ -268,6 +268,26 @@ class TicketTriageTest extends TestCase
         $this->assertTrue(AuditLog::where('action', 'tickets.exported')->exists());
     }
 
+    public function test_csv_export_uses_the_indonesian_labels_and_bali_time(): void
+    {
+        // DEF-3 (UAT 2026-11-14): no raw English keys like "in_progress"
+        $this->ticket([
+            'status' => 'in_progress',
+            'created_at' => Carbon::parse('2026-11-10 02:00:00', 'UTC'),
+        ], ['predicted_priority' => 'tinggi', 'status' => 'approved']);
+
+        $csv = $this->actingAs($this->admin())->get(route('admin.tickets.export'))->streamedContent();
+
+        $this->assertStringContainsString('Judul', $csv);
+        $this->assertStringContainsString('Sedang ditangani', $csv);
+        $this->assertStringContainsString('Disetujui', $csv);
+        $this->assertStringContainsString('Tinggi', $csv);
+        $this->assertStringContainsString('2026-11-10 10:00', $csv, 'created_at in WITA (UTC+8)');
+        foreach (['in_progress', 'approved', ',yes,', ',no,'] as $raw) {
+            $this->assertStringNotContainsString($raw, $csv);
+        }
+    }
+
     public function test_ticket_without_a_prediction_can_still_be_routed_by_hand(): void
     {
         $ticket = $this->ticket([], null);

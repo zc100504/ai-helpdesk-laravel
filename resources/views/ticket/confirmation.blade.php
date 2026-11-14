@@ -120,6 +120,10 @@
             transition: background 0.15s;
         }
         .home-btn:hover { background: var(--forest-mid); }
+        .confirm-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 20px; }
+        .confirm-actions .home-btn { margin-top: 0; }
+        .home-btn.secondary { background: #fff; color: var(--forest); border: 1.5px solid var(--forest); }
+        .home-btn.secondary:hover { background: var(--cream); }
     </style>
 </head>
 <body>
@@ -127,28 +131,36 @@
         <div class="confirm-header">
             @include('partials.lang-toggle')
             <div class="confirm-icon">✅</div>
-            <h1 data-lang-key="confirm-title">Aduan Anda Telah Diterima</h1>
+            {{-- Indonesian + English (was Malay, DEF-5); <x-t> follows the EN/ID toggle --}}
+            <x-t tag="h1" en="Your report has been received" id="Laporan Anda sudah diterima" />
         </div>
 
         <div class="confirm-body">
             <div class="ticket-ref">#{{ str_pad($ticket->id, 3, '0', STR_PAD_LEFT) }}</div>
 
-            <p>Terima kasih, {{ $ticket->user_name }}. Aduan anda telah direkodkan dan akan disemak oleh kakitangan Desa Punggul.</p>
+            {{-- :en/:id pass the raw name; the component escapes it once --}}
+            <x-t tag="p"
+                 :en="'Thank you, ' . $ticket->user_name . '. Your report has been recorded and will be reviewed by the Desa Punggul office.'"
+                 :id="'Terima kasih, ' . $ticket->user_name . '. Laporan Anda sudah dicatat dan akan ditinjau oleh petugas Desa Punggul.'" />
 
             <div class="subject-recap">
-                <div class="label">Perkara Aduan</div>
+                <x-t class="label" tag="div" en="Report subject" id="Judul laporan" />
                 <div class="value">{{ $ticket->subject }}</div>
             </div>
 
-            <p>
-                @if($ticket->user_phone || $ticket->user_email)
-                    Kakitangan desa akan menghubungi anda melalui {{ $ticket->user_phone ? 'telefon' : 'emel' }} yang diberikan bagi tindakan selanjutnya.
-                @else
-                    Sila hubungi pejabat desa jika anda ingin menyemak status aduan ini.
-                @endif
-            </p>
+            <x-t tag="p"
+                 en="Follow its progress in My Reports — you will get a notification when its status changes."
+                 id="Pantau perkembangannya di Laporan Saya — Anda akan mendapat notifikasi saat statusnya berubah." />
 
-            <a href="{{ route('chat.index') }}" class="home-btn" data-lang-key="confirm-back">Kembali ke Sari</a>
+            {{-- DEF-2: back to where the report started (a chat or My Reports) --}}
+            <div class="confirm-actions">
+                <a href="{{ route('my.reports.show', $ticket) }}" class="home-btn"><x-t en="View report" id="Lihat Laporan" /></a>
+                @if ($ticket->conversation_id)
+                    <a href="{{ route('chat.open', $ticket->conversation_id) }}" class="home-btn secondary"><x-t en="Back to Sari" id="Kembali ke Sari" /></a>
+                @else
+                    <a href="{{ route('my.reports') }}" class="home-btn secondary"><x-t en="Back to My Reports" id="Kembali ke Laporan Saya" /></a>
+                @endif
+            </div>
         </div>
     </div>
 </body>

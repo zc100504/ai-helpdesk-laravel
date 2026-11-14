@@ -84,17 +84,24 @@
     // Ticket suggestion banner (server-rendered history + JS-revealed copy).
     // data-en/data-id let lang.js switch it like <x-t>.
     $bt = fn ($en, $id) => '<span data-en="' . e($en) . '" data-id="' . e($id) . '">' . e($locale === 'en' ? $en : $id) . '</span>';
+    $btnClass = 'mt-2.5 inline-flex rounded-full bg-[#1A4731] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#2A6B4B]';
+    // DEF-1: a chat that already became a report links to it (one chat = one report)
+    $sentNo = $chatTicket ? '#' . str_pad($chatTicket->id, 3, '0', STR_PAD_LEFT) : null;
     $ticketBanner = '<div class="flex gap-3 rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 p-4">'
         . '<div class="flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300">'
         . '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></div>'
         . '<div class="min-w-0">'
-        . '<p class="text-sm font-semibold text-amber-900 dark:text-amber-200">' . $bt('Follow up with a report', 'Tindak lanjut laporan') . '</p>'
-        . '<p class="mt-0.5 text-[13px] text-amber-800 dark:text-amber-200/80">' . $bt('We can help resolve this. Send an official report to the village office.', 'Kami bisa bantu menyelesaikannya. Kirim laporan resmi ke kantor desa.') . '</p>'
-        // Guests: the form needs an account — auth middleware sends them to
-        // /login and back here; this chat moves to their account on sign-in
-        . '<a href="' . route('ticket.create', ['chat' => $conversationId]) . '" class="mt-2.5 inline-flex rounded-full bg-[#1A4731] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#2A6B4B]">'
-        . ($user ? $bt('Send report', 'Kirim Laporan') : $bt('Log in to send report', 'Masuk untuk Kirim Laporan')) . '</a>'
-        . ($user ? '' : '<p class="mt-1.5 text-[11px] text-amber-800/80 dark:text-amber-200/60">' . $bt('No account yet? You can register — this chat comes with you.', 'Belum punya akun? Anda bisa daftar — percakapan ini ikut tersimpan.') . '</p>')
+        . ($chatTicket
+            ? '<p class="text-sm font-semibold text-amber-900 dark:text-amber-200">' . $bt("Report {$sentNo} sent", "Laporan {$sentNo} sudah dikirim") . '</p>'
+              . '<p class="mt-0.5 text-[13px] text-amber-800 dark:text-amber-200/80">' . $bt('This chat was sent to the village office. Follow its progress in My Reports.', 'Chat ini sudah dikirim ke kantor desa. Pantau perkembangannya di Laporan Saya.') . '</p>'
+              . '<a href="' . route('my.reports.show', $chatTicket) . '" class="' . $btnClass . '">' . $bt('View report', 'Lihat Laporan') . '</a>'
+            : '<p class="text-sm font-semibold text-amber-900 dark:text-amber-200">' . $bt('Follow up with a report', 'Tindak lanjut laporan') . '</p>'
+              . '<p class="mt-0.5 text-[13px] text-amber-800 dark:text-amber-200/80">' . $bt('We can help resolve this. Send an official report to the village office.', 'Kami bisa bantu menyelesaikannya. Kirim laporan resmi ke kantor desa.') . '</p>'
+              // Guests: the form needs an account — auth middleware sends them to
+              // /login and back here; this chat moves to their account on sign-in
+              . '<a href="' . route('ticket.create', ['chat' => $conversationId]) . '" class="' . $btnClass . '">'
+              . ($user ? $bt('Send report', 'Kirim Laporan') : $bt('Log in to send report', 'Masuk untuk Kirim Laporan')) . '</a>'
+              . ($user ? '' : '<p class="mt-1.5 text-[11px] text-amber-800/80 dark:text-amber-200/60">' . $bt('No account yet? You can register — this chat comes with you.', 'Belum punya akun? Anda bisa daftar — percakapan ini ikut tersimpan.') . '</p>'))
         . '</div></div>';
 @endphp
 

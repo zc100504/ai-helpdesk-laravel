@@ -43,6 +43,7 @@ Route::get('/chat/c/{conversation}', [ChatController::class, 'open'])->name('cha
 Route::middleware(['auth', 'role:villager'])->group(function () {
     Route::get('/ticket/create', [TicketController::class, 'create'])->name('ticket.create');
     Route::post('/ticket/store', [TicketController::class, 'store'])->name('ticket.store')->middleware('throttle:10,1');
+    Route::get('/ticket/{ticket}/sent', [TicketController::class, 'sent'])->name('ticket.sent');
 });
 
 // Villager auth (public)

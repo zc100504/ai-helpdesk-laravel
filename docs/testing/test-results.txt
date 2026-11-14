@@ -3,8 +3,8 @@
  Laravel frontend: unit + feature tests (PHPUnit)
 ===============================================================================
 
-Latest run      : 2026-11-12 (run 8, + admin decision taken once — O7)
-Result          : PASSED — 322 tests, 1129 assertions, 0 failures, 0 errors, 0 skipped
+Latest run      : 2026-11-14 (run 9, UAT defects DEF-1–DEF-5 fixed)
+Result          : PASSED — 333 tests, 1170 assertions, 0 failures, 0 errors, 0 skipped
 Note            : the class table (section 1) and the full list (section 5)
                   are from run 2; run 3 only adds Security\TrustedProxyTest (4)
 
@@ -78,6 +78,28 @@ Run history
                                          (no test ran against anything else);
                                          started it, re-run passed.
                                          full-run / junit-2026-11-12-r8
+ 9    2026-11-14    333    1170       0  UAT run 1 defects fixed (docs/testing/
+                                         uat-test-cases.md): DEF-1 one chat =
+                                         one report + redirect after submit
+                                         (GET /ticket/{ticket}/sent), chat
+                                         banner links to the sent report;
+                                         DEF-2/DEF-5 confirmation page in
+                                         Indonesian + English (was Malay),
+                                         back link to where the report
+                                         started; DEF-3 CSV in Indonesian +
+                                         WITA times; DEF-4 lang/id/validation
+                                         .php (+ lang/en additions). +11
+                                         tests (TicketSubmissionTest 6,
+                                         TicketTriageTest 1, new Security\
+                                         ValidationMessagesTest 4). First
+                                         attempt: 5 failed — MlTriageFailure
+                                         Test expected the old 200 page after
+                                         submit; now asserts the redirect;
+                                         re-run passed. Also checked in the
+                                         browser (dev PC, nothing saved):
+                                         register "Nomor HP sudah terdaftar.",
+                                         chat script message in Indonesian.
+                                         full-run / junit-2026-11-14-r9
 
 Environment
 -----------
@@ -306,7 +328,8 @@ Raw outputs
      re-approves the report: duplicate notifications and audit entries,
      the SLA deadline recalculated — and a report the PIC has already
      RESOLVED goes back to "in_progress". updateSla does have a guard.
-     STATUS: FIXED (run 8, 2026-11-12, not deployed yet) —
+     STATUS: FIXED (run 8, 2026-11-12; deployed 2026-11-14 by the Deploy
+     button in c5e8222, now 808660d — D28) —
      AdminTicketController::alreadyDecided(): approve and override answer
      "Laporan ini sudah diputuskan sebelumnya…" and change nothing unless
      the ticket is "open". UAT-D09 re-checks it on the live site.
@@ -326,7 +349,9 @@ Raw outputs
    EN/ID toggle), real phones, real email delivery, load/performance
  - These belong in system / user acceptance testing on the live site:
    63 manual test cases traced to all 32 use cases, incl. DO1, DO2 and
-   O7 — docs/testing/uat-test-cases.md (written 2026-11-12, not run yet)
+   O7 — docs/testing/uat-test-cases.md (written 2026-11-12; run 1 on
+   2026-11-14: 56 pass, 0 fail, 1 blocked, DO1 2/5, defects DEF-1 major +
+   DEF-2–4 minor — results table + defect log in that file)
  - Usability with real villagers and staff: separate questionnaire study
    (SUS + task success + own items), designed 2026-11-12, not yet run —
    see docs/testing/usability-evaluation.md (method, scoring, references)
@@ -384,7 +409,7 @@ Raw outputs
 
 
 -------------------------------------------------------------------------------
- 4c. DEPLOYMENT CHECKS ON THE GCP VM (2026-11-10 – 2026-11-12, D1–D27)
+ 4c. DEPLOYMENT CHECKS ON THE GCP VM (2026-11-10 – 2026-11-14, D1–D28)
 -------------------------------------------------------------------------------
  First deployment, docs/deployment.md sections 1–5. VM bantu-desa, project
  bantu-desa-helpdesksystem, zone asia-northeast3-a (Seoul), e2-medium
@@ -499,6 +524,18 @@ Raw outputs
       not origin/main. Still to do: one real GitHub run per repo
       (needs the student's secrets) — the first rag run deploys
       f76d49b
+ D28  First successful Deploy run from GitHub (student, 2026-11-14  PASS
+      06:37 UTC, Laravel a48251c → c5e8222, after the DO10 fix): web +
+      scheduler rebuilt and running, web /up 200, rag health ok,
+      cloudflared running, public /up 200 — 24 s from start to "live"
+      (deploy.log). The running container has the O7 guard
+      (alreadyDecided); checkout = origin/main, clean.
+      Then (after the DO10 fix was committed, CI green): Laravel
+      c5e8222 → 808660d at 06:43:52 — live in 36 s, all checks OK; rag
+      71ba88c → f72c3c0 at 06:49:15 — rag running in 13 s, models warm
+      (/predict/health ok) after 34 s, live in 35 s. The VM's deploy.sh
+      is now identical to the repo's docker/deploy.sh. Both repos live
+      at their latest main.
       Passed since (student, 2026-11-12, after the recording): a
       real person passing Turnstile on the live site (user #16
       registered, staff signed in). Not tested: minimum TLS 1.2
@@ -668,8 +705,8 @@ Raw outputs
       Installed on the VM (old copy kept as deploy.sh.2026-11-12.bak);
       reproduced the old error and checked the new command on the live
       commit (exit 0) + "check" over the deploy key: all OK. The automatic
-      rollback itself worked as designed. Re-run of the Deploy button
-      pending (the student).
+      rollback itself worked as designed. Re-run by the student
+      2026-11-14 06:37 UTC: PASS (see D28).
 
  Not checked yet (need the tunnel / a browser): login and full ticket flow
  on the VM, https + Secure cookies through Cloudflare, real email delivery,

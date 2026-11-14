@@ -9,7 +9,7 @@ yet**. Fill in the *Result* column (and the defect log) as you go.
 | Kind of testing | Where | Status |
 |---|---|---|
 | Automated unit/feature tests (322 Laravel + 211 Python) | [test-results.txt](test-results.txt) sections 1–5 | Pass |
-| Deployment checks on the live server (D1–D27) | [test-results.txt](test-results.txt) section 4c | Pass |
+| Deployment checks on the live server (D1–D28, incl. the Deploy button) | [test-results.txt](test-results.txt) section 4c | Pass |
 | **System / acceptance testing: this file** — real browser, real AI, real accounts | live site | To run |
 | Usability with villagers and staff (SUS questionnaire) | [usability-evaluation.md](usability-evaluation.md) | To run |
 
@@ -106,7 +106,7 @@ Time: about 2½–3 hours including the SLA wait (H09–H10).
 | UAT-D06 | UC-15 | *Buat Laporan Langsung*: name "UAT Walk-in", **Villager B's phone** → the account name appears → tick "Link to …" → subject "[UAT] Walk-in …" → submit | Saved as walk-in, linked to Villager B (shows in B's *Laporan Saya*); AI triage present; audit `ticket.walkin_created` | |
 | UAT-D07 | UC-15, UC-02 | Walk-in with a **new** phone number not registered (don't link). Then register a villager with that number | After registering, the walk-in report appears in the new account's *Laporan Saya* | |
 | UAT-D08 | UC-13b | Override one DO1 report with priority **darurat** | Kepala Desa notified; it appears in Kepala Desa's *Laporan Saya* | |
-| UAT-D09 | UC-13 (**O7**) | Open a new **open** [UAT] report in **two admin tabs**. Tab 1: *Setujui Saran AI*. Tab 2 (not reloaded): press *Setujui Saran AI* again | Refused with "Laporan ini sudah diputuskan sebelumnya…"; nothing changes (no second notification or audit entry). Checks the **O7** fix (run 8) on the live site — deploy it first | |
+| UAT-D09 | UC-13 (**O7**) | Open a new **open** [UAT] report in **two admin tabs**. Tab 1: *Setujui Saran AI*. Tab 2 (not reloaded): press *Setujui Saran AI* again | Refused with "Laporan ini sudah diputuskan sebelumnya…"; nothing changes (no second notification or audit entry). Checks the **O7** fix (run 8) on the live site — live since 2026-11-14 | |
 | UAT-D10 | UC-12 | Admin bell: badge count, open *Notifikasi*, follow a link, *tandai semua dibaca* | Badge matches; link opens the right report; all marked read | |
 
 ### E. PIC work
@@ -160,13 +160,115 @@ Time: about 2½–3 hours including the SLA wait (H09–H10).
 | UAT-H09 | SLA (UC-13c, UC-12) | On an approved [UAT] report created ≥ 30 min ago, set the deadline to **5 minutes from now**. Wait up to 15 minutes | "at risk" notification to the PIC + admins (scheduler runs every 15 min) | |
 | UAT-H10 | SLA | Wait until the deadline has passed (+ up to 15 min) | "overdue" notification, also to Kepala Desa; red badge | |
 | UAT-H11 | Busy AI | (Only if it happens naturally — don't force it) any "Sari sedang sibuk" reply | The chat doesn't hang; the next message works; it doesn't count toward the report suggestion | |
-| UAT-H12 | Deploy (CD) | Run the Deploy button once (after it is set up) | Green run; site stays up; `/opt/bantu-desa/deploy.log` shows OK | |
+| UAT-H12 | Deploy (CD) | Run the Deploy button once (already proven green 2026-11-14, D28 — repeat it during UAT as a regression check) | Green run; site stays up; `/opt/bantu-desa/deploy.log` shows OK | |
+
+## Results — run 1 (2026-11-14, student on the live site; H09–H10 by Claude on the VM)
+
+The student reported the run as 58 numbered answers; they are matched to
+the case IDs below by their content. **Unclear** = the answer couldn't be
+matched for sure — confirm before the report. Evidence checked on the VM
+(logs + database) is noted where it settled a question.
+
+| ID | Result | Notes |
+|---|---|---|
+| A01 | Pass | |
+| A02 | Pass | Message is Laravel's English "The phone has already been taken." on an Indonesian page → DEF-4 |
+| A03 | Pass | Phone and email sign-in; after sign-out /chat is a guest again |
+| A04 | Pass | "Ini akun staf. Silakan masuk melalui portal admin." Observation OBS-1 (staff session reused on /chat in the same browser) |
+| A05 | Pass | "Kata sandi berhasil diatur ulang…" |
+| A06 | Pass | Phone-only account told to go to the village office / contact admin |
+| A07 | Pass | Phone/email change needs the password; duplicate email refused; name without password |
+| A08 | Pass | |
+| A09 | Pass | Observation OBS-2: on a phone the way back from /chat to the landing page is only the logo |
+| A10 | Pass | |
+| B01 | Pass | |
+| B02 | Pass | |
+| B03 | Pass | |
+| B04 | Blocked | Sari *answered* the drain story — `resolution_TICKET-021.md` (from the demo recording) is still in the knowledge base; the pre-UAT clean-up wasn't done. Consistent with F04 (the system learns from resolved reports) |
+| B05 | Pass | Guest chats move to the account on register / sign-in |
+| C01 | Pass | Today's reports #22/#23 got AI summaries (`/summarise` 200 in ~2 s). The raw transcript seen earlier = the designed fallback when Gemini doesn't answer in 15 s (most likely the quota day, DO8) |
+| C02 | Pass with defect | Report number shown, but going back to the chat and pressing the banner again submitted the same chat twice (#22 and #23, both conversation 107) → DEF-1 |
+| C03 | Pass | AI suggestion with confidences, SLA badge, admin "Tiket Baru" |
+| C04 | Pass with defect | Manual report confirmation says "Kembali ke Sari" instead of back to *Laporan Saya* → DEF-2 |
+| C05 | Finding (DO1) | **2 of 5** → *Infrastruktur*: road #25 → Tata Kelola; bridge #26 → Infrastruktur; street light #27 → Infrastruktur; balai banjar roof #28 → Kelembagaan; irrigation #29 → Tata Kelola. Model-quality finding; the admin override is the safeguard (D03/D08 used it) |
+| D01 | Pass | Older non-UAT reports also listed (the test subjects had no "[UAT]" prefix) |
+| D02 | Pass | |
+| D03 | Pass | Sekretaris Desa notified for *tinggi* |
+| D04 | Pass | |
+| D05 | Pass with defect | Filter respected, but values such as `approved`, `in_progress` are English in the CSV → DEF-3 |
+| D06 | Pass | |
+| D07 | Pass | |
+| D08 | Pass | |
+| D09 | Pass | O7 guard live |
+| D10 | Pass | |
+| E01 | Pass (explained) | Kasi Pelayanan saw Tata Kelola / Infrastruktur reports — correct: lists go by **department** (PIC), not category. All 5 in its list (#22, #23, #24, #29, #30) are routed to Kasi Pelayanan. Opening another department's report returns 403 (PicTicketController::authorizeTicket). "Tiket Baru" to the PIC of the predicted department is by design (UC-12) |
+| E02 | Not reported | |
+| E03 | Pass | Ditangguhkan; villager sees the on-hold badge + note while the tracker stays at the "processed" step (by design) |
+| E04 | Pass | Malay note "sila cuba contact nombor ini" → polite Indonesian draft; no phone number invented |
+| E05 | Pass | |
+| E06 | Pass | Average shown as "4,0" — Indonesian decimal comma, used on every staff page → OBS-4 |
+| E07 | Pass | Older records in the Sekretaris Desa list |
+| F01 | Pass | |
+| F02 | Pass | Rated once, no second rating |
+| F03 | Pass | |
+| F04 | Pass | Sari answered from the resolution |
+| G01 | Pass | |
+| G02 | Pass | |
+| G03 | Pass | |
+| G04 | Pass | Deactivated account can't sign in |
+| G05 | **Unclear** | Answer "no" — confirm what failed (creating "UAT PIC", or signing in with it?) |
+| G06 | Pass + question | Database has **two active Kepala Desa** (#8 Ni Ketut Ayu Lestari, #9 I Gusti Ngurah Oka Pratama) — allowed by the current rules → OBS-3 |
+| G07 | Pass | |
+| G08 | Pass | |
+| G09 | Not reported | (A Drive sync ran 2026-11-14 09:20 UTC: one 503 from the embedding API, chunk skipped, rest "already indexed") |
+| G10 | **Unclear** | "Admin only receives Tiket Baru and SLA; PIC notification got problem" — the PIC notifications in the database follow the design (see E01); confirm what looked wrong |
+| H01 | Pass | Redirects instead of an error page |
+| H02 | Pass | |
+| H03 | Pass | |
+| H04 | Pass | |
+| H05 | Pass | |
+| H06 | Pass with defect | Script refused, but with Laravel's English "The message field format is invalid." → DEF-4 |
+| H07 | Pass (villager) | Admin pages on a phone are usable but cramped → OBS-5 |
+| H08 | Pass | Sari 2–3 s (not timed with a stopwatch) |
+| H09 | Pass | By Claude 2026-11-14 09:31 UTC on test report #27: deadline set 3 min ahead (audit `ticket.sla_updated`, reason "UAT-H09 …"), `sla:notify` → `sla.at_risk` to the department PIC (Ni Made Kartini, Kasi Pemerintahan) + admin. The scheduler runs `sla:notify` by itself every 15 min (09:15, 09:30 in its log) |
+| H10 | Pass | By Claude 09:35 UTC: deadline passed → `sla.overdue` to the PIC, the admin and **both** Kepala Desa accounts (OBS-3); a second run sent nothing (once per ticket per status). #27 stays overdue as test data |
+| H11 | Not observed | No busy reply during the run |
+| H12 | Pass | Deploy button green 3× (D28) |
+
+`deploy.log`, ticket ids, notifications and timings above are from the VM
+on 2026-11-14.
+
+**Other observations (not test failures)**
+
+- **OBS-1** Staff signed in at `/admin/login` who open the landing page →
+  *Tanya Sari* in the same browser use Sari as that staff account (one
+  browser = one session; not a security hole — no villager data is shown).
+  Decision: accept, or show a note / send staff back to their dashboard.
+- **OBS-2** Phone users on `/chat` have only the logo to get back to the
+  landing page. Proposal: a "Beranda" item in the chat sidebar.
+- **OBS-3** Two active Kepala Desa accounts exist; the rules allow more
+  than one (only the last active one is protected). Decision: keep, or
+  allow only one.
+- **OBS-4** "4,0" is the Indonesian decimal comma, used consistently on the
+  staff pages. Proposal: keep.
+- **OBS-5** Admin pages on a phone work but are cramped (designed for the
+  office PC). Report as a limitation / future work.
+- **OBS-6** Resolution documents now go only to the knowledge base, not to
+  Google Drive: the VM has no Drive OAuth token (`drive-token.json`), so
+  `resolution_service` saves them locally (known since DO9). Option: copy
+  the token to the VM's `secrets/` to restore the Drive upload.
+- **OBS-7** Test data: reports #22–#30 and the test villager accounts stay
+  in the live database (no "[UAT]" prefix); note them in the report.
 
 ## 4. Defect log
 
 | # | Test | What happened (steps, screenshot) | Severity | Fixed in (commit) / decision | Re-test |
 |---|---|---|---|---|---|
-| | | | | | |
+| DEF-1 | C02 | One chat can be submitted as a report more than once: back to the chat → banner → submit again created #22 and #23 (same conversation 107). Also: the confirmation page is rendered straight from the form POST, so a refresh re-sends the report | Major | **Fixed** (Laravel run 9, 2026-11-14): form and submit lead to the existing report; redirect after submit (`/ticket/{id}/sent`); chat banner shows "Laporan #… sudah dikirim — Lihat Laporan". Not deployed yet | re-test C02 after deploy |
+| DEF-2 | C04 | Confirmation page always says "Kembali ke Sari"; a report started from *Laporan Saya* should lead back there (and to the report itself) | Minor | **Fixed** (run 9): "Lihat Laporan" + back to Sari (chat reports) or to *Laporan Saya* (manual reports). Not deployed yet | re-test C04 |
+| DEF-3 | D05 | CSV export shows raw English values (`approved`, `in_progress`, …) on an Indonesian staff page | Minor | **Fixed** (run 9): Indonesian headers + values as on screen, times in WITA. Not deployed yet | re-test D05 |
+| DEF-4 | A02, H06 | Laravel's built-in validation messages are English on Indonesian pages ("The phone has already been taken.", "The message field format is invalid.") | Minor | **Fixed** (run 9): `lang/id/validation.php` (+ English additions); chat: "Pesan berisi kode yang tidak diizinkan…". Checked in the browser on the dev PC. Not deployed yet | re-test A02, H06 |
+| DEF-5 | C02 (found while fixing DEF-2) | The confirmation page after sending a report was in **Malay** ("Aduan anda telah direkodkan… kakitangan… emel") and didn't follow the EN/ID switch | Minor | **Fixed** (run 9): Indonesian + English via `<x-t>` | re-test C02 |
 
 ## 5. Traceability (use case → test)
 
@@ -191,17 +293,20 @@ Time: about 2½–3 hours including the SLA wait (H09–H10).
 
 All 32 use cases have at least one test.
 
-## 6. Summary (fill in after the run)
+## 6. Summary — run 1
 
 | | Count |
 |---|---|
 | Test cases | 63 (A 10 · B 5 · C 5 · D 10 · E 7 · F 4 · G 10 · H 12) |
-| Pass | |
-| Fail | |
-| Blocked / N/A | |
-| Defects: critical / major / minor / cosmetic | |
-| DO1: infrastructure texts correct | x of 5 |
-| Date, tester, devices | |
+| Pass | 56 (4 of them with a defect logged: C02, C04, D05, H06) |
+| Fail | 0 |
+| Blocked | 1 (B04 — knowledge-base clean-up not done before the run) |
+| Finding | 1 (C05 = DO1) |
+| Not reported / not observed | 3 (E02, G09, H11) |
+| Unclear — student to confirm | 2 (G05, G10) |
+| Defects: critical / major / minor / cosmetic | 0 / 1 (DEF-1) / 4 (DEF-2–DEF-5) / 0 — all fixed in Laravel run 9 (2026-11-14), to re-test after deploy |
+| DO1: infrastructure texts correct | **2 of 5** |
+| Date, tester, devices | 2026-11-14, the student (PC Chrome + Android phone); H09–H10 by Claude on the VM |
 
 **Acceptance:** the system is accepted when every Critical and Major
 defect is fixed and re-tested, and the remaining Minor/Cosmetic ones are

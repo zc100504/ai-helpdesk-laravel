@@ -215,8 +215,13 @@ on **2026-11-11** (Laravel `40cedfa`, rag `71ba88c`).
      the admin to review.
   6. The system sets the SLA deadline from the predicted priority.
   7. The system notifies the admins and the predicted PIC department
-     (UC-12) and shows a confirmation page with the report number.
+     (UC-12) and redirects to a confirmation page with the report number,
+     a link to the report and a way back (to Sari for a chat report, to
+     *Laporan Saya* otherwise). Refreshing that page sends nothing again.
 - **Alternative / exception flows:**
+  - The chat was already sent as a report → the form and the submit lead
+    to that report instead (one chat = one report, since DEF-1,
+    2026-11-14); the chat's banner shows "Laporan #… sudah dikirim".
   - ML service unavailable → the report is still saved. Its prediction row
     stays empty, the SLA defaults to *sedang*, and the admin routes it by
     hand (UC-13b).

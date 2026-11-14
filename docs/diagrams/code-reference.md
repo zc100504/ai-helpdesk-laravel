@@ -134,7 +134,7 @@ if the code changes.
 
 ## 1. Laravel routes (`php artisan route:list --except-vendor`)
 
-68 routes. Middleware shortened: `auth`, `role:x`, `throttle:x`, `guest`; the `web` group (session, CSRF, SetLocale, SecurityHeaders) is on every route.
+69 routes (68 on 2026-11-11, + `ticket.sent` on 2026-11-14). Middleware shortened: `auth`, `role:x`, `throttle:x`, `guest`; the `web` group (session, CSRF, SetLocale, SecurityHeaders) is on every route.
 
 | Method | URI | Name | Controller@method | Middleware |
 |---|---|---|---|---|
@@ -205,6 +205,7 @@ if the code changes.
 | PUT | `/settings/password` | settings.password | SettingsController@updatePassword | auth, role:villager, throttle:5,1 |
 | GET | `/ticket/create` | ticket.create | TicketController@create | auth, role:villager |
 | POST | `/ticket/store` | ticket.store | TicketController@store | auth, role:villager, throttle:10,1 |
+| GET | `/ticket/{ticket}/sent` | ticket.sent | TicketController@sent (confirmation after submit, owner only — added 2026-11-14, DEF-1) | auth, role:villager |
 | POST | `/tickets/{ticket}/rate` | tickets.rate | RatingController@store | auth, role:villager, throttle:10,1 |
 
 ## 2. Eloquent models (`app/Models`)

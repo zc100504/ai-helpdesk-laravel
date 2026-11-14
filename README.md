@@ -87,7 +87,7 @@ php artisan test
 docker compose -f docker-compose.test.yml down
 ```
 
-322 PHPUnit tests on a throwaway local Postgres (never Supabase); the Python
+333 PHPUnit tests on a throwaway local Postgres (never Supabase); the Python
 service is faked. Results, bugs found by testing and live deployment checks:
 [docs/testing/test-results.txt](docs/testing/test-results.txt). Usability
 study (SUS questionnaire): [docs/testing/usability-evaluation.md](docs/testing/usability-evaluation.md).

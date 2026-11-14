@@ -34,8 +34,14 @@ class ChatController extends Controller
         $conversationId = $conversation->id; // ticket links carry it (?chat=)
         // Sari suggested a report → the chat takes no more messages (send() enforces it)
         $chatFrozen = $conversation->status === 'escalated';
+        // DEF-1: once this chat became a report, the banner links to it
+        // instead of offering a second one
+        $chatTicket = \App\Models\Ticket::where('conversation_id', $conversation->id)->orderBy('id')->first();
+        if ($chatTicket && ! $chatTicket->isOwnedBy(auth()->user())) {
+            $chatTicket = null;
+        }
 
-        return view('chat.index', compact('messages', 'sessionId', 'history', 'conversationId', 'chatFrozen'));
+        return view('chat.index', compact('messages', 'sessionId', 'history', 'conversationId', 'chatFrozen', 'chatTicket'));
     }
 
     /**

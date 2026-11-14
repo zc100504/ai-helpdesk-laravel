@@ -24,7 +24,7 @@ Kept here so the report can explain them.
 ## Current deployment (live record)
 
 Update this when anything on the server changes. Test evidence for each step:
-`docs/testing/test-results.txt` section 4c (D1–D27, observations DO1–DO9).
+`docs/testing/test-results.txt` section 4c (D1–D28, observations DO1–DO10).
 
 | Setting | Value |
 |---|---|
@@ -34,7 +34,7 @@ Update this when anything on the server changes. Test evidence for each step:
 | Firewall | GCP defaults only: SSH 22, ICMP, internal, RDP 3389 (unused). No 80/443/8001 |
 | Linux user | `helpdesk_desapunggul` (uid 1002, in `docker` + group 1000); owns `/opt/bantu-desa` and the saved read-only GitHub token |
 | Connect from the PC | `gcloud compute ssh helpdesk_desapunggul@bantu-desa --zone asia-northeast3-a` |
-| Code | `/opt/bantu-desa/ai-helpdesk-laravel` (deployed: `a48251c`, 2026-11-12), `/opt/bantu-desa/ai-helpdesk-rag` (deployed: `71ba88c`, 2026-11-11; rag `.env` has no `GEMINI_MODEL` since 16:46 MYT 2026-11-11 → default `gemini-3.5-flash-lite`) |
+| Code | `/opt/bantu-desa/ai-helpdesk-laravel` (deployed: `808660d`, 2026-11-14, by the Deploy button), `/opt/bantu-desa/ai-helpdesk-rag` (deployed: `f72c3c0`, 2026-11-14, by the Deploy button; app code unchanged since `71ba88c`, 2026-11-11; rag `.env` has no `GEMINI_MODEL` since 16:46 MYT 2026-11-11 → default `gemini-3.5-flash-lite`) |
 | rag files | `models/` (3 champion files, SHA-256 checked), `data/`, `secrets/` owned by uid 1000 (the container user), group-writable; secrets 640 |
 | Laravel `.env` | copy of the dev `.env`, chmod 600, with `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=warning`, `SESSION_SECURE_COOKIE=true`, `APP_URL=https://bantudesa.dpdns.org`, `CLOUDFLARE_TUNNEL_TOKEN` (pasted by the student); Gmail SMTP as on the dev PC |
 | Running | `docker compose --profile tunnel up -d`: web, rag, scheduler, cloudflared |
@@ -64,6 +64,8 @@ Update this when anything on the server changes. Test evidence for each step:
 | 2026-11-12 | CD set up: `docker/deploy.sh` installed as `/opt/bantu-desa/deploy.sh`, restricted deploy key added to `authorized_keys2`; workflows `.github/workflows/deploy.yml` in both repos (not pushed yet) | Tested from the PC with the deploy key (D27): `check` → web, rag, tunnel and public `/up` all OK; `laravel a48251c…` (already live) → "nothing to rebuild", health OK; refused: any other command, a short hash, an empty command (no shell), `check; id`, a commit that is not origin/main. Rag origin/main is `f76d49b` (records pushed 2026-11-11, not deployed yet) — the first rag button run will deploy it. Nothing was rebuilt |
 | 2026-11-13 | Student committed + pushed everything from 2026-11-12: Laravel `c5e8222` (O7 fix, Deploy workflow, records, UAT + usability docs), rag `f72c3c0` (Deploy workflow, records) | Checked on the VM: still serving Laravel `a48251c` + rag `71ba88c` (all healthy); `deploy.log` has no GitHub run yet. Next: secrets + first Deploy run per repo |
 | 2026-11-13 18:29 UTC | **First real Deploy run** (Laravel `c5e8222`, from GitHub, CI green) | FAILED, site stayed up: the new version came up healthy, but `docker compose up --wait` exits 1 on the scheduler ("no healthcheck configured", disabled on purpose) → deploy.sh rolled back to `a48251c`, same error → "ALSO unhealthy" (false alarm). Found + fixed (**DO10**): `deploy.sh` without `--wait`, checks each rebuilt container is running + the 4 health checks; installed on the VM (backup `deploy.sh.2026-11-12.bak`), new rebuild command exit 0 on the live commit, `check` over the deploy key OK. Live: still `a48251c`. Next: run Deploy again |
+| 2026-11-14 06:37 UTC | **Deploy button re-run** (Laravel `c5e8222`, fixed `deploy.sh` on the VM, before it was committed) | **PASS (D28)**: rebuilt web + scheduler, all checks OK, live in 24 s; O7 guard in the running container. Live: Laravel `c5e8222`, rag `71ba88c` (rag Deploy not run yet). The repo's `docker/deploy.sh` still differs from the VM copy until the fix is committed |
+| 2026-11-14 06:43–06:50 UTC | Student committed the DO10 fix (`808660d`), CI green in both repos, Deploy button in **both** repos | **Both PASS**: Laravel `c5e8222 → 808660d` live in 36 s; rag `71ba88c → f72c3c0` live in 35 s (models warm after 34 s). VM `deploy.sh` = repo `docker/deploy.sh`. Private deploy key deleted from the dev PC (only in the GitHub secrets now). **CD finished** |
 
 **Gemini quota (free tier, checked 2026-11-11):** 500 generate requests per
 day per project for `gemini-3.5-flash-lite`, plus a per-minute limit. A
@@ -488,12 +490,15 @@ section) that only runs when someone presses its button.
 
 ## Continuous delivery (CD): the Deploy button
 
-**Status (2026-11-13):** built and tested from the PC 2026-11-12 (D27);
-workflows pushed 2026-11-13 (Laravel `c5e8222`, rag `f72c3c0`); the 3
-secrets added as **repository** secrets in both repos the same day. Still
-to do: the first real run per repo — the
-Laravel one deploys `c5e8222` (incl. the O7 fix), the rag one `f72c3c0`
-(no app change). Until then the VM runs Laravel `a48251c`, rag `71ba88c`.
+**Status (2026-11-14): FINISHED and working in both repos.** First run
+failed on `compose --wait` (DO10, fixed); since then 3 green runs (D28):
+Laravel `c5e8222`, Laravel `808660d`, rag `f72c3c0`. Live now: Laravel
+`808660d`, rag `f72c3c0` (= GitHub `main` in both). History: built and
+tested from the PC 2026-11-12 (D27); workflows pushed 2026-11-13; the 3
+secrets added as **repository** secrets in both repos the same day; first
+run 2026-11-13 18:29 UTC failed (DO10, site stayed up); fixed and green
+from 2026-11-14 06:37 UTC (D28). Full timeline: the "Current deployment"
+step log above.
 
 **Built 2026-11-12** (after the demo recording, as agreed). Continuous
 **delivery**, not deploy-on-every-push: each repo has a `Deploy` workflow
@@ -546,7 +551,7 @@ Secrets and variables → Actions → New repository secret:
 
 | Secret | Value |
 |--------|-------|
-| `VM_SSH_KEY` | the whole private key file Claude generated (`-----BEGIN OPENSSH PRIVATE KEY-----` … `END …`), then delete the file from the PC |
+| `VM_SSH_KEY` | the whole private key file Claude generated (`-----BEGIN OPENSSH PRIVATE KEY-----` … `END …`), then delete the file from the PC (done 2026-11-14 — the key now exists only in the two repos' secrets; a lost key = make a new pair, see "Revoking the key") |
 | `VM_HOST` | the VM's external IP (`34.50.13.62` on 2026-11-12; it changes if the VM is stopped and started — update this secret then) |
 | `VM_KNOWN_HOSTS` | `bantu-desa ssh-ed25519 AAAA…` (the VM's host key line; the alias keeps it valid when the IP changes) |
 
