@@ -58,13 +58,20 @@ retry() { # retry <tries> <sleep> <command...>
 }
 rag_ok() { curl -fsS --max-time 5 http://127.0.0.1:8001/predict/health | grep -q '"status":"ok"'; }
 
+service_running() { [[ "$(cd "$COMPOSE_DIR" && docker compose ps --format '{{.State}}' "$1")" == running ]]; }
+
 health() {
+  # The rebuilt containers themselves (e.g. scheduler, which has no healthcheck)
+  local s
+  for s in ${SERVICES[@]+"${SERVICES[@]}"}; do
+    retry 15 2 service_running "$s" || { log "$s is not running"; return 1; }
+    log "check: $s running"
+  done
   retry 30 2 curl -fsS --max-time 5 http://127.0.0.1/up || { log "web /up not answering"; return 1; }
   log "check: web /up 200"
   retry 60 3 rag_ok || { log "rag /predict/health not ok"; return 1; }
   log "check: rag /predict/health ok"
-  [[ "$(cd "$COMPOSE_DIR" && docker compose ps --format '{{.State}}' cloudflared)" == running ]] \
-    || { log "cloudflared not running"; return 1; }
+  service_running cloudflared || { log "cloudflared not running"; return 1; }
   log "check: cloudflared running"
   retry 10 3 curl -fsS --max-time 10 "$PUBLIC_URL" || { log "public $PUBLIC_URL not answering"; return 1; }
   log "check: public $PUBLIC_URL 200"
@@ -98,9 +105,11 @@ log "deploy $REPO ${OLD:0:7} -> ${SHA:0:7} (services: ${SERVICES[*]})"
 git merge --ff-only --quiet "$SHA" || fail "$REPO cannot fast-forward to ${SHA:0:7}"
 
 rebuild() {
-  # --no-deps: a Laravel deploy must not restart rag (30 s model load, in-memory jobs)
-  (cd "$COMPOSE_DIR" && docker compose --profile tunnel up -d --build --no-deps \
-      --wait --wait-timeout 300 "${SERVICES[@]}")
+  # --no-deps: a Laravel deploy must not restart rag (30 s model load, in-memory jobs).
+  # No --wait: compose then fails on purpose-built containers without a healthcheck
+  # (scheduler) even when everything runs — found on the first real run, DO10.
+  # health() below waits instead (containers running + /up + rag health + tunnel).
+  (cd "$COMPOSE_DIR" && docker compose --profile tunnel up -d --build --no-deps "${SERVICES[@]}")
 }
 
 if rebuild && health; then

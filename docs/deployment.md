@@ -62,6 +62,8 @@ Update this when anything on the server changes. Test evidence for each step:
 | 2026-11-11 evening | Section 6c by the student in the Cloudflare dashboard: rate-limit rule `login-forms`, Free Managed Ruleset, Bot Fight Mode. Claude: live Turnstile enforcement check with curl (made-up email) | D23 no / fake Turnstile token refused; D24 burst → 60 × 429 (error 1015), lifts after 10 s; D25 pages still 200. Open: the student passing Turnstile in their own browser; min TLS 1.2 |
 | 2026-11-12 | Laravel `a48251c` (O6: `POST /register` throttle 5/min + records): `git pull --ff-only`, `docker compose --profile tunnel up -d --build web scheduler` (rag restarted with them, healthy again after the model load) | web healthy; route list shows the throttle. D26: 7 failing sign-ups on the live `/register` → 5 × 302, then 429 (Laravel's limit — Cloudflare's rule starts at 20/10 s); no account created; `/`, `/chat`, `/login`, `/up` 200. CI status not checked from the PC (`gh` not installed) — student checks the Actions tab |
 | 2026-11-12 | CD set up: `docker/deploy.sh` installed as `/opt/bantu-desa/deploy.sh`, restricted deploy key added to `authorized_keys2`; workflows `.github/workflows/deploy.yml` in both repos (not pushed yet) | Tested from the PC with the deploy key (D27): `check` → web, rag, tunnel and public `/up` all OK; `laravel a48251c…` (already live) → "nothing to rebuild", health OK; refused: any other command, a short hash, an empty command (no shell), `check; id`, a commit that is not origin/main. Rag origin/main is `f76d49b` (records pushed 2026-11-11, not deployed yet) — the first rag button run will deploy it. Nothing was rebuilt |
+| 2026-11-13 | Student committed + pushed everything from 2026-11-12: Laravel `c5e8222` (O7 fix, Deploy workflow, records, UAT + usability docs), rag `f72c3c0` (Deploy workflow, records) | Checked on the VM: still serving Laravel `a48251c` + rag `71ba88c` (all healthy); `deploy.log` has no GitHub run yet. Next: secrets + first Deploy run per repo |
+| 2026-11-13 18:29 UTC | **First real Deploy run** (Laravel `c5e8222`, from GitHub, CI green) | FAILED, site stayed up: the new version came up healthy, but `docker compose up --wait` exits 1 on the scheduler ("no healthcheck configured", disabled on purpose) → deploy.sh rolled back to `a48251c`, same error → "ALSO unhealthy" (false alarm). Found + fixed (**DO10**): `deploy.sh` without `--wait`, checks each rebuilt container is running + the 4 health checks; installed on the VM (backup `deploy.sh.2026-11-12.bak`), new rebuild command exit 0 on the live commit, `check` over the deploy key OK. Live: still `a48251c`. Next: run Deploy again |
 
 **Gemini quota (free tier, checked 2026-11-11):** 500 generate requests per
 day per project for `gemini-3.5-flash-lite`, plus a per-minute limit. A
@@ -486,6 +488,13 @@ section) that only runs when someone presses its button.
 
 ## Continuous delivery (CD): the Deploy button
 
+**Status (2026-11-13):** built and tested from the PC 2026-11-12 (D27);
+workflows pushed 2026-11-13 (Laravel `c5e8222`, rag `f72c3c0`); the 3
+secrets added as **repository** secrets in both repos the same day. Still
+to do: the first real run per repo — the
+Laravel one deploys `c5e8222` (incl. the O7 fix), the rag one `f72c3c0`
+(no app change). Until then the VM runs Laravel `a48251c`, rag `71ba88c`.
+
 **Built 2026-11-12** (after the demo recording, as agreed). Continuous
 **delivery**, not deploy-on-every-push: each repo has a `Deploy` workflow
 (`.github/workflows/deploy.yml`) that runs only when someone presses
@@ -500,7 +509,7 @@ push → CI (tests, asset build, image build)          [automatic]
 press Deploy → CI green on this commit? ── no → stop
              → SSH (deploy key) → /opt/bantu-desa/deploy.sh
                  pull exactly this commit → rebuild that repo's containers
-                 → wait healthy → web /up, rag /predict/health,
+                 → rebuilt containers running? → web /up, rag /predict/health,
                    cloudflared running, public /up
                  → unhealthy? roll back to the previous commit + rebuild
              → public /up checked again from GitHub
@@ -540,6 +549,41 @@ Secrets and variables → Actions → New repository secret:
 | `VM_SSH_KEY` | the whole private key file Claude generated (`-----BEGIN OPENSSH PRIVATE KEY-----` … `END …`), then delete the file from the PC |
 | `VM_HOST` | the VM's external IP (`34.50.13.62` on 2026-11-12; it changes if the VM is stopped and started — update this secret then) |
 | `VM_KNOWN_HOSTS` | `bantu-desa ssh-ed25519 AAAA…` (the VM's host key line; the alias keeps it valid when the IP changes) |
+
+**Using it (every deploy)**
+
+1. Push to `main` and wait until the **CI** run for that commit is green
+   (Actions tab).
+2. Open the repo → **Actions** → **Deploy** (left list) → **Run workflow**
+   → branch `main` → **Run workflow**.
+3. Watch the run. Its steps, in order:
+
+   | Step in the Actions log | What happens | Typical time |
+   |---|---|---|
+   | Only main is deployed | stops if the run was started on another branch | 1 s |
+   | CI must have passed on this commit | asks the GitHub API for the CI result of this exact commit; anything but `success` stops here | 2 s |
+   | Set up the deploy key | writes the key and the VM's pinned host key from the secrets (never printed) | 1 s |
+   | Deploy on the VM | SSH → `deploy.sh`: fetch, check the commit is `origin/main`, fast-forward, rebuild the containers, wait for health, run the 4 checks — each line is printed with a time | Laravel 2–4 min, rag 4–8 min (image build + model load) |
+   | Public site answers from outside | GitHub fetches `https://bantudesa.dpdns.org/up` (a Cloudflare bot challenge, 403, only gives a warning — the VM already checked it) | 2 s |
+   | Summary | "Deployed … live" on the run's summary page | — |
+
+4. Green = live. Check the page you changed. Changed both repos? Run the
+   other repo's Deploy afterwards (the VM runs one deploy at a time).
+
+**When it fails** (the live site keeps working in every case below)
+
+| Message in the log | Meaning → what to do |
+|---|---|
+| `CI has not passed on abc1234` | CI is still running, failed or was cancelled → wait for / fix CI, then run Deploy again |
+| `origin/main is def5678, not abc1234` | someone pushed after you pressed the button → run Deploy again (it deploys the newest commit) |
+| `is not on main` / `has local changes` | someone changed the VM checkout by hand (e.g. a manual rollback) → put it back on `main` with no changes (section 8), then deploy |
+| `another deploy is running` | wait for the other run to finish |
+| `failed its checks; rolled back to …, which is live again` | the new version didn't come up healthy → the old one is live; read the log lines above, fix, push, deploy again |
+| `ALSO unhealthy — check the VM now` | rare: both versions failed (often the VM itself: disk full, out of memory) → SSH in (section 9). Seen once on the first run (DO10), caused by `compose --wait`, fixed |
+| `<service> is not running` | a rebuilt container crashed or keeps restarting → `docker compose logs <service>` on the VM |
+| `Connection timed out` | the VM is stopped or its IP changed → start it / update the `VM_HOST` secret |
+| `Host key verification failed` | the VM was rebuilt → update `VM_KNOWN_HOSTS` (only after checking the new key is really the VM's) |
+| `Permission denied (publickey)` | the secret or the key line on the VM is wrong or was removed |
 
 **Changing `deploy.sh`:** edit `docker/deploy.sh`, then copy it to the VM by
 hand: `gcloud compute scp docker/deploy.sh helpdesk_desapunggul@bantu-desa:/tmp/`

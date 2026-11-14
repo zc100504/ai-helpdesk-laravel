@@ -650,6 +650,26 @@ Raw outputs
       has no key (the old container and its log are gone). STILL TO DO:
       rotate the key in Google AI Studio — the old one appeared in the
       VM's docker log and in a development session's output.
+ DO10 First real Deploy run (GitHub Actions, Laravel c5e8222, 2026-11-13
+      18:29 UTC) failed although the new version was healthy. Timeline
+      (deploy.log + docker events): image built, web + scheduler
+      recreated, web "healthy" at 18:30:00 — then `docker compose up
+      --wait` exited 1 with "container ai-helpdesk-laravel-scheduler-1 has
+      no healthcheck configured" (the scheduler's healthcheck is disabled
+      on purpose in docker-compose.yml). deploy.sh read that as unhealthy,
+      rolled back to a48251c, hit the same --wait error and logged "ALSO
+      unhealthy" — a false alarm: the site stayed up (≈10 s restarts of
+      web twice), public /up 200 throughout the check afterwards.
+      Why D27 didn't catch it: D27 deployed the commit already live
+      ("nothing to rebuild"), so the rebuild step never ran.
+      STATUS: FIXED 2026-11-13 — docker/deploy.sh: no --wait; health()
+      now first checks every rebuilt container is running (scheduler
+      included), then web /up, rag health, cloudflared, public /up.
+      Installed on the VM (old copy kept as deploy.sh.2026-11-12.bak);
+      reproduced the old error and checked the new command on the live
+      commit (exit 0) + "check" over the deploy key: all OK. The automatic
+      rollback itself worked as designed. Re-run of the Deploy button
+      pending (the student).
 
  Not checked yet (need the tunnel / a browser): login and full ticket flow
  on the VM, https + Secure cookies through Cloudflare, real email delivery,

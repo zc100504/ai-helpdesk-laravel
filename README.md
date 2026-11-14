@@ -94,14 +94,29 @@ study (SUS questionnaire): [docs/testing/usability-evaluation.md](docs/testing/u
 
 ## Deployment, CI and CD
 
-- **CI** (`.github/workflows/ci.yml`, every push): PHPUnit, Vite build,
-  Docker image build + `/up` check.
-- **CD** (`.github/workflows/deploy.yml`): Actions → **Deploy** → Run
-  workflow. Refuses unless CI passed on that commit, deploys over SSH with a
-  key that can only run `/opt/bantu-desa/deploy.sh`, health-checks and rolls
-  back by itself.
-- Everything else (VM, Cloudflare, secrets, updates, rollback):
-  [docs/deployment.md](docs/deployment.md).
+- **CI** (`.github/workflows/ci.yml`, runs by itself on every push):
+  PHPUnit, Vite build, Docker image build + `/up` check. Never deploys.
+- **CD** (`.github/workflows/deploy.yml`, runs only when someone presses
+  **Actions → Deploy → Run workflow** on `main`) — a button, not
+  deploy-on-push, because the dev PC and the live site share one database:
+
+  ```
+  push → CI green?
+  press Deploy → CI passed on this exact commit? (else stop)
+               → SSH to the VM with a deploy key that can ONLY run
+                 /opt/bantu-desa/deploy.sh (server copy of docker/deploy.sh)
+                   pull that commit → rebuild web + scheduler (rag untouched)
+                   → wait healthy → check web /up, rag health, tunnel, public /up
+                   → unhealthy? roll back to the previous commit by itself
+               → check the public site again from GitHub → green = live
+  ```
+
+  The Python service has the same button in its own repo (rebuilds only
+  `rag`). Migrations, `.env`, models and secrets are never changed by it.
+- How to use it, what each step does, what to do when it fails, the
+  secrets and everything else (VM, Cloudflare, manual updates, rollback):
+  [docs/deployment.md](docs/deployment.md) — "Continuous delivery (CD)"
+  and section 8.
 
 ## Documentation
 
