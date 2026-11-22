@@ -267,7 +267,7 @@ after the knowledge-base clean-up.
 | OBS-3 two active Kepala Desa | Allow only one | **Done** (run 10): creating / promoting a second one is refused unless the admin ticks **"Gantikan …"**, which deactivates the old account in the same step (handover; the last Kepala Desa still can't simply be deactivated); reactivating an old one beside the current one is refused. **Live data still has two (#8, #9)** — the student changes #8 back to Staf PIC / Sekretaris Desa in Kelola Staf (allowed: not the last one) |
 | OBS-4 "4,0" | Keep (correct Indonesian decimal comma) | — |
 | OBS-5 admin pages cramped on a phone | Accept; report as a limitation / future work ("admin panel optimised for desktop" — staff work at the office PC, villager pages are mobile-friendly) | — |
-| OBS-6 resolutions not on Drive | Upload them to Drive **and** make "Perbarui Referensi Sari" mirror Drive (a document removed from Drive leaves Sari's knowledge) | **Code done** (rag run 11 + Laravel run 10, DEF-8). **Upload still off on the VM:** the Drive OAuth token has expired (`invalid_grant`) — needs the student to re-authorise (see test-results DO12) |
+| OBS-6 resolutions not on Drive | Upload them to Drive **and** make "Perbarui Referensi Sari" mirror Drive (a document removed from Drive leaves Sari's knowledge) | **Code done** (rag run 11 + Laravel run 10, DEF-8). **Upload fixed on the VM 2026-11-22:** the old token there had expired; new token installed after the student re-authorised (test-results DO12). Re-test: resolve a report → its summary appears in Drive `Resolutions/2026-11/`; delete it there → "Perbarui Referensi Sari" removes it from Sari |
 
 **Other observations (not test failures)**
 

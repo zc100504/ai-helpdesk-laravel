@@ -23,6 +23,41 @@
     $kpiIcon = 'flex size-10 shrink-0 items-center justify-center rounded-xl';
 @endphp
 
+{{-- Result of "Perbarui Referensi Sari" (UAT G09). ONE message at the top,
+     where the layout shows flashes: it starts as "sedang memperbarui" and
+     turns into the result when the polled sync job finishes. (First version
+     put it under the header, below a separate "dimulai" flash — the result
+     was missed in UAT run 2.) --}}
+@if ($syncJob = session('sync_job'))
+    <div id="bd-sync-status" class="bd-alert bd-alert-info mb-5" role="status" aria-live="polite"
+         data-url="{{ route('admin.sync.drive.status', ['job_id' => $syncJob]) }}">
+        <span data-sync-text>Sedang memperbarui Referensi Sari dari Google Drive… hasilnya muncul di sini (biasanya kurang dari 1 menit).</span>
+    </div>
+    <script>
+    (function () {
+        const box = document.getElementById('bd-sync-status');
+        const text = box.querySelector('[data-sync-text]');
+        let tries = 0;
+        const show = (message, tone) => {
+            text.textContent = message;
+            box.className = 'bd-alert mb-5 bd-alert-' + tone;
+        };
+        const poll = () => {
+            fetch(box.dataset.url, { headers: { 'Accept': 'application/json' } })
+                .then(r => r.json())
+                .then(s => {
+                    if (s.done) { show(s.message, s.ok ? 'success' : 'error'); return; }
+                    // ~6 minutes, then stop asking
+                    if (++tries < 90) setTimeout(poll, 4000);
+                    else show('Pembaruan masih berjalan. Muat ulang halaman nanti untuk melihat Referensi Sari terbaru.', 'warning');
+                })
+                .catch(() => { if (++tries < 90) setTimeout(poll, 4000); });
+        };
+        setTimeout(poll, 2000);
+    })();
+    </script>
+@endif
+
 {{-- ── Page header ── --}}
 <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
     {{-- First page after login → slim greeting (WITA time of day). The four
@@ -54,35 +89,6 @@
         </a>
     </div>
 </div>
-
-{{-- Result of "Perbarui Referensi Sari", polled until the sync finishes (UAT G09) --}}
-@if ($syncJob = session('sync_job'))
-    <div id="bd-sync-status" class="bd-alert bd-alert-info mb-5" role="status" aria-live="polite"
-         data-url="{{ route('admin.sync.drive.status', ['job_id' => $syncJob]) }}">Sedang memperbarui Referensi Sari…</div>
-    <script>
-    (function () {
-        const box = document.getElementById('bd-sync-status');
-        let tries = 0;
-        const show = (text, tone) => {
-            box.textContent = text;
-            box.className = 'bd-alert mb-5 bd-alert-' + tone;
-        };
-        const poll = () => {
-            fetch(box.dataset.url, { headers: { 'Accept': 'application/json' } })
-                .then(r => r.json())
-                .then(s => {
-                    if (s.done) { show(s.message, s.ok ? 'success' : 'error'); return; }
-                    box.textContent = s.message;
-                    // ~6 minutes, then stop asking
-                    if (++tries < 90) setTimeout(poll, 4000);
-                    else show('Pembaruan masih berjalan. Muat ulang halaman nanti untuk melihat Referensi Sari terbaru.', 'warning');
-                })
-                .catch(() => { if (++tries < 90) setTimeout(poll, 4000); });
-        };
-        setTimeout(poll, 2000);
-    })();
-    </script>
-@endif
 
 {{-- ── Queue KPIs: what needs action today (full analysis → Dasbor) ── --}}
 <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

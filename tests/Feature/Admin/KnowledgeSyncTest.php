@@ -24,12 +24,18 @@ class KnowledgeSyncTest extends TestCase
         $this->actingAs($admin)->from(route('admin.tickets.index'))
             ->post(route('admin.sync.drive'))
             ->assertRedirect(route('admin.tickets.index'))
-            ->assertSessionHas('sync_job', 'ab12cd34');
+            ->assertSessionHas('sync_job', 'ab12cd34')
+            ->assertSessionMissing('success');   // one message only (UAT run 2: the result was missed)
 
-        $this->actingAs($admin)->withSession(['sync_job' => 'ab12cd34'])
+        $page = $this->actingAs($admin)->withSession(['sync_job' => 'ab12cd34'])
             ->get(route('admin.tickets.index'))->assertOk()
             ->assertSee('id="bd-sync-status"', false)
-            ->assertSee(route('admin.sync.drive.status', ['job_id' => 'ab12cd34']), false);
+            ->assertSee(route('admin.sync.drive.status', ['job_id' => 'ab12cd34']), false)
+            ->getContent();
+
+        // At the top of the page, above the greeting header
+        $this->assertNotFalse($header = strpos($page, 'class="bd-h1'));
+        $this->assertLessThan($header, strpos($page, 'id="bd-sync-status"'));
     }
 
     public function test_a_finished_sync_is_summarised_in_plain_indonesian(): void

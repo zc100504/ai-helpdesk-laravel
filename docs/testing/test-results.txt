@@ -135,6 +135,16 @@ Run history
                                          + PrivacyPageTest (4). Browser check
                                          on the dev PC: renders, EN switch,
                                          375 px wide without sideways scroll
+ 12   2026-11-22    351    1242       0  DEF-8 follow-up (live re-test of
+                                         6a75ef8): the sync result DID arrive
+                                         (polls 09:42:37–:50 UTC, final answer
+                                         "17 dokumen … 2 dokumen dihapus")
+                                         but sat under the page header while
+                                         the "dimulai" flash stayed on top —
+                                         the student only saw "dimulai". Now
+                                         ONE box at the top that turns into
+                                         the result; no separate flash.
+                                         KnowledgeSyncTest checks both
 
 Environment
 -----------
@@ -787,10 +797,10 @@ Raw outputs
       alerted us — the budget alert + an uptime check (deployment.md
       section 7) would have.
  DO12 Resolution documents never reach Google Drive on the live site
-      (UAT OBS-6). Cause: the VM has no Drive OAuth token
-      (secrets/drive-token.json; docker-compose.yml already points
-      GOOGLE_DRIVE_OAUTH_TOKEN there), so resolution_service saves them
-      only locally + in the knowledge base. Checked 2026-11-22: the dev
+      (UAT OBS-6). Cause (corrected 2026-11-22 on the VM): the VM DID have
+      secrets/drive-token.json (copied 2026-11-10), but it had expired, so
+      every upload failed and resolution_service fell back to saving
+      locally + in the knowledge base. Checked 2026-11-22: the dev
       PC's token (scripts/drive-token.json, created 2026-10-04) can no
       longer be refreshed — Google answers invalid_grant (typical when
       the OAuth consent screen is in "Testing": refresh tokens expire
@@ -806,6 +816,17 @@ Raw outputs
       copies the new token to the VM's secrets/ (uid 1000, 640) and
       restarts rag. The sync now mirrors Drive (DEF-8), so resolutions
       on Drive can be removed by deleting them there.
+      STATUS: FIXED 2026-11-22 — student published the consent screen and
+      re-authorised (new token 17:35 MYT). Checked on the PC: refresh OK,
+      signed in as the helpdesk Google account, can add files to "Desa
+      Punggul Knowledge Base" (Resolutions folder exists). Installed on
+      the VM with sudo as secrets/drive-token.json (ubuntu:ubuntu 640, old
+      one kept as drive-token.json.expired-2026-11-22, /tmp copy shredded),
+      rag restarted (healthy in 12 s); from inside the container: write
+      enabled, folder writable, Resolutions found. Still to see: the next
+      resolved report appearing in Drive → Resolutions/2026-11/. If the
+      consent screen is still in "Testing", this token dies again after
+      7 days — check Audience says "In production"
 
  Not checked yet (need the tunnel / a browser): login and full ticket flow
  on the VM, https + Secure cookies through Cloudflare, real email delivery,

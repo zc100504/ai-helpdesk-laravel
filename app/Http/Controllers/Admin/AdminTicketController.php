@@ -493,11 +493,9 @@ class AdminTicketController extends Controller
                     ['job_id' => $jobId]
                 );
 
-                return back()
-                    ->with('success',
-                        'Pembaruan Referensi Sari dimulai — hasilnya muncul di bawah ini setelah selesai (biasanya 1–3 menit).')
-                    // Laporan Masuk polls syncDriveStatus with it (UAT G09)
-                    ->with('sync_job', $jobId);
+                // No separate "dimulai" flash: Laporan Masuk shows ONE message
+                // that polls syncDriveStatus and turns into the result (G09)
+                return back()->with('sync_job', $jobId);
             }
             return back()->with('error',
                 'Gagal memulai pembaruan Referensi Sari: ' .
