@@ -13,16 +13,19 @@ use Illuminate\Support\Facades\Log;
  * In-system notifications + the Desa Punggul notification matrix.
  *
  *   Event                 Admin  PIC dept  Sekdes*  Kepala Desa*  Villager
- *   ticket created          ✓       ✓
+ *   ticket created          ✓
  *   approved / overridden           ✓        tinggi    darurat         ✓
  *   resolved                                                          ✓
- *   SLA at risk             ✓       ✓
- *   SLA overdue             ✓       ✓                    ✓
+ *   SLA at risk             ✓       ✓**
+ *   SLA overdue             ✓       ✓**                  ✓
  *   ML retrain started      ✓
  *
  *   * Escalation recipients are notified when the admin confirms the
  *     priority (approve/override) — that is when escalated_to is set and
  *     Kepala Desa / Sekretaris Desa can actually open the ticket.
+ *  ** PIC staff hear about a ticket only once the admin has approved /
+ *     overridden it (status no longer "open"): before that the department
+ *     is only the AI's guess and they can't open it (UAT G10, 2026-11-22).
  *
  * Rules: the user who performed the action is never notified about it;
  * links are stored relative (survive APP_URL changes); the matrix methods
@@ -141,7 +144,8 @@ class NotificationService
 
     /**
      * Ticket created (online or walk-in).
-     * Notifies: PIC dept (if ML predicted one) + admins.
+     * Notifies: admins only — the PIC department hears about it when the
+     * admin approves / overrides (onTicketApproved).
      */
     public static function onTicketCreated(Ticket $ticket): void
     {
@@ -150,19 +154,8 @@ class NotificationService
             $priorityLabel = strtoupper($priority);
             $isUrgent      = $priority === 'darurat';
             $subject       = $ticket->subject ?: 'Pengaduan warga baru';
-
             // No PIC when the ML service was down — admins assign it via Override
-            if ($department = self::picDepartmentOf($ticket)) {
-                self::notifyPicDepartment(
-                    department: $department,
-                    type: 'ticket.new',
-                    title: $isUrgent ? 'DARURAT: Tiket Baru' : 'Tiket Baru',
-                    message: "[{$priorityLabel}] {$subject} — mohon segera ditangani.",
-                    link: self::link('pic.tickets.show', $ticket),
-                    priority: $isUrgent ? 'urgent' : 'normal',
-                    ticketId: $ticket->id
-                );
-            }
+            $department    = self::picDepartmentOf($ticket);
 
             self::sendToAdmins(
                 type: 'ticket.new',
@@ -271,7 +264,10 @@ class NotificationService
                 ? "Tiket #{$ticket->id} telah melampaui batas waktu SLA ({$timeLabel})."
                 : "Tiket #{$ticket->id} hampir melewati batas waktu SLA ({$timeLabel}).";
 
-            if ($department = self::picDepartmentOf($ticket)) {
+            // Not approved yet → not assigned: only the admins are warned
+            $assigned = $ticket->status !== 'open';
+
+            if ($assigned && ($department = self::picDepartmentOf($ticket))) {
                 self::notifyPicDepartment(
                     department: $department,
                     type: "sla.{$status}",

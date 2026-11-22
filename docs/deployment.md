@@ -68,6 +68,7 @@ Update this when anything on the server changes. Test evidence for each step:
 | 2026-11-14 06:37 UTC | **Deploy button re-run** (Laravel `c5e8222`, fixed `deploy.sh` on the VM, before it was committed) | **PASS (D28)**: rebuilt web + scheduler, all checks OK, live in 24 s; O7 guard in the running container. Live: Laravel `c5e8222`, rag `71ba88c` (rag Deploy not run yet). The repo's `docker/deploy.sh` still differs from the VM copy until the fix is committed |
 | 2026-11-14 06:43–06:50 UTC | Student committed the DO10 fix (`808660d`), CI green in both repos, Deploy button in **both** repos | **Both PASS**: Laravel `c5e8222 → 808660d` live in 36 s; rag `71ba88c → f72c3c0` live in 35 s (models warm after 34 s). VM `deploy.sh` = repo `docker/deploy.sh`. Private deploy key deleted from the dev PC (only in the GitHub secrets now). **CD finished** |
 | 2026-11-14 18:05 – 2026-11-15 09:36 UTC | Student committed the UAT fixes (`6f9e0f5`, DEF-1–DEF-5, Laravel run 9) and a rag README update (`b2e1ba0`), CI green, Deploy button in both repos | **Both PASS** (D29): Laravel `808660d → 6f9e0f5` live in 55 s; rag `f72c3c0 → b2e1ba0` live in 40 s. Fixes confirmed inside the running web container (route `ticket.sent`, `lang/id` + `lang/en`, `alreadyReported`). Live re-test = UAT A02, C02, C04, D05, H06 |
+| 2026-11-22 ~09:00 UTC | UAT B04 clean-up (student's OK): `delete_chunks_by_source('resolution_TICKET-021.md')` in the rag container (5 chunks; KB now 22 sources / 277 chunks, no resolution documents), file backed up to `/tmp/resolution_TICKET-021.md.removed` on the host and removed, `docker compose restart rag` | rag healthy after 18 s; drain story replayed on `/query`: clarify ×3, report suggestion at message 4 (B04 PASS). Still open: Drive OAuth token for resolution uploads (DO12) |
 | 2026-11-19 01:17 – 05:18 UTC | **Outage (DO11):** the GCP billing account was closed / billing disabled on the project → Google stopped the VM (01:17 UTC) → no tunnel connections → Cloudflare **Error 1033**. Student re-enabled billing in the Console; Claude started the VM (`gcloud compute instances start`) | Containers restarted by themselves: web + rag healthy within 1 min, rag models OK (CPU), cloudflared up; public `/`, `/chat`, `/login`, `/admin/login`, `/up` all 200 at 05:18 UTC. Host key unchanged (same machine). New external IP `34.22.85.81` → `VM_HOST` secret updated by the student in both repos (2026-11-22; the next Deploy run confirms it) |
 
 **Gemini quota (free tier, checked 2026-11-11):** 500 generate requests per
@@ -547,6 +548,9 @@ and variables → Actions → **Variables** tab → `AUTO_DEPLOY`.
   restart for Laravel, ~30 s of model reload for rag). Push records in
   batches, or switch it off, if that matters.
 - Migrations and `.env` changes are still never automatic (section 8).
+- The variable is read **when CI finishes**. Setting it afterwards doesn't
+  revive a run that was already skipped — press the button instead (seen
+  on the first Laravel push, 2026-11-22, D30).
 - GitHub reads the `workflow_run` trigger from the workflow file on `main`,
   so it works from the first push that contains this version of
   `deploy.yml`.

@@ -254,6 +254,7 @@
                 @endguest
                 <li><a href="{{ route('chat.index') }}" class="text-sm font-medium text-white/80 transition-colors hover:text-white"><x-t en="Chat with Sari" id="Chat dengan Sari" /></a></li>
                 <li><a href="mailto:ppidpungguljaya@gmail.com" class="text-sm font-medium text-white/80 transition-colors hover:text-white"><x-t en="Contact Us" id="Hubungi Kami" /></a></li>
+                <li><a href="{{ route('privacy') }}" class="text-sm font-medium text-white/80 transition-colors hover:text-white"><x-t en="Privacy Policy" id="Kebijakan Privasi" /></a></li>
             </ul>
         </div>
         <div class="flex flex-col justify-between gap-3 pt-6 text-[13px] text-white/50 sm:flex-row sm:flex-wrap">

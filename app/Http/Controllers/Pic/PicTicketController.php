@@ -14,7 +14,17 @@ class PicTicketController extends Controller
         return auth()->user()->department;
     }
 
+    /**
+     * Tickets this PIC / Kepala Desa may see: their own scope, and only once
+     * the admin has approved or overridden the AI suggestion (status no longer
+     * "open"). Before that the routing is only a guess (UAT E02 / G10).
+     */
     private function baseQuery()
+    {
+        return $this->scopeQuery()->where('status', '!=', 'open');
+    }
+
+    private function scopeQuery()
     {
         $dept = $this->getDepartment();
 
@@ -87,8 +97,9 @@ class PicTicketController extends Controller
         $counts = [
             'all'         => $this->baseQuery()
                                    ->count(),
-            'open'        => $this->baseQuery()
-                                   ->where('status','open')
+            'on_hold'     => $this->baseQuery()
+                                   ->where('status',
+                                           'Ditangguhkan')
                                    ->count(),
             'in_progress' => $this->baseQuery()
                                    ->where('status',
@@ -418,6 +429,11 @@ class PicTicketController extends Controller
 
     private function authorizeTicket(Ticket $ticket)
     {
+        // Not approved by the admin yet: not assigned to anyone (UAT E02)
+        if ($ticket->status === 'open') {
+            abort(403);
+        }
+
         $dept = $this->getDepartment();
 
         if (auth()->user()->role === 'kepala_desa') {

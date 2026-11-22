@@ -3,9 +3,9 @@
  Laravel frontend: unit + feature tests (PHPUnit)
 ===============================================================================
 
-Latest run      : 2026-11-14 (run 9, UAT defects DEF-1–DEF-5 fixed;
-                  deployed 2026-11-14 18:06 UTC as Laravel 6f9e0f5 — D29)
-Result          : PASSED — 333 tests, 1170 assertions, 0 failures, 0 errors, 0 skipped
+Latest run      : 2026-11-22 (run 11, privacy page; run 10 = UAT run 2
+                  DEF-6–DEF-8, OBS-2, OBS-3 — NOT committed / deployed yet)
+Result          : PASSED — 351 tests, 1239 assertions, 0 failures, 0 errors, 0 skipped
 Note            : the class table (section 1) and the full list (section 5)
                   are from run 2; run 3 only adds Security\TrustedProxyTest (4)
 
@@ -101,6 +101,40 @@ Run history
                                          register "Nomor HP sudah terdaftar.",
                                          chat script message in Indonesian.
                                          full-run / junit-2026-11-14-r9
+ 10   2026-11-22    347    1220       0  UAT run 2 (uat-test-cases.md):
+                                         DEF-6 PIC no longer told "Tiket
+                                         Baru" before admin approval (+ no SLA
+                                         warning to the PIC while unapproved);
+                                         DEF-7 PIC lists/opens only approved
+                                         tickets ("Belum ditangani" filter →
+                                         "Ditangguhkan"); DEF-8 Laporan Masuk
+                                         shows the Referensi Sari sync result
+                                         (new route admin.sync.drive.status);
+                                         OBS-2 "Beranda" in the chat sidebar;
+                                         OBS-3 only one active Kepala Desa
+                                         (refused / "Gantikan" handover /
+                                         reactivation refused). +14 tests
+                                         (new Admin\KnowledgeSyncTest 5,
+                                         AccountManagementTest 6, PicWorkflow
+                                         Test 1, ChatTest 1, NotificationService
+                                         Test 1; existing PIC + notification
+                                         tests rewritten for the new rules).
+                                         First full attempt (before DEF-8 and
+                                         its test): 342 passed. Browser check
+                                         skipped: every page involved would
+                                         write a session / guest chat into
+                                         the shared live database
+ 11   2026-11-22    351    1239       0  Public privacy policy /privasi
+                                         (route privacy, view privacy.blade
+                                         .php on layouts/villager, ID + EN):
+                                         needed as the privacy URL on
+                                         Google's OAuth consent screen (DO12)
+                                         and replaces the dead "Syarat &
+                                         Kebijakan Privasi" links on login +
+                                         register (+ landing footer link).
+                                         + PrivacyPageTest (4). Browser check
+                                         on the dev PC: renders, EN switch,
+                                         375 px wide without sideways scroll
 
 Environment
 -----------
@@ -551,7 +585,7 @@ Raw outputs
       TicketController::alreadyReported() inside the running web
       container; checkouts = GitHub main. Live re-test of the defects
       = UAT A02, C02, C04, D05, H06 (student)
- D30  Automatic deploy switch (AUTO_DEPLOY, added 2026-11-22 to   TO DO
+ D30  Automatic deploy switch (AUTO_DEPLOY, added 2026-11-22 to   PASS*
       deploy.yml in both repos: workflow_run on green CI after a push
       to main, only while the repo variable AUTO_DEPLOY = true; button
       kept). Checked on the PC: both files parse, trigger + condition +
@@ -561,6 +595,18 @@ Raw outputs
       (b) AUTO_DEPLOY=false, push → Deploy run "skipped", live commit
       unchanged; (c) button still works. Also proves the new VM_HOST
       (34.22.85.81, DO11)
+      RESULTS 2026-11-22 (student pushed Laravel 69e5f97 + rag c91d110
+      at 07:35 UTC; VM deploy.log checked by Claude):
+      (a) rag: variable set before CI finished → Deploy ran by itself,
+          b2e1ba0 → c91d110 live 07:42:03 UTC, all checks OK — PASS
+      (b) Laravel: CI finished BEFORE the variable existed → Deploy #5
+          "skipped" (1 s, nothing reached the VM, live stayed 6f9e0f5) —
+          PASS (switch-off behaviour). Note: the variable is read when CI
+          finishes, not later
+      (c) Laravel button run → 6f9e0f5 → 69e5f97 live 08:04:40 UTC in
+          2 min 33 s, all checks OK — PASS
+      Both runs reached the VM at 34.22.85.81 → new VM_HOST proven.
+      *Still open: one automatic Laravel deploy (next push)
 
  Observation (open — check in user acceptance testing)
  DO1  /predict on "Jalan di banjar rusak berlubang besar dan berbahaya bagi
@@ -740,6 +786,26 @@ Raw outputs
       secret VM_HOST must be updated in both repos. Lesson: nothing
       alerted us — the budget alert + an uptime check (deployment.md
       section 7) would have.
+ DO12 Resolution documents never reach Google Drive on the live site
+      (UAT OBS-6). Cause: the VM has no Drive OAuth token
+      (secrets/drive-token.json; docker-compose.yml already points
+      GOOGLE_DRIVE_OAUTH_TOKEN there), so resolution_service saves them
+      only locally + in the knowledge base. Checked 2026-11-22: the dev
+      PC's token (scripts/drive-token.json, created 2026-10-04) can no
+      longer be refreshed — Google answers invalid_grant (typical when
+      the OAuth consent screen is in "Testing": refresh tokens expire
+      after 7 days). STATUS: OPEN — student: Google Cloud Console → the
+      OAuth consent screen of the project that owns client_secret.json
+      (desa-punggul-helpdesk-506613 — the read-only service account is in
+      the same project; NOT the VM's project, and it doesn't need to move)
+      → Branding (app name, support email, home page, privacy policy URL
+      https://bantudesa.dpdns.org/privasi once deployed, authorised domain
+      bantudesa.dpdns.org) → Publish app ("In production"), then run
+      `python scripts/authorize_drive.py` in ai-helpdesk-rag on the PC
+      (sign in as the owner of the knowledge-base Drive folder); Claude
+      copies the new token to the VM's secrets/ (uid 1000, 640) and
+      restarts rag. The sync now mirrors Drive (DEF-8), so resolutions
+      on Drive can be removed by deleting them there.
 
  Not checked yet (need the tunnel / a browser): login and full ticket flow
  on the VM, https + Secure cookies through Cloudflare, real email delivery,

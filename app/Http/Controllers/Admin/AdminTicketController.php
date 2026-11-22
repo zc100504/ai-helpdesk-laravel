@@ -420,6 +420,58 @@ class AdminTicketController extends Controller
             $newDeadline->copy()->setTimezone(self::LOCAL_TZ)->locale('id')->translatedFormat('d M Y, H:i') . ' WITA.');
     }
 
+    /**
+     * Result of a "Perbarui Referensi Sari" run, in words an admin
+     * understands: {done: bool, ok: bool, message: string}. The page polls
+     * it until done (UAT G09: the result used to be invisible).
+     */
+    public function syncDriveStatus(Request $request)
+    {
+        $jobId = $request->query('job_id');
+        if (!is_string($jobId) || !preg_match('/^[a-zA-Z0-9-]{1,36}$/', $jobId)) {
+            return response()->json(['error' => 'ID proses tidak valid'], 400);
+        }
+
+        try {
+            $job = Http::timeout(10)
+                ->get(config('services.rag.url') . '/sync-drive/job/' . $jobId)
+                ->throw()
+                ->json();
+        } catch (\Exception $e) {
+            return response()->json(['done' => false, 'ok' => false,
+                'message' => 'Status belum bisa dibaca — layanan AI tidak menjawab. Coba muat ulang halaman nanti.']);
+        }
+
+        return response()->json(match ($job['status'] ?? null) {
+            'complete' => ['done' => true, 'ok' => true, 'message' => $this->syncSummary($job['drive_sync'] ?? [])],
+            'error'    => ['done' => true, 'ok' => false,
+                           'message' => 'Pembaruan Referensi Sari gagal: ' . ($job['error'] ?? 'kesalahan tidak diketahui') . '. Tidak ada dokumen yang dihapus.'],
+            'not_found'=> ['done' => true, 'ok' => false,
+                           'message' => 'Proses ini tidak ditemukan lagi (layanan AI mungkin dimulai ulang). Tekan tombolnya sekali lagi.'],
+            default    => ['done' => false, 'ok' => true, 'message' => 'Sedang memperbarui Referensi Sari…'],
+        });
+    }
+
+    /** "Referensi Sari sudah sama dengan Google Drive: 2 baru, 1 diperbarui, …" */
+    private function syncSummary(array $sync): string
+    {
+        $parts = array_filter([
+            ($sync['downloaded'] ?? 0) ? "{$sync['downloaded']} dokumen baru" : null,
+            ($sync['updated'] ?? 0)    ? "{$sync['updated']} dokumen diperbarui" : null,
+            ($sync['removed'] ?? 0)    ? "{$sync['removed']} dokumen dihapus (tidak ada lagi di Drive)" : null,
+        ]);
+
+        $message = 'Referensi Sari sudah sama dengan Google Drive ('
+            . ($sync['total_files'] ?? 0) . ' dokumen). '
+            . ($parts ? 'Perubahan: ' . implode(', ', $parts) . '.' : 'Tidak ada perubahan.');
+
+        if ($sync['errors'] ?? 0) {
+            $message .= " {$sync['errors']} dokumen gagal diunduh — coba lagi nanti.";
+        }
+
+        return $message;
+    }
+
     public function syncDrive()
     {
         try {
@@ -441,11 +493,11 @@ class AdminTicketController extends Controller
                     ['job_id' => $jobId]
                 );
 
-                return back()->with('success',
-                    'Pembaruan Referensi Sari dimulai. ' .
-                    'ID proses: ' . $jobId . '. ' .
-                    'Hasilnya terlihat dalam beberapa menit.'
-                );
+                return back()
+                    ->with('success',
+                        'Pembaruan Referensi Sari dimulai — hasilnya muncul di bawah ini setelah selesai (biasanya 1–3 menit).')
+                    // Laporan Masuk polls syncDriveStatus with it (UAT G09)
+                    ->with('sync_job', $jobId);
             }
             return back()->with('error',
                 'Gagal memulai pembaruan Referensi Sari: ' .

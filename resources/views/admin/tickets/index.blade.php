@@ -55,6 +55,35 @@
     </div>
 </div>
 
+{{-- Result of "Perbarui Referensi Sari", polled until the sync finishes (UAT G09) --}}
+@if ($syncJob = session('sync_job'))
+    <div id="bd-sync-status" class="bd-alert bd-alert-info mb-5" role="status" aria-live="polite"
+         data-url="{{ route('admin.sync.drive.status', ['job_id' => $syncJob]) }}">Sedang memperbarui Referensi Sari…</div>
+    <script>
+    (function () {
+        const box = document.getElementById('bd-sync-status');
+        let tries = 0;
+        const show = (text, tone) => {
+            box.textContent = text;
+            box.className = 'bd-alert mb-5 bd-alert-' + tone;
+        };
+        const poll = () => {
+            fetch(box.dataset.url, { headers: { 'Accept': 'application/json' } })
+                .then(r => r.json())
+                .then(s => {
+                    if (s.done) { show(s.message, s.ok ? 'success' : 'error'); return; }
+                    box.textContent = s.message;
+                    // ~6 minutes, then stop asking
+                    if (++tries < 90) setTimeout(poll, 4000);
+                    else show('Pembaruan masih berjalan. Muat ulang halaman nanti untuk melihat Referensi Sari terbaru.', 'warning');
+                })
+                .catch(() => { if (++tries < 90) setTimeout(poll, 4000); });
+        };
+        setTimeout(poll, 2000);
+    })();
+    </script>
+@endif
+
 {{-- ── Queue KPIs: what needs action today (full analysis → Dasbor) ── --}}
 <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
     <a href="{{ route('admin.tickets.index', ['status' => 'open']) }}" class="{{ $kpi }} {{ $statusCounts['open'] > 0 ? $kpiWarn : '' }}">

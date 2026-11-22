@@ -109,6 +109,8 @@ class AccountManagementTest extends TestCase
         $this->assertSame('kepala_desa', $kepala->fresh()->role);
     }
 
+    // Old data can still hold two active Kepala Desa (the live site did, UAT
+    // OBS-3) — deactivating one of them must stay possible
     public function test_a_kepala_desa_can_be_deactivated_when_another_is_active(): void
     {
         $kepala = $this->kepalaDesa();
@@ -117,6 +119,95 @@ class AccountManagementTest extends TestCase
         $this->actingAs($this->admin())->post(route('admin.staff.deactivate', $kepala))->assertSessionHas('success');
 
         $this->assertFalse($kepala->fresh()->isActive());
+    }
+
+    // ── Only one active Kepala Desa (UAT OBS-3, 2026-11-22) ──
+
+    private function kepalaForm(array $data = []): array
+    {
+        return $this->staffForm(['role' => 'kepala_desa', 'department' => 'Kepala Desa', ...$data]);
+    }
+
+    public function test_a_second_kepala_desa_is_refused_without_the_handover_box(): void
+    {
+        $current = $this->kepalaDesa();
+
+        $this->actingAs($this->admin())->post(route('admin.staff.store'), $this->kepalaForm())
+            ->assertSessionHasErrors(['role' => "Sudah ada Kepala Desa aktif ({$current->name}). Hanya boleh satu — centang \"Gantikan\" untuk menonaktifkan akun lama."]);
+
+        $this->assertFalse(User::where('email', 'ketut@desapunggul.id')->exists());
+        $this->assertTrue($current->fresh()->isActive());
+    }
+
+    public function test_handover_creates_the_new_kepala_desa_and_deactivates_the_old_one(): void
+    {
+        $current = $this->kepalaDesa();
+        $this->sessionFor($current);
+
+        $this->actingAs($this->admin())->post(route('admin.staff.store'), $this->kepalaForm(['replace_kepala' => '1']))
+            ->assertRedirect(route('admin.staff.index'))
+            ->assertSessionHas('success', fn ($m) => str_contains($m, "{$current->name} (Kepala Desa sebelumnya) dinonaktifkan"));
+
+        $new = User::where('email', 'ketut@desapunggul.id')->sole();
+        $this->assertSame([$new->id], User::active()->where('role', 'kepala_desa')->pluck('id')->all());
+        $this->assertFalse($current->fresh()->isActive());
+        $this->assertSame(0, DB::table('sessions')->where('user_id', $current->id)->count());
+        $audit = AuditLog::where(['action' => 'staff.deactivated', 'target_id' => $current->id])->sole();
+        $this->assertSame($new->name, $audit->new_values['replaced_by']);
+    }
+
+    public function test_promoting_a_pic_to_kepala_desa_needs_the_handover_too(): void
+    {
+        $admin = $this->admin();
+        $current = $this->kepalaDesa();
+        $pic = $this->pic('Sekretaris Desa');
+        $promote = $this->kepalaForm(['name' => $pic->name, 'email' => $pic->email, 'phone' => '081200000002',
+                                      'password' => '', 'password_confirmation' => '']);
+
+        $this->actingAs($admin)->put(route('admin.staff.update', $pic), $promote)->assertSessionHasErrors('role');
+        $this->assertSame('pic', $pic->fresh()->role);
+
+        $this->actingAs($admin)->put(route('admin.staff.update', $pic), [...$promote, 'replace_kepala' => '1'])
+            ->assertRedirect(route('admin.staff.index'));
+        $this->assertSame('kepala_desa', $pic->fresh()->role);
+        $this->assertFalse($current->fresh()->isActive());
+    }
+
+    public function test_the_current_kepala_desa_can_still_be_edited(): void
+    {
+        $kepala = $this->kepalaDesa();
+
+        $this->actingAs($this->admin())->put(route('admin.staff.update', $kepala), $this->kepalaForm([
+            'name' => 'Nama Baru', 'email' => $kepala->email, 'phone' => '081200000003',
+            'password' => '', 'password_confirmation' => '',
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame('Nama Baru', $kepala->fresh()->name);
+        $this->assertTrue($kepala->fresh()->isActive());
+    }
+
+    public function test_an_old_kepala_desa_cannot_be_reactivated_beside_the_current_one(): void
+    {
+        $current = $this->kepalaDesa();
+        $old = $this->kepalaDesa();
+        $old->setActive(false);
+
+        $this->actingAs($this->admin())->post(route('admin.staff.reactivate', $old))
+            ->assertSessionHas('error', fn ($m) => str_contains($m, "Sudah ada Kepala Desa aktif ({$current->name})"));
+
+        $this->assertFalse($old->fresh()->isActive());
+    }
+
+    public function test_the_handover_box_is_offered_only_when_a_kepala_desa_exists(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->get(route('admin.staff.create'))->assertOk()->assertDontSee('name="replace_kepala"', false);
+
+        $current = $this->kepalaDesa();
+        $this->actingAs($admin)->get(route('admin.staff.create'))->assertOk()
+            ->assertSee('name="replace_kepala"', false)->assertSee("Gantikan {$current->name}");
+        $this->actingAs($admin)->get(route('admin.staff.edit', $current))->assertOk()->assertDontSee('name="replace_kepala"', false);
     }
 
     public function test_deactivating_staff_signs_them_out_and_reactivating_restores_them(): void

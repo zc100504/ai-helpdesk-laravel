@@ -186,42 +186,37 @@ class NotificationServiceTest extends TestCase
 
     // ── onTicketCreated ─────────────────────────────────────────────────
 
-    public function test_new_ticket_notifies_admins_and_the_predicted_pic_department(): void
+    // UAT G10 (2026-11-22): the predicted department is only the AI's guess
+    // until the admin approves it — PIC staff are told at approval, not here
+    public function test_new_ticket_notifies_only_the_admins(): void
     {
         $admin = $this->admin();
-        $pic = $this->pic('Kasi Pelayanan');
+        $this->pic('Kasi Pelayanan');
         $this->pic('Kasi Pemerintahan');
         $this->kepalaDesa();
         $ticket = $this->routedTicket();
 
         NotificationService::onTicketCreated($ticket);
 
-        $this->assertSame($this->ids($admin, $pic), $this->recipients('ticket.new'));
-
-        $forPic = $this->notificationFor($pic, 'ticket.new');
-        $this->assertSame('Tiket Baru', $forPic->title);
-        $this->assertSame("/pic/tickets/{$ticket->id}", $forPic->link);
-        $this->assertSame('normal', $forPic->priority);
-        $this->assertStringContainsString('[SEDANG] Lampu jalan mati', $forPic->message);
+        $this->assertSame($this->ids($admin), $this->recipients('ticket.new'));
 
         $forAdmin = $this->notificationFor($admin, 'ticket.new');
         $this->assertSame("Tiket Baru #{$ticket->id}", $forAdmin->title);
         $this->assertSame("/admin/tickets/{$ticket->id}", $forAdmin->link);
         $this->assertSame($ticket->id, $forAdmin->ticket_id);
+        $this->assertStringContainsString('[SEDANG] Lampu jalan mati', $forAdmin->message);
     }
 
     public function test_darurat_ticket_is_flagged_urgent(): void
     {
         $admin = $this->admin();
-        $pic = $this->pic();
+        $this->pic();
 
         NotificationService::onTicketCreated($this->routedTicket(priority: 'darurat'));
 
-        $forPic = $this->notificationFor($pic, 'ticket.new');
-        $this->assertSame('DARURAT: Tiket Baru', $forPic->title);
-        $this->assertSame('urgent', $forPic->priority);
-        $this->assertStringContainsString('[DARURAT]', $forPic->message);
-        $this->assertSame('urgent', $this->notificationFor($admin, 'ticket.new')->priority);
+        $forAdmin = $this->notificationFor($admin, 'ticket.new');
+        $this->assertSame('urgent', $forAdmin->priority);
+        $this->assertStringContainsString('[DARURAT]', $forAdmin->message);
     }
 
     public function test_when_ml_was_down_only_admins_are_told_and_asked_to_assign_a_pic(): void
@@ -373,7 +368,7 @@ class NotificationServiceTest extends TestCase
         $admin = $this->admin();
         $pic = $this->pic();
         $this->kepalaDesa();
-        $ticket = $this->routedTicket(['sla_deadline' => now()->addHours(2)->addMinutes(30)]);
+        $ticket = $this->routedTicket(['status' => 'in_progress', 'sla_deadline' => now()->addHours(2)->addMinutes(30)]);
 
         NotificationService::onSlaWarning($ticket, 'at_risk');
 
@@ -393,7 +388,7 @@ class NotificationServiceTest extends TestCase
         $admin = $this->admin();
         $pic = $this->pic();
         $kepala = $this->kepalaDesa();
-        $ticket = $this->routedTicket(['sla_deadline' => now()->subHours(3)]);
+        $ticket = $this->routedTicket(['status' => 'in_progress', 'sla_deadline' => now()->subHours(3)]);
 
         NotificationService::onSlaWarning($ticket, 'overdue');
 
@@ -417,7 +412,7 @@ class NotificationServiceTest extends TestCase
     public function test_kepala_desa_gets_a_link_when_the_ticket_is_escalated_to_them(): void
     {
         $kepala = $this->kepalaDesa();
-        $ticket = $this->routedTicket(['sla_deadline' => now()->subHour(), 'escalated_to' => 'kepala_desa']);
+        $ticket = $this->routedTicket(['status' => 'in_progress', 'sla_deadline' => now()->subHour(), 'escalated_to' => 'kepala_desa']);
 
         NotificationService::onSlaWarning($ticket, 'overdue');
 
@@ -432,6 +427,18 @@ class NotificationServiceTest extends TestCase
         NotificationService::onSlaWarning($this->ticket(['sla_deadline' => now()->addHour()]), 'at_risk');
 
         $this->assertSame($this->ids($admin), $this->recipients('sla.at_risk'));
+    }
+
+    public function test_sla_warning_on_a_ticket_not_yet_approved_skips_the_pic(): void
+    {
+        $admin = $this->admin();
+        $this->pic('Kasi Pelayanan');
+        $kepala = $this->kepalaDesa();
+        $ticket = $this->routedTicket(['status' => 'open', 'sla_deadline' => now()->subHour()]);
+
+        NotificationService::onSlaWarning($ticket, 'overdue');
+
+        $this->assertSame($this->ids($admin, $kepala), $this->recipients('sla.overdue'));
     }
 
     // ── ML retrain ──────────────────────────────────────────────────────

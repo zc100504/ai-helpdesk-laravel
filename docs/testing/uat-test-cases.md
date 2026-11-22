@@ -238,6 +238,37 @@ matched for sure — confirm before the report. Evidence checked on the VM
 `deploy.log`, ticket ids, notifications and timings above are from the VM
 on 2026-11-14.
 
+## Re-test and answers — run 2 (2026-11-22)
+
+Re-tests of the fixed defects by the student on the live site (Laravel
+`69e5f97`, which contains the run-9 fixes from `6f9e0f5`); answers to the open cases; B04 by Claude
+after the knowledge-base clean-up.
+
+| ID | Result | Notes |
+|---|---|---|
+| A02 | **Pass** (DEF-4 fixed) | "Nomor HP sudah terdaftar." |
+| C02 | **Pass** (DEF-1, DEF-5 fixed) | "Laporan sudah dikirim" + "Lihat Laporan" instead of a second report |
+| C04 | **Pass** (DEF-2 fixed) | Back to *Laporan Saya* |
+| D05 | **Pass** (DEF-3 fixed) | CSV all Indonesian |
+| H06 | **Pass** (DEF-4 fixed) | "Pesan berisi kode yang tidak diizinkan (misalnya <script>). Hapus bagian itu lalu kirim lagi." |
+| B04 | **Pass** | By Claude 2026-11-22 after removing `resolution_TICKET-021.md` (5 chunks; backup `/tmp/resolution_TICKET-021.md.removed` on the VM): the 4 messages sent to the live rag `/query` with the same streak/history rules as the chat → clarify (0.51), clarify (0.64), clarify (0.62), **report suggestion** at message 4; 2–6 s each |
+| H11 | **Pass** | Seen in an earlier session when the Gemini quota ran out: "Sari sedang sibuk" reply, chat didn't hang |
+| E02 | **Fail → DEF-7** | A PIC saw reports the admin hadn't approved yet (listed by the AI's *predicted* department) |
+| G09 | **Fail → DEF-8** | Pressing "Perbarui Referensi Sari" showed only "dimulai, ID proses …" — the result never appeared |
+| G10 | **Fail → DEF-6** (+ one explained) | (a) PIC staff got "Tiket Baru" as soon as a villager submitted, before the admin approved → DEF-6. (b) "Another department also got the assigned notification": checked in the live `app_notifications` for #20–#31 — every `ticket.assigned` went only to the assigned department. The extra recipient was **#8 `sekretaris@…`**, which *was* Sekretaris Desa when it got the *tinggi* escalations (#20, #29, #30) and was changed to Kepala Desa during G06 on 2026-11-14 09:18 UTC — correct at the time; it is what created OBS-3 |
+| G05 | **Still unclear** | No answer yet — what failed: creating "UAT PIC", or signing in with it? |
+
+**Decisions on the observations (student, 2026-11-22)**
+
+| OBS | Decision | Done |
+|---|---|---|
+| OBS-1 staff session on /chat | Accept (harmless; staff may want to try Sari) | — |
+| OBS-2 no way home from /chat on a phone | Add "Beranda" to the chat sidebar | **Done** (Laravel run 10): sidebar link under Laporan Saya (+ the landing-page demo copy); `ChatTest` |
+| OBS-3 two active Kepala Desa | Allow only one | **Done** (run 10): creating / promoting a second one is refused unless the admin ticks **"Gantikan …"**, which deactivates the old account in the same step (handover; the last Kepala Desa still can't simply be deactivated); reactivating an old one beside the current one is refused. **Live data still has two (#8, #9)** — the student changes #8 back to Staf PIC / Sekretaris Desa in Kelola Staf (allowed: not the last one) |
+| OBS-4 "4,0" | Keep (correct Indonesian decimal comma) | — |
+| OBS-5 admin pages cramped on a phone | Accept; report as a limitation / future work ("admin panel optimised for desktop" — staff work at the office PC, villager pages are mobile-friendly) | — |
+| OBS-6 resolutions not on Drive | Upload them to Drive **and** make "Perbarui Referensi Sari" mirror Drive (a document removed from Drive leaves Sari's knowledge) | **Code done** (rag run 11 + Laravel run 10, DEF-8). **Upload still off on the VM:** the Drive OAuth token has expired (`invalid_grant`) — needs the student to re-authorise (see test-results DO12) |
+
 **Other observations (not test failures)**
 
 - **OBS-1** Staff signed in at `/admin/login` who open the landing page →
@@ -269,6 +300,9 @@ on 2026-11-14.
 | DEF-3 | D05 | CSV export shows raw English values (`approved`, `in_progress`, …) on an Indonesian staff page | Minor | **Fixed** (run 9): Indonesian headers + values as on screen, times in WITA. Deployed 2026-11-14 (6f9e0f5) | re-test D05 |
 | DEF-4 | A02, H06 | Laravel's built-in validation messages are English on Indonesian pages ("The phone has already been taken.", "The message field format is invalid.") | Minor | **Fixed** (run 9): `lang/id/validation.php` (+ English additions); chat: "Pesan berisi kode yang tidak diizinkan…". Checked in the browser on the dev PC. Deployed 2026-11-14 (6f9e0f5) | re-test A02, H06 |
 | DEF-5 | C02 (found while fixing DEF-2) | The confirmation page after sending a report was in **Malay** ("Aduan anda telah direkodkan… kakitangan… emel") and didn't follow the EN/ID switch | Minor | **Fixed** (run 9): Indonesian + English via `<x-t>`. Deployed 2026-11-14 (6f9e0f5) | re-test C02 |
+| DEF-6 | G10 (run 2) | PIC staff of the AI-*predicted* department got "Tiket Baru" when a villager submitted — before the admin approved, and also when the admin then moved it to another department | Minor | **Fixed** (Laravel run 10, 2026-11-22): `NotificationService::onTicketCreated` → admins only; the PIC hears about it at approve/override (`ticket.assigned`); SLA warnings skip the PIC while the ticket is still unapproved. `NotificationServiceTest`. Not deployed yet | re-test G10 |
+| DEF-7 | E02 (run 2) | A PIC's *Laporan Saya* listed (and could open) reports the admin hadn't approved yet | Minor | **Fixed** (run 10): `PicTicketController` lists/opens only tickets past "open"; the "Belum ditangani" filter became "Ditangguhkan". `PicWorkflowTest` (+1). Not deployed yet | re-test E01, E02 |
+| DEF-8 | G09 (run 2) | "Perbarui Referensi Sari" never showed its result; and (rag P5) a document deleted from Drive stayed in Sari's knowledge, an edited one was never re-read | Minor | **Fixed**: rag run 11 — `drive_service.sync_drive_documents` mirrors Drive (new → downloaded, edited → re-indexed, removed / moved to `_Arsip` → chunks + cache deleted; an empty or failed Drive listing removes nothing), `tests/test_drive_sync.py` (6); Laravel run 10 — the page polls `admin.sync.drive.status` and shows "Referensi Sari sudah sama dengan Google Drive (21 dokumen). Perubahan: …", `KnowledgeSyncTest` (5). Not deployed yet | re-test G09 + remove a test file from Drive |
 
 ## 5. Traceability (use case → test)
 

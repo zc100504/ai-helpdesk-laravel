@@ -154,6 +154,12 @@
                     <x-t class="{{ $railTip }}" en="My Reports" id="Laporan Saya" aria-hidden="true" />
                 </a>
             @endif
+            {{-- Way back to the landing page (UAT OBS-2: on a phone it was only the logo) --}}
+            <a href="{{ route('home') }}" aria-label="Beranda" data-nav="home" class="group/tip relative {{ $navItem }} {{ $focus }}">
+                <svg class="shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>
+                <x-t class="{{ $railHide }}" en="Home" id="Beranda" />
+                <x-t class="{{ $railTip }}" en="Home" id="Beranda" aria-hidden="true" />
+            </a>
         </div>
 
         {{-- History --}}

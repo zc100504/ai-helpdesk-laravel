@@ -34,8 +34,8 @@
     <nav aria-label="Status" class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         @foreach ([
             [null, 'Semua', 'all'],
-            ['open', 'Belum ditangani', 'open'],
             ['in_progress', 'Sedang ditangani', 'in_progress'],
+            ['Ditangguhkan', 'Ditangguhkan', 'on_hold'],
             ['resolved', 'Selesai', 'resolved'],
         ] as [$value, $label, $countKey])
             <a href="{{ route('pic.tickets.index', $value ? array_merge($baseQuery, ['status' => $value]) : $baseQuery) }}"

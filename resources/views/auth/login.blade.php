@@ -170,12 +170,10 @@
                             <x-t en="Log In" id="Masuk" />
                         </button>
 
-                        {{-- Terms pages don't exist yet — inert placeholder links --}}
+                        {{-- No terms page; the privacy policy exists since 2026-11-22 --}}
                         <p class="-mt-2 text-center text-[10px] leading-snug text-gray-400">
-                            <x-t en="By logging in, you agree to our" id="Dengan masuk, Anda menyetujui" />
-                            <a href="#" aria-disabled="true" onclick="return false" class="cursor-not-allowed underline opacity-80"><x-t en="Terms" id="Syarat" /></a>
-                            &amp;
-                            <a href="#" aria-disabled="true" onclick="return false" class="cursor-not-allowed underline opacity-80"><x-t en="Privacy Policy" id="Kebijakan Privasi" /></a>.
+                            <x-t en="How we use your data:" id="Cara kami menggunakan data Anda:" />
+                            <a href="{{ route('privacy') }}" class="underline hover:text-gray-600"><x-t en="Privacy Policy" id="Kebijakan Privasi" /></a>.
                         </p>
                     </form>
 

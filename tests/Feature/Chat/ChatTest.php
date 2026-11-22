@@ -39,6 +39,15 @@ class ChatTest extends TestCase
         $this->assertNull(Conversation::sole()->user_id);
     }
 
+    // UAT OBS-2 (2026-11-22): a way back to the landing page besides the logo
+    public function test_the_chat_sidebar_links_back_to_the_landing_page(): void
+    {
+        $home = 'href="' . route('home') . '" aria-label="Beranda" data-nav="home"';
+
+        $this->get(route('chat.index'))->assertOk()->assertSee($home, false);
+        $this->actingAs($this->villager())->get(route('chat.index'))->assertOk()->assertSee($home, false);
+    }
+
     public function test_a_message_is_answered_by_sari_and_both_are_saved(): void
     {
         $this->sariAnswers();

@@ -49,6 +49,7 @@
         </div>
     </div>
     <p class="bd-hint -mt-2">Kepala Desa menerima semua laporan Darurat. Staf PIC melihat laporan untuk bagiannya.</p>
+    @include('admin.staff.partials.kepala-handover')
 
     <div class="grid gap-5 border-t border-line-soft pt-5 sm:grid-cols-2">
         <div>

@@ -29,13 +29,16 @@ class PicWorkflowTest extends TestCase
 
     // ── Who sees what ────────────────────────
 
+    // Approved tickets (status in_progress); "open" = not approved yet, see below
+    private const APPROVED = ['status' => 'in_progress'];
+
     public function test_pic_sees_only_their_departments_tickets(): void
     {
         $pic = $this->pic('Kasi Pelayanan');
-        $mine = $this->ticket([], ['predicted_pic' => 'Kasi Pelayanan']);
-        $movedToMe = $this->ticket([], ['predicted_pic' => 'Kasi Kesejahteraan', 'admin_pic' => 'Kasi Pelayanan']);
-        $this->ticket([], ['predicted_pic' => 'Kasi Pelayanan', 'admin_pic' => 'Kasi Pemerintahan']); // moved away
-        $this->ticket([], ['predicted_pic' => 'Kasi Kesejahteraan']);
+        $mine = $this->ticket(self::APPROVED, ['predicted_pic' => 'Kasi Pelayanan']);
+        $movedToMe = $this->ticket(self::APPROVED, ['predicted_pic' => 'Kasi Kesejahteraan', 'admin_pic' => 'Kasi Pelayanan']);
+        $this->ticket(self::APPROVED, ['predicted_pic' => 'Kasi Pelayanan', 'admin_pic' => 'Kasi Pemerintahan']); // moved away
+        $this->ticket(self::APPROVED, ['predicted_pic' => 'Kasi Kesejahteraan']);
 
         $ids = $this->actingAs($pic)->get(route('pic.tickets.index'))->assertOk()
             ->viewData('tickets')->pluck('id')->sort()->values()->all();
@@ -43,16 +46,30 @@ class PicWorkflowTest extends TestCase
         $this->assertSame([$mine->id, $movedToMe->id], $ids);
     }
 
+    // UAT E02 (2026-11-22): a ticket the admin hasn't approved isn't assigned yet
+    public function test_pic_does_not_see_tickets_the_admin_has_not_approved(): void
+    {
+        $pic = $this->pic('Kasi Pelayanan');
+        $approved = $this->ticket(self::APPROVED, ['predicted_pic' => 'Kasi Pelayanan']);
+        $waiting = $this->ticket(['status' => 'open'], ['predicted_pic' => 'Kasi Pelayanan']);
+
+        $response = $this->actingAs($pic)->get(route('pic.tickets.index'))->assertOk();
+
+        $this->assertSame([$approved->id], $response->viewData('tickets')->pluck('id')->all());
+        $this->assertSame(1, $response->viewData('counts')['all']);
+        $this->actingAs($pic)->get(route('pic.tickets.show', $waiting))->assertForbidden();
+    }
+
     public function test_pic_cannot_open_another_departments_ticket(): void
     {
-        $ticket = $this->ticket([], ['predicted_pic' => 'Kasi Kesejahteraan']);
+        $ticket = $this->ticket(self::APPROVED, ['predicted_pic' => 'Kasi Kesejahteraan']);
 
         $this->actingAs($this->pic('Kasi Pelayanan'))->get(route('pic.tickets.show', $ticket))->assertForbidden();
     }
 
     public function test_pic_can_open_their_departments_ticket(): void
     {
-        $ticket = $this->ticket([], ['predicted_pic' => 'Kasi Pelayanan']);
+        $ticket = $this->ticket(self::APPROVED, ['predicted_pic' => 'Kasi Pelayanan']);
 
         $this->actingAs($this->pic('Kasi Pelayanan'))->get(route('pic.tickets.show', $ticket))->assertOk()->assertSee($ticket->subject);
     }
@@ -60,8 +77,8 @@ class PicWorkflowTest extends TestCase
     public function test_kepala_desa_sees_only_tickets_escalated_to_them(): void
     {
         $kepala = $this->kepalaDesa();
-        $escalated = $this->ticket(['escalated_to' => 'kepala_desa'], ['predicted_priority' => 'darurat']);
-        $other = $this->ticket([], ['predicted_pic' => 'Kasi Pelayanan']);
+        $escalated = $this->ticket(['escalated_to' => 'kepala_desa', ...self::APPROVED], ['predicted_priority' => 'darurat']);
+        $other = $this->ticket(self::APPROVED, ['predicted_pic' => 'Kasi Pelayanan']);
 
         $ids = $this->actingAs($kepala)->get(route('pic.tickets.index'))->viewData('tickets')->pluck('id')->all();
 
@@ -72,9 +89,9 @@ class PicWorkflowTest extends TestCase
     public function test_sekretaris_desa_also_sees_tinggi_escalations(): void
     {
         $sekdes = $this->pic('Sekretaris Desa');
-        $own = $this->ticket([], ['predicted_pic' => 'Sekretaris Desa']);
-        $escalated = $this->ticket(['escalated_to' => 'sekretaris_desa'], ['predicted_pic' => 'Kasi Pelayanan', 'predicted_priority' => 'tinggi']);
-        $this->ticket([], ['predicted_pic' => 'Kasi Pelayanan']);
+        $own = $this->ticket(self::APPROVED, ['predicted_pic' => 'Sekretaris Desa']);
+        $escalated = $this->ticket(['escalated_to' => 'sekretaris_desa', ...self::APPROVED], ['predicted_pic' => 'Kasi Pelayanan', 'predicted_priority' => 'tinggi']);
+        $this->ticket(self::APPROVED, ['predicted_pic' => 'Kasi Pelayanan']);
 
         $ids = $this->actingAs($sekdes)->get(route('pic.tickets.index'))->viewData('tickets')->pluck('id')->sort()->values()->all();
 
@@ -203,16 +220,13 @@ class PicWorkflowTest extends TestCase
         $pic = $this->pic();
         $ticket = $this->ticket(['status' => 'open']);
 
-        $this->actingAs($pic)->get(route('pic.tickets.show', $ticket))
-            ->assertOk()
-            ->assertSee('menunggu persetujuan admin')
-            ->assertDontSee(route('pic.tickets.resolve', $ticket));
-
+        // Not assigned until approved (UAT E02): the PIC can't even open it
+        $this->actingAs($pic)->get(route('pic.tickets.show', $ticket))->assertForbidden();
         $this->actingAs($pic)->post(route('pic.tickets.resolve', $ticket), ['resolution_notes' => self::NOTES])
-            ->assertSessionHas('error', fn ($m) => str_contains($m, 'belum disetujui admin'));
+            ->assertForbidden();
         $this->actingAs($pic)->post(route('pic.tickets.status', $ticket), ['status' => 'Ditangguhkan'])
-            ->assertSessionHas('error');
-        $this->actingAs($pic)->postJson(route('pic.tickets.ai-reply', $ticket))->assertStatus(409);
+            ->assertForbidden();
+        $this->actingAs($pic)->postJson(route('pic.tickets.ai-reply', $ticket))->assertForbidden();
 
         $this->assertSame('open', $ticket->fresh()->status);
         Http::assertNothingSent();

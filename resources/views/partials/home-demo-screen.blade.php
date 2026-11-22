@@ -43,6 +43,10 @@
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>
                     <x-t en="My Reports" id="Laporan Saya" />
                 </div>
+                <div class="flex h-10 items-center gap-3 rounded-xl px-3 font-medium text-[#0F1A12]/80">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>
+                    <x-t en="Home" id="Beranda" />
+                </div>
             </div>
             <div class="flex-1 border-t border-gray-100 px-3">
                 <x-t tag="p" class="mt-4 mb-1.5 px-2 text-[11px] font-semibold tracking-wide text-gray-400 uppercase" en="Today" id="Hari Ini" />

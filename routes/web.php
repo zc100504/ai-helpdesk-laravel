@@ -25,6 +25,8 @@ use Illuminate\Support\Facades\Route;
 
 // Homepage
 Route::get('/', [HomeController::class, 'index'])->name('home');
+// Public privacy policy — also the URL on Google's OAuth consent screen (DO12)
+Route::view('/privasi', 'privacy')->name('privacy');
 
 // UI language (EN/ID) — stored in session, applied by SetLocale middleware
 Route::post('/language/{lang}', [LanguageController::class, 'switch'])
@@ -111,6 +113,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::delete('/tickets/{ticket}/account', [TicketAccountController::class, 'unlink'])->name('tickets.account.unlink')->middleware('throttle:10,1');
 
         Route::post('/sync-drive', [AdminTicketController::class, 'syncDrive'])->name('sync.drive')->middleware('throttle:3,60');
+        // Polled by Laporan Masuk after the button: the sync's result (UAT G09)
+        Route::get('/sync-drive/status', [AdminTicketController::class, 'syncDriveStatus'])->name('sync.drive.status')->middleware('throttle:60,1');
 
         Route::get('/staff', [StaffController::class, 'index'])->name('staff.index');
         Route::get('/staff/create', [StaffController::class, 'create'])->name('staff.create');

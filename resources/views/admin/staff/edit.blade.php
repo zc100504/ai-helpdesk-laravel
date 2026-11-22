@@ -71,6 +71,7 @@
             </div>
         </div>
         <p class="bd-hint -mt-2">Kepala Desa menerima semua laporan Darurat dan harus berada di bagian Kepala Desa. Staf PIC melihat laporan untuk bagiannya.</p>
+        @include('admin.staff.partials.kepala-handover')
 
         <div class="border-t border-line-soft pt-5">
             <label class="bd-label" for="password">Kata Sandi Baru</label>
