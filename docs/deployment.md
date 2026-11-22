@@ -19,6 +19,7 @@ Kept here so the report can explain them.
 | 2026-11-10 | **Python service loads its models at start-up** | A cold load (30 s – minutes) is longer than Laravel waits for `/predict` (30 s) |
 | 2026-11-10 | **Free DigitalPlat domain `bantudesa.dpdns.org` for now** (Student Pack domain later) | The Student Pack approval was pending. `publicvm.com` names were rejected: not on the Public Suffix List, so Cloudflare's free plan can't add them; DigitalPlat's suffixes are on it. Swapping the domain later = new Cloudflare zone + tunnel route + `APP_URL` |
 | 2026-11-12 | **Continuous delivery: a manual "Deploy" button in GitHub Actions** (both repos), not deploy-on-every-push | Dev PC and live site share one Supabase database, so a push on a UAT or recording day must not change the live site by surprise. The button refuses unless CI passed on that commit, deploys over SSH with a key that can only run `/opt/bantu-desa/deploy.sh`, health-checks and rolls back by itself |
+| 2026-11-22 | **Optional automatic deploy after green CI** (both repos): `deploy.yml` also starts when CI finishes green after a push to `main`, but only while the repository variable `AUTO_DEPLOY` = `true`; the button stays | Student asked why CI is automatic but CD isn't. The shared-database risk is unchanged, so automatic deploys are a switch: on for normal development, **off on UAT, usability and recording days**. Turns continuous delivery into continuous deployment while it is on |
 | 2026-11-10 | **Database stays on Supabase (not Cloud SQL, not a Postgres container on the VM)** | Considered moving it to GCP. Supabase is free, already holds the data and knowledge-base vectors, and keeps the data safe if the GCP trial ends (~2027-02-08) — only the app would stop. Cloud SQL in Singapore/Jakarta (with the VM there) = future work for a long-term deployment |
 
 ## Current deployment (live record)
@@ -30,11 +31,11 @@ Update this when anything on the server changes. Test evidence for each step:
 |---|---|
 | GCP project | `bantu-desa-helpdesksystem` (free trial, US$300 credit, registered 2026-11-10, ends ~2027-02-08 — check Billing → Credits) |
 | VM | `bantu-desa`, zone `asia-northeast3-a`, e2-medium (2 vCPU, 4 GB), Ubuntu 24.04.5 LTS, 30 GB pd-balanced, Shielded VM, no network tags |
-| External IP | ephemeral (changes after stop/start; nothing depends on it) |
+| External IP | ephemeral, changes after stop/start (`34.22.85.81` since 2026-11-19; was `34.50.13.62`). The site doesn't depend on it (tunnel), but the CD secret `VM_HOST` does — update it after every stop/start |
 | Firewall | GCP defaults only: SSH 22, ICMP, internal, RDP 3389 (unused). No 80/443/8001 |
 | Linux user | `helpdesk_desapunggul` (uid 1002, in `docker` + group 1000); owns `/opt/bantu-desa` and the saved read-only GitHub token |
 | Connect from the PC | `gcloud compute ssh helpdesk_desapunggul@bantu-desa --zone asia-northeast3-a` |
-| Code | `/opt/bantu-desa/ai-helpdesk-laravel` (deployed: `808660d`, 2026-11-14, by the Deploy button), `/opt/bantu-desa/ai-helpdesk-rag` (deployed: `f72c3c0`, 2026-11-14, by the Deploy button; app code unchanged since `71ba88c`, 2026-11-11; rag `.env` has no `GEMINI_MODEL` since 16:46 MYT 2026-11-11 → default `gemini-3.5-flash-lite`) |
+| Code | `/opt/bantu-desa/ai-helpdesk-laravel` (deployed: `6f9e0f5` UAT fixes DEF-1–DEF-5, 2026-11-14 18:06 UTC, by the Deploy button), `/opt/bantu-desa/ai-helpdesk-rag` (deployed: `b2e1ba0` README only, 2026-11-15 09:36 UTC, by the Deploy button; app code unchanged since `71ba88c`, 2026-11-11; rag `.env` has no `GEMINI_MODEL` since 16:46 MYT 2026-11-11 → default `gemini-3.5-flash-lite`) |
 | rag files | `models/` (3 champion files, SHA-256 checked), `data/`, `secrets/` owned by uid 1000 (the container user), group-writable; secrets 640 |
 | Laravel `.env` | copy of the dev `.env`, chmod 600, with `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=warning`, `SESSION_SECURE_COOKIE=true`, `APP_URL=https://bantudesa.dpdns.org`, `CLOUDFLARE_TUNNEL_TOKEN` (pasted by the student); Gmail SMTP as on the dev PC |
 | Running | `docker compose --profile tunnel up -d`: web, rag, scheduler, cloudflared |
@@ -66,6 +67,8 @@ Update this when anything on the server changes. Test evidence for each step:
 | 2026-11-13 18:29 UTC | **First real Deploy run** (Laravel `c5e8222`, from GitHub, CI green) | FAILED, site stayed up: the new version came up healthy, but `docker compose up --wait` exits 1 on the scheduler ("no healthcheck configured", disabled on purpose) → deploy.sh rolled back to `a48251c`, same error → "ALSO unhealthy" (false alarm). Found + fixed (**DO10**): `deploy.sh` without `--wait`, checks each rebuilt container is running + the 4 health checks; installed on the VM (backup `deploy.sh.2026-11-12.bak`), new rebuild command exit 0 on the live commit, `check` over the deploy key OK. Live: still `a48251c`. Next: run Deploy again |
 | 2026-11-14 06:37 UTC | **Deploy button re-run** (Laravel `c5e8222`, fixed `deploy.sh` on the VM, before it was committed) | **PASS (D28)**: rebuilt web + scheduler, all checks OK, live in 24 s; O7 guard in the running container. Live: Laravel `c5e8222`, rag `71ba88c` (rag Deploy not run yet). The repo's `docker/deploy.sh` still differs from the VM copy until the fix is committed |
 | 2026-11-14 06:43–06:50 UTC | Student committed the DO10 fix (`808660d`), CI green in both repos, Deploy button in **both** repos | **Both PASS**: Laravel `c5e8222 → 808660d` live in 36 s; rag `71ba88c → f72c3c0` live in 35 s (models warm after 34 s). VM `deploy.sh` = repo `docker/deploy.sh`. Private deploy key deleted from the dev PC (only in the GitHub secrets now). **CD finished** |
+| 2026-11-14 18:05 – 2026-11-15 09:36 UTC | Student committed the UAT fixes (`6f9e0f5`, DEF-1–DEF-5, Laravel run 9) and a rag README update (`b2e1ba0`), CI green, Deploy button in both repos | **Both PASS** (D29): Laravel `808660d → 6f9e0f5` live in 55 s; rag `f72c3c0 → b2e1ba0` live in 40 s. Fixes confirmed inside the running web container (route `ticket.sent`, `lang/id` + `lang/en`, `alreadyReported`). Live re-test = UAT A02, C02, C04, D05, H06 |
+| 2026-11-19 01:17 – 05:18 UTC | **Outage (DO11):** the GCP billing account was closed / billing disabled on the project → Google stopped the VM (01:17 UTC) → no tunnel connections → Cloudflare **Error 1033**. Student re-enabled billing in the Console; Claude started the VM (`gcloud compute instances start`) | Containers restarted by themselves: web + rag healthy within 1 min, rag models OK (CPU), cloudflared up; public `/`, `/chat`, `/login`, `/admin/login`, `/up` all 200 at 05:18 UTC. Host key unchanged (same machine). New external IP `34.22.85.81` → `VM_HOST` secret updated by the student in both repos (2026-11-22; the next Deploy run confirms it) |
 
 **Gemini quota (free tier, checked 2026-11-11):** 500 generate requests per
 day per project for `gemini-3.5-flash-lite`, plus a per-minute limit. A
@@ -401,14 +404,17 @@ press Ctrl+C. Fine to show someone the site; not for real use.
 
 ## 8. Updating and rolling back
 
-How a code change reaches the live site (nothing deploys by itself):
+How a code change reaches the live site (automatic only while that repo's
+`AUTO_DEPLOY` variable is `true`, see "Automatic deploys"):
 
 1. Change and test on the PC (`php artisan serve`, `php artisan test`, and
    for the Python service `python -m pytest`).
 2. Commit and push to GitHub (the student does every git command).
 3. Wait for GitHub Actions CI to be green on that commit.
-4. **Deploy button:** in that repo on GitHub, Actions → **Deploy** → Run
-   workflow (branch `main`). It refuses if CI isn't green, pulls exactly
+4. **`AUTO_DEPLOY` on:** the Deploy workflow starts by itself when CI turns
+   green — nothing to press, just watch it in the Actions tab.
+   **`AUTO_DEPLOY` off:** in that repo on GitHub, Actions → **Deploy** → Run
+   workflow (branch `main`). Either way it refuses if CI isn't green, pulls exactly
    that commit on the VM, rebuilds only that repo's containers, checks
    health and rolls back by itself on failure (see "Continuous delivery").
    Changed both repos? Run both buttons, one after the other.
@@ -490,10 +496,10 @@ section) that only runs when someone presses its button.
 
 ## Continuous delivery (CD): the Deploy button
 
-**Status (2026-11-14): FINISHED and working in both repos.** First run
-failed on `compose --wait` (DO10, fixed); since then 3 green runs (D28):
-Laravel `c5e8222`, Laravel `808660d`, rag `f72c3c0`. Live now: Laravel
-`808660d`, rag `f72c3c0` (= GitHub `main` in both). History: built and
+**Status (2026-11-15): FINISHED and working in both repos.** First run
+failed on `compose --wait` (DO10, fixed); since then 5 green runs (D28,
+D29): Laravel `c5e8222`, `808660d`, `6f9e0f5`; rag `f72c3c0`, `b2e1ba0`.
+Live now: Laravel `6f9e0f5`, rag `b2e1ba0` (= GitHub `main` in both). History: built and
 tested from the PC 2026-11-12 (D27); workflows pushed 2026-11-13; the 3
 secrets added as **repository** secrets in both repos the same day; first
 run 2026-11-13 18:29 UTC failed (DO10, site stayed up); fixed and green
@@ -506,8 +512,44 @@ step log above.
 **Actions → Deploy → Run workflow**. A button rather than auto-deploy
 because the dev PC and the live site share one Supabase database, and a
 push on a UAT or recording day must not change the live site by surprise.
-Making it automatic later = add a `workflow_run` trigger on a successful CI
-run (a few lines).
+**Since 2026-11-22 it can also run by itself** — see "Automatic deploys"
+below.
+
+### Automatic deploys (the `AUTO_DEPLOY` switch, added 2026-11-22)
+
+`deploy.yml` in both repos has a second trigger, `workflow_run` on the
+**CI** workflow. When CI finishes, the Deploy job runs only if ALL of these
+hold, otherwise the run shows as **skipped** and nothing happens:
+
+- the repository variable `AUTO_DEPLOY` is exactly `true`
+- CI's result is `success`
+- CI was started by a **push** (not a pull request, not a manual re-run)
+  to `main` in this repository
+
+It then deploys the commit CI just tested (`workflow_run.head_sha`), with
+the same steps as the button: CI guard, restricted deploy key,
+`deploy.sh`, health checks, automatic rollback, public `/up` check. The
+button keeps working whatever the switch says.
+
+**The switch** (each repo separately): GitHub → repo → Settings → Secrets
+and variables → Actions → **Variables** tab → `AUTO_DEPLOY`.
+
+| When | `AUTO_DEPLOY` |
+|---|---|
+| Normal development | `true` — every green push to `main` goes live |
+| UAT, usability sessions, demo recording, or any day someone is using the live site for a test | `false` (or delete the variable) — use the button when you choose |
+
+**Details worth knowing**
+- Two quick pushes: the first run reaches the VM after `main` has moved on,
+  so `deploy.sh` refuses it ("origin/main is …, not …") and the run fails
+  red; the second push's own run deploys the newer commit. Harmless.
+- Docs-only commits are deployed too (new commit → rebuild, ~10 s of web
+  restart for Laravel, ~30 s of model reload for rag). Push records in
+  batches, or switch it off, if that matters.
+- Migrations and `.env` changes are still never automatic (section 8).
+- GitHub reads the `workflow_run` trigger from the workflow file on `main`,
+  so it works from the first push that contains this version of
+  `deploy.yml`.
 
 ```
 push → CI (tests, asset build, image build)          [automatic]
@@ -552,7 +594,7 @@ Secrets and variables → Actions → New repository secret:
 | Secret | Value |
 |--------|-------|
 | `VM_SSH_KEY` | the whole private key file Claude generated (`-----BEGIN OPENSSH PRIVATE KEY-----` … `END …`), then delete the file from the PC (done 2026-11-14 — the key now exists only in the two repos' secrets; a lost key = make a new pair, see "Revoking the key") |
-| `VM_HOST` | the VM's external IP (`34.50.13.62` on 2026-11-12; it changes if the VM is stopped and started — update this secret then) |
+| `VM_HOST` | the VM's external IP (`34.22.85.81` since 2026-11-19, was `34.50.13.62`; it changes if the VM is stopped and started — update this secret then) |
 | `VM_KNOWN_HOSTS` | `bantu-desa ssh-ed25519 AAAA…` (the VM's host key line; the alias keeps it valid when the IP changes) |
 
 **Using it (every deploy)**
@@ -601,15 +643,19 @@ VM (and the `VM_SSH_KEY` secrets). Health check without deploying: send
 **Report evidence:** a green Deploy run (CI guard → deploy → health checks)
 as a figure, plus `deploy.log`. Report wording: "CI with GitHub Actions
 and continuous delivery: a one-click, CI-gated deployment to the GCP VM with
-automatic health checks and rollback". The GCP diagram shows it (GitHub →
+automatic health checks and rollback". Since 2026-11-22 add: "with an
+optional switch for continuous deployment (automatic deploy after every
+green CI on main), turned off during user testing because development and
+production share one database". The GCP diagram shows it (GitHub →
 VM "Deploy (CD): SSH :22, restricted deploy key").
 
 ## Deliberately simple (future improvements)
 
 Choices that fit a single-team FYP; a larger production team would usually:
 
-- deploy automatically after every green CI run (here a person presses
-  the Deploy button, because dev and live share one database)
+- deploy automatically after every green CI run with a separate staging
+  database (here automatic deploys are a switch, `AUTO_DEPLOY`, turned off
+  on test days, because dev and live share one database)
 - build images in CI and push them to **Artifact Registry** instead of building on the VM
 - keep secrets in **Secret Manager** instead of `.env` files on the VM
 - run more than one VM behind a load balancer (no downtime during updates)

@@ -3,7 +3,8 @@
  Laravel frontend: unit + feature tests (PHPUnit)
 ===============================================================================
 
-Latest run      : 2026-11-14 (run 9, UAT defects DEF-1–DEF-5 fixed)
+Latest run      : 2026-11-14 (run 9, UAT defects DEF-1–DEF-5 fixed;
+                  deployed 2026-11-14 18:06 UTC as Laravel 6f9e0f5 — D29)
 Result          : PASSED — 333 tests, 1170 assertions, 0 failures, 0 errors, 0 skipped
 Note            : the class table (section 1) and the full list (section 5)
                   are from run 2; run 3 only adds Security\TrustedProxyTest (4)
@@ -409,7 +410,7 @@ Raw outputs
 
 
 -------------------------------------------------------------------------------
- 4c. DEPLOYMENT CHECKS ON THE GCP VM (2026-11-10 – 2026-11-14, D1–D28)
+ 4c. DEPLOYMENT CHECKS ON THE GCP VM (2026-11-10 – 2026-11-15, D1–D29)
 -------------------------------------------------------------------------------
  First deployment, docs/deployment.md sections 1–5. VM bantu-desa, project
  bantu-desa-helpdesksystem, zone asia-northeast3-a (Seoul), e2-medium
@@ -540,6 +541,26 @@ Raw outputs
       real person passing Turnstile on the live site (user #16
       registered, staff signed in). Not tested: minimum TLS 1.2
       (the Windows PC's curl can't force TLS versions)
+ D29  UAT fixes deployed by the Deploy button (student): Laravel   PASS
+      808660d → 6f9e0f5 "Fix UAT report flow and validation" at
+      2026-11-14 18:05:13 UTC — web + scheduler running, web /up 200,
+      rag health ok, cloudflared running, public /up 200, live in 55 s;
+      rag f72c3c0 → b2e1ba0 (README only) at 2026-11-15 09:35:21 UTC —
+      live in 40 s. Checked by Claude on the VM 2026-11-15: route
+      ticket.sent registered, lang/id + lang/en validation.php and
+      TicketController::alreadyReported() inside the running web
+      container; checkouts = GitHub main. Live re-test of the defects
+      = UAT A02, C02, C04, D05, H06 (student)
+ D30  Automatic deploy switch (AUTO_DEPLOY, added 2026-11-22 to   TO DO
+      deploy.yml in both repos: workflow_run on green CI after a push
+      to main, only while the repo variable AUTO_DEPLOY = true; button
+      kept). Checked on the PC: both files parse, trigger + condition +
+      DEPLOY_SHA as intended (actionlint not run — Docker was off).
+      To check live (student): (a) AUTO_DEPLOY=true, push → Deploy
+      starts by itself after CI, summary says "automatic", site 200;
+      (b) AUTO_DEPLOY=false, push → Deploy run "skipped", live commit
+      unchanged; (c) button still works. Also proves the new VM_HOST
+      (34.22.85.81, DO11)
 
  Observation (open — check in user acceptance testing)
  DO1  /predict on "Jalan di banjar rusak berlubang besar dan berbahaya bagi
@@ -707,6 +728,18 @@ Raw outputs
       commit (exit 0) + "check" over the deploy key: all OK. The automatic
       rollback itself worked as designed. Re-run by the student
       2026-11-14 06:37 UTC: PASS (see D28).
+ DO11 Live site down, Cloudflare Error 1033 (2026-11-19, found by the
+      student 05:04 UTC). Cause: the GCP billing account was closed and
+      billing disabled on the project (gcloud: billingEnabled false,
+      account OPEN False) → Google stopped the VM at 01:17 UTC → cloudflared
+      stopped → no tunnel connections. Not an app or Cloudflare fault.
+      STATUS: FIXED 2026-11-19 — student re-enabled billing; Claude started
+      the VM; all 4 containers came back by themselves (web + rag healthy
+      < 1 min); public /, /chat, /login, /admin/login, /up = 200 at 05:18
+      UTC. Down ~4 h. Side effect: new external IP 34.22.85.81 → the CD
+      secret VM_HOST must be updated in both repos. Lesson: nothing
+      alerted us — the budget alert + an uptime check (deployment.md
+      section 7) would have.
 
  Not checked yet (need the tunnel / a browser): login and full ticket flow
  on the VM, https + Secure cookies through Cloudflare, real email delivery,

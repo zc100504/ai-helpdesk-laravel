@@ -264,11 +264,11 @@ on 2026-11-14.
 
 | # | Test | What happened (steps, screenshot) | Severity | Fixed in (commit) / decision | Re-test |
 |---|---|---|---|---|---|
-| DEF-1 | C02 | One chat can be submitted as a report more than once: back to the chat → banner → submit again created #22 and #23 (same conversation 107). Also: the confirmation page is rendered straight from the form POST, so a refresh re-sends the report | Major | **Fixed** (Laravel run 9, 2026-11-14): form and submit lead to the existing report; redirect after submit (`/ticket/{id}/sent`); chat banner shows "Laporan #… sudah dikirim — Lihat Laporan". Not deployed yet | re-test C02 after deploy |
-| DEF-2 | C04 | Confirmation page always says "Kembali ke Sari"; a report started from *Laporan Saya* should lead back there (and to the report itself) | Minor | **Fixed** (run 9): "Lihat Laporan" + back to Sari (chat reports) or to *Laporan Saya* (manual reports). Not deployed yet | re-test C04 |
-| DEF-3 | D05 | CSV export shows raw English values (`approved`, `in_progress`, …) on an Indonesian staff page | Minor | **Fixed** (run 9): Indonesian headers + values as on screen, times in WITA. Not deployed yet | re-test D05 |
-| DEF-4 | A02, H06 | Laravel's built-in validation messages are English on Indonesian pages ("The phone has already been taken.", "The message field format is invalid.") | Minor | **Fixed** (run 9): `lang/id/validation.php` (+ English additions); chat: "Pesan berisi kode yang tidak diizinkan…". Checked in the browser on the dev PC. Not deployed yet | re-test A02, H06 |
-| DEF-5 | C02 (found while fixing DEF-2) | The confirmation page after sending a report was in **Malay** ("Aduan anda telah direkodkan… kakitangan… emel") and didn't follow the EN/ID switch | Minor | **Fixed** (run 9): Indonesian + English via `<x-t>` | re-test C02 |
+| DEF-1 | C02 | One chat can be submitted as a report more than once: back to the chat → banner → submit again created #22 and #23 (same conversation 107). Also: the confirmation page is rendered straight from the form POST, so a refresh re-sends the report | Major | **Fixed** (Laravel run 9, 2026-11-14): form and submit lead to the existing report; redirect after submit (`/ticket/{id}/sent`); chat banner shows "Laporan #… sudah dikirim — Lihat Laporan". Deployed 2026-11-14 (6f9e0f5) | re-test C02 after deploy |
+| DEF-2 | C04 | Confirmation page always says "Kembali ke Sari"; a report started from *Laporan Saya* should lead back there (and to the report itself) | Minor | **Fixed** (run 9): "Lihat Laporan" + back to Sari (chat reports) or to *Laporan Saya* (manual reports). Deployed 2026-11-14 (6f9e0f5) | re-test C04 |
+| DEF-3 | D05 | CSV export shows raw English values (`approved`, `in_progress`, …) on an Indonesian staff page | Minor | **Fixed** (run 9): Indonesian headers + values as on screen, times in WITA. Deployed 2026-11-14 (6f9e0f5) | re-test D05 |
+| DEF-4 | A02, H06 | Laravel's built-in validation messages are English on Indonesian pages ("The phone has already been taken.", "The message field format is invalid.") | Minor | **Fixed** (run 9): `lang/id/validation.php` (+ English additions); chat: "Pesan berisi kode yang tidak diizinkan…". Checked in the browser on the dev PC. Deployed 2026-11-14 (6f9e0f5) | re-test A02, H06 |
+| DEF-5 | C02 (found while fixing DEF-2) | The confirmation page after sending a report was in **Malay** ("Aduan anda telah direkodkan… kakitangan… emel") and didn't follow the EN/ID switch | Minor | **Fixed** (run 9): Indonesian + English via `<x-t>`. Deployed 2026-11-14 (6f9e0f5) | re-test C02 |
 
 ## 5. Traceability (use case → test)
 
@@ -304,7 +304,7 @@ All 32 use cases have at least one test.
 | Finding | 1 (C05 = DO1) |
 | Not reported / not observed | 3 (E02, G09, H11) |
 | Unclear — student to confirm | 2 (G05, G10) |
-| Defects: critical / major / minor / cosmetic | 0 / 1 (DEF-1) / 4 (DEF-2–DEF-5) / 0 — all fixed in Laravel run 9 (2026-11-14), to re-test after deploy |
+| Defects: critical / major / minor / cosmetic | 0 / 1 (DEF-1) / 4 (DEF-2–DEF-5) / 0 — all fixed in Laravel run 9 (2026-11-14), deployed as `6f9e0f5` the same day — to re-test on the live site |
 | DO1: infrastructure texts correct | **2 of 5** |
 | Date, tester, devices | 2026-11-14, the student (PC Chrome + Android phone); H09–H10 by Claude on the VM |
 
