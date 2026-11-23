@@ -4,7 +4,7 @@
 ===============================================================================
 
 Latest run      : 2026-11-23 (run 13, UAT OBS-8 Kelola Staf role/department;
-                  NOT committed / deployed yet)
+                  live as d79c920, 2026-11-23 09:02 UTC)
 Result          : PASSED — 352 tests, 1248 assertions, 0 failures, 0 errors, 0 skipped
 Note            : the class table (section 1) and the full list (section 5)
                   are from run 2; run 3 only adds Security\TrustedProxyTest (4)
@@ -407,7 +407,7 @@ Raw outputs
    63 manual test cases traced to all 32 use cases, incl. DO1, DO2 and
    O7 — docs/testing/uat-test-cases.md (written 2026-11-12; run 1 on
    2026-11-14: 56 pass, 0 fail, 1 blocked, DO1 2/5, defects DEF-1 major +
-   DEF-2–4 minor — results table + defect log in that file)
+   DEF-2–4 minor; runs 2 + 3 2026-11-22/23 — FINISHED, see section 4d)
  - Usability with real villagers and staff: separate questionnaire study
    (SUS + task success + own items), designed 2026-11-12, not yet run —
    see docs/testing/usability-evaluation.md (method, scoring, references)
@@ -841,10 +841,37 @@ Raw outputs
       resolved report appearing in Drive → Resolutions/2026-11/. If the
       consent screen is still in "Testing", this token dies again after
       7 days — check Audience says "In production"
+      PROVEN 2026-11-23 (UAT run 3, OBS-6): a resolved report's summary
+      appeared in Drive Resolutions/2026-11/; deleting it there and
+      pressing "Perbarui Referensi Sari" removed it ("1 dokumen dihapus")
 
  Not checked yet (need the tunnel / a browser): login and full ticket flow
  on the VM, https + Secure cookies through Cloudflare, real email delivery,
  behaviour from a phone in Indonesia.
+ (Since covered by the UAT, section 4d: sign-in, the whole ticket flow
+ across the three roles, password-reset email, an Android phone. A phone
+ IN Indonesia is still untested.)
+
+
+-------------------------------------------------------------------------------
+ 4d. SYSTEM / USER ACCEPTANCE TESTING ON THE LIVE SITE (2026-11-14 – 11-23)
+-------------------------------------------------------------------------------
+
+ Full detail: docs/testing/uat-test-cases.md (63 cases traced to the 32
+ use cases, results of each run, defect log, observations).
+
+ Run 1  2026-11-14  56 pass, 1 blocked (B04), 1 finding (C05 = DO1),
+                    3 not reported, 2 unclear; DEF-1 (major) + DEF-2–5
+ Run 2  2026-11-22  re-tests of DEF-1–5 pass; B04, H11 pass; E02, G09,
+                    G10 fail → DEF-6, DEF-7, DEF-8 (minor)
+ Run 3  2026-11-23  DEF-6–8 re-tests pass (G10, E01, E02, G09), OBS-6
+                    (resolution → Drive → removed by the sync), G05, G06,
+                    G07, OBS-8 pass
+
+ Final: 62 of 63 Pass, 0 open failures, C05 stays a finding (DO1).
+ 8 defects (0 critical, 1 major, 7 minor), all fixed in code (Laravel
+ runs 9, 10, 12, 13 + rag run 11) and re-tested on the live site.
+ 8 observations, each with a decision (OBS-2, 3, 6, 8 changed the app).
 
 
 -------------------------------------------------------------------------------

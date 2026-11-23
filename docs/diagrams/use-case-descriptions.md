@@ -100,10 +100,10 @@ on **2026-11-11** (Laravel `40cedfa`, rag `71ba88c`).
 
      | Event | Who is notified |
      |---|---|
-     | Report created | admins + the predicted PIC department |
+     | Report created | admins only (the PIC hears about it at approval — UAT DEF-6) |
      | Approved / overridden | PIC department + the escalation contact (darurat → Kepala Desa, tinggi → Sekretaris Desa) + the villager |
      | Resolved | the villager (asked to rate) |
-     | SLA at risk / overdue | PIC + admins (+ Kepala Desa when overdue) |
+     | SLA at risk / overdue | PIC + admins (+ Kepala Desa when overdue); the PIC only once the report is approved |
      | Retrain started | admins |
 
   2. The bell icon checks the unread count every 60 s and shows a badge.
@@ -214,8 +214,7 @@ on **2026-11-11** (Laravel `40cedfa`, rag `71ba88c`).
   5. The system runs ML triage (UC-08/09/10) and saves the prediction for
      the admin to review.
   6. The system sets the SLA deadline from the predicted priority.
-  7. The system notifies the admins and the predicted PIC department
-     (UC-12) and redirects to a confirmation page with the report number,
+  7. The system notifies the admins (UC-12) and redirects to a confirmation page with the report number,
      a link to the report and a way back (to Sari for a chat report, to
      *Laporan Saya* otherwise). Refreshing that page sends nothing again.
 - **Alternative / exception flows:**
@@ -293,6 +292,9 @@ on **2026-11-11** (Laravel `40cedfa`, rag `71ba88c`).
 - **Main flow:**
   1. The AI service rewrites a follow-up question into a full question
      using the chat history (Gemini). This is skipped for the first message.
+     An English question is also translated into an Indonesian search
+     query (one short Gemini call), because the documents are Indonesian;
+     the answer still uses the original question and stays in English.
   2. It embeds the question (Gemini embedding) and finds the 10 nearest
      chunks, and the 10 best keyword (BM25) matches.
   3. It merges the two lists with Reciprocal Rank Fusion and keeps the top 3
@@ -374,8 +376,9 @@ on **2026-11-11** (Laravel `40cedfa`, rag `71ba88c`).
   1. The same `/predict` call embeds the text with frozen IndoBERT.
   2. A calibrated LinearSVC predicts Kasi Pelayanan, Kasi Pemerintahan,
      Kasi Kesejahteraan or Sekretaris Desa.
-  3. That department's PIC staff are notified (UC-12). After approval only
-     they, and the escalation contact, can work on the report.
+  3. The admin approves or overrides the suggestion (UC-13). Only then is
+     the chosen department's PIC staff notified (UC-12) and able to see and
+     work on the report, together with the escalation contact.
 - **Alternative / exception flows:** No prediction → no department; the
   admin assigns one by override.
 - **Quality:** Weighted F1 0.8024, macro F1 0.7360. Kasi Pemerintahan
@@ -398,7 +401,9 @@ on **2026-11-11** (Laravel `40cedfa`, rag `71ba88c`).
   3. The system uploads it to Drive `Resolutions/YYYY-MM/`, or saves it
      locally when there is no Drive token.
   4. The system chunks and embeds it, and adds it to the knowledge base,
-     replacing any earlier version for that ticket.
+     replacing any earlier version for that ticket. Because it is in Drive,
+     staff can correct or delete it there; the next sync (UC-17) follows
+     (checked in UAT run 3, OBS-6).
 - **Alternative / exception flows:** Any failure is only logged; the report
   stays resolved.
 - **Postconditions:** Sari can retrieve the resolution in later chats.
@@ -434,8 +439,8 @@ on **2026-11-11** (Laravel `40cedfa`, rag `71ba88c`).
 - **Alternative / exception flows:**
   - The PIC may skip the AI and write the notes themselves.
   - AI unavailable → "Layanan AI sedang tidak tersedia".
-  - Report still `open` (not approved) → view only, with "menunggu
-    persetujuan admin".
+  - Report still `open` (not approved) → not in the PIC's list, and
+    opening it is refused (403) — UAT DEF-7.
   - Report already resolved → can't be resolved again.
 - **Postconditions:** The report is resolved. The villager can read the
   notes on the report page and rate it (UC-11).
@@ -493,7 +498,8 @@ on **2026-11-11** (Laravel `40cedfa`, rag `71ba88c`).
      admin's choice if set, else the AI prediction.
 - **Main flow (PIC, *Laporan Saya*):**
   1. The PIC filters by status and by SLA (at risk, overdue).
-  2. The system lists only the reports the PIC may see:
+  2. The system lists only the reports the PIC may see, and only once the
+     admin has approved them (status past `open`):
      - a regular PIC: their department's reports;
      - the Sekretaris Desa: their own department's reports plus *tinggi*
        escalations;
@@ -655,19 +661,24 @@ on **2026-11-11** (Laravel `40cedfa`, rag `71ba88c`).
   1. The admin presses *Perbarui Referensi Sari* on *Laporan Masuk*.
   2. The system asks the AI service to sync (`/sync-drive`, background job)
      and records `knowledge.synced`.
-  3. The AI service lists the Drive folder and downloads new files.
-  4. It extracts their text (pdfplumber, or Tesseract OCR for scanned PDFs),
-     chunks them, embeds them (Gemini) and adds an English summary.
-  5. The BM25 index is rebuilt on the next question.
+  3. The AI service makes the knowledge base mirror the Drive folder: new
+     files are downloaded, edited files are read again, and files deleted
+     from Drive (or moved to `_Arsip`) are removed from the knowledge base.
+  4. It extracts the text of new and edited files (pdfplumber, or Tesseract
+     OCR for scanned PDFs), chunks them and embeds them (Gemini).
+  5. The page polls the job and shows the result in one box at the top,
+     e.g. "Referensi Sari sudah sama dengan Google Drive (18 dokumen).
+     Perubahan: 1 dokumen dihapus".
+  6. The BM25 index is rebuilt on the next question.
 - **Alternative / exception flows:**
   - AI service unavailable → error message.
-  - Files already indexed are skipped.
+  - Files already indexed and unchanged are skipped.
+  - An empty or failed Drive listing removes nothing (safety rule).
   - More than 3 syncs an hour → throttled.
-- **Postconditions:** New documents are searchable by Sari (UC-06).
+- **Postconditions:** Sari answers from exactly the documents in the Drive
+  folder (UC-06).
 - **Notes (current limits):**
   - Word files are downloaded but not indexed (rag observation P2).
-  - A document removed from Drive stays in the knowledge base until it is
-    deleted by hand (P5).
 - **Implemented in:** `Admin\AdminTicketController@syncDrive`,
   `drive_service`, `ingest_service`.
 
@@ -768,14 +779,21 @@ on **2026-11-11** (Laravel `40cedfa`, rag `71ba88c`).
 - **Preconditions:** Signed in as admin.
 - **Main flow:**
   1. The admin opens *Kelola Staf* and creates an account: name, email
-     (required, used to sign in), phone, role (PIC or Kepala Desa),
-     department and password → `staff.created`.
+     (required, used to sign in), phone, role (*Peran*: Staf PIC or Kepala
+     Desa), department (*Bagian*) and password → `staff.created`. For a
+     Kepala Desa the department is filled in automatically ("Kepala Desa
+     (otomatis)"); a Staf PIC chooses one of the four other departments.
   2. Or the admin edits an account (role, department, contact) →
      `staff.updated`, logging only the changed fields.
   3. Or resets the password → `staff.password_reset`.
   4. Or deactivates or reactivates the account.
 - **Alternative / exception flows:**
-  - Role Kepala Desa ⇔ department "Kepala Desa" (enforced).
+  - Role Kepala Desa ⇔ department "Kepala Desa" (enforced; the form sets
+    it — UAT OBS-8).
+  - Only one active Kepala Desa (UAT OBS-3): creating or promoting a second
+    one is refused unless the admin ticks *Gantikan …*, which deactivates
+    the old one in the same step. Reactivating an old Kepala Desa beside
+    the current one is refused.
   - The last active Kepala Desa can't be demoted or deactivated.
   - Admin and villager accounts can't be managed here (403).
   - A password or role change signs the user out.

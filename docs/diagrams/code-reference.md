@@ -5,6 +5,25 @@ records, rag `71ba88c`). Routes from `php artisan route:list --except-vendor`;
 models, services and Python functions parsed from the source files. Regenerate
 if the code changes.
 
+**Changes in the code since this snapshot** (checked 2026-11-23, Laravel
+`9beedbc`) — use these when drawing the diagrams:
+- Routes: + `admin.sync.drive.status` (2026-11-22) and `privacy` (`/privasi`,
+  2026-11-22) — 71 routes now; both are in the table in section 1.
+- `NotificationService::onTicketCreated` notifies the **admins only** (UAT
+  DEF-6, 2026-11-22); the PIC department first hears at
+  `onTicketApproved`. SLA warnings skip the PIC while the ticket is `open`.
+- A PIC or Kepala Desa can't list or open an `open` (unapproved) ticket at
+  all — 403 (UAT DEF-7, 2026-11-22). The "view only" note under O3 below
+  is out of date.
+- `StaffController`: only one active Kepala Desa (`replace_kepala`
+  handover, OBS-3); the form fills in the Kepala Desa department
+  (`validateStaff` + partial `admin/staff/partials/role-department`,
+  OBS-8, 2026-11-23).
+- rag: `drive_service.sync_drive_documents` mirrors Drive (adds, re-reads
+  and removes); ingest no longer writes English summaries;
+  `rag_service.translate_for_retrieval` turns English questions into an
+  Indonesian search query (2026-11-22).
+
 ## 0. Answers to the diagram questions
 
 ### Ticket statuses: there is no reject or cancel
@@ -134,11 +153,12 @@ if the code changes.
 
 ## 1. Laravel routes (`php artisan route:list --except-vendor`)
 
-69 routes (68 on 2026-11-11, + `ticket.sent` on 2026-11-14). Middleware shortened: `auth`, `role:x`, `throttle:x`, `guest`; the `web` group (session, CSRF, SetLocale, SecurityHeaders) is on every route.
+71 routes (68 on 2026-11-11, + `ticket.sent` on 2026-11-14, + `admin.sync.drive.status` and `privacy` on 2026-11-22). Middleware shortened: `auth`, `role:x`, `throttle:x`, `guest`; the `web` group (session, CSRF, SetLocale, SecurityHeaders) is on every route.
 
 | Method | URI | Name | Controller@method | Middleware |
 |---|---|---|---|---|
 | GET | `/` | home | HomeController@index |  |
+| GET | `/privasi` | privacy | view `privacy` (privacy policy, ID + EN — added 2026-11-22) |  |
 | GET | `/admin/audit-logs` | admin.audit.index | Admin\AuditLogController@index | auth, role:admin |
 | GET | `/admin/dashboard` | admin.dashboard | Admin\AdminDashboardController@index | auth, role:admin |
 | GET | `/admin/login` | admin.login | Admin\AuthController@showLogin | guest |
@@ -156,6 +176,7 @@ if the code changes.
 | POST | `/admin/staff/{user}/reactivate` | admin.staff.reactivate | Admin\StaffController@reactivate | auth, role:admin |
 | POST | `/admin/staff/{user}/reset-password` | admin.staff.reset-password | Admin\StaffController@resetPassword | auth, role:admin |
 | POST | `/admin/sync-drive` | admin.sync.drive | Admin\AdminTicketController@syncDrive | auth, role:admin, throttle:3,60 |
+| GET | `/admin/sync-drive/status` | admin.sync.drive.status | Admin\AdminTicketController@syncDriveStatus (polled for the sync result — added 2026-11-22, DEF-8) | auth, role:admin |
 | GET | `/admin/tickets` | admin.tickets.index | Admin\AdminTicketController@index | auth, role:admin |
 | GET | `/admin/tickets/create-walkin` | admin.tickets.create-walkin | Admin\AdminCreateTicketController@create | auth, role:admin |
 | POST | `/admin/tickets/create-walkin` | admin.tickets.store-walkin | Admin\AdminCreateTicketController@store | auth, role:admin, throttle:10,1 |

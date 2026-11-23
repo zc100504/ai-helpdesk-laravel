@@ -3,14 +3,15 @@
 Test cases to run **by hand on the live site** (https://bantudesa.dpdns.org),
 one per expected behaviour, traced to the 32 use cases in
 [../diagrams/use-case-descriptions.md](../diagrams/use-case-descriptions.md).
-Written 2026-11-12 from the use case descriptions and the code; **not run
-yet**. Fill in the *Result* column (and the defect log) as you go.
+Written 2026-11-12 from the use case descriptions and the code. Run 1
+2026-11-14, run 2 2026-11-22, run 3 2026-11-23 — **finished**: every case
+has a final result (section 6b).
 
 | Kind of testing | Where | Status |
 |---|---|---|
-| Automated unit/feature tests (322 Laravel + 211 Python) | [test-results.txt](test-results.txt) sections 1–5 | Pass |
-| Deployment checks on the live server (D1–D28, incl. the Deploy button) | [test-results.txt](test-results.txt) section 4c | Pass |
-| **System / acceptance testing: this file** — real browser, real AI, real accounts | live site | To run |
+| Automated unit/feature tests (352 Laravel + 225 Python) | [test-results.txt](test-results.txt) sections 1–5 | Pass |
+| Deployment checks on the live server (D1–D30, incl. the Deploy button and automatic deploy) | [test-results.txt](test-results.txt) section 4c | Pass |
+| **System / acceptance testing: this file** — real browser, real AI, real accounts | live site | **Done** (3 runs, 2026-11-14 – 11-23) |
 | Usability with villagers and staff (SUS questionnaire) | [usability-evaluation.md](usability-evaluation.md) | To run |
 
 The automated tests fake the AI service and never use a real browser. These
@@ -260,7 +261,7 @@ after the knowledge-base clean-up.
 
 ## Re-test — run 3 (2026-11-23)
 
-By the student on the live site (Laravel `f3edea6`).
+By the student on the live site (Laravel `f3edea6` for G05 and the report flow G10 / E01 / E02 / OBS-6 / G09; `97d2ba7` for OBS-8, G06, G07).
 
 | ID | Result | Notes |
 |---|---|---|
@@ -270,7 +271,7 @@ By the student on the live site (Laravel `f3edea6`).
 | E02 | **Pass** | UAT PIC resolved it; the villager got the "resolved" notification |
 | OBS-6 | **Pass** | The resolution summary (`TICKET-…md`) appeared in Drive `Resolutions/2026-11/` |
 | G09 | **Pass** (DEF-8 fixed) | After deleting that file in Drive, *Perbarui Referensi Sari* showed one box at the top: "Sedang memperbarui Referensi Sari dari Google Drive… hasilnya muncul di sini (biasanya kurang dari 1 menit)." → about a minute later "Referensi Sari sudah sama dengan Google Drive (18 dokumen). Perubahan: 1 dokumen dihapus (tidak ada lagi di Drive)." |
-| OBS-8 | **Pass** (after the deploy) | Edit "UAT PIC" → Peran Kepala Desa: Bagian shows "Kepala Desa (otomatis)" and the "Gantikan I Gusti Ngurah Oka Pratama" box appears. Cosmetic: the "Kepala Desa (otomatis)" text sat at the top of its box, not vertically centred → fixed the same day (flex + items-center in `partials/role-department`), not deployed yet |
+| OBS-8 | **Pass** (after the deploy) | Edit "UAT PIC" → Peran Kepala Desa: Bagian shows "Kepala Desa (otomatis)" and the "Gantikan I Gusti Ngurah Oka Pratama" box appears. Cosmetic: the "Kepala Desa (otomatis)" text sat at the top of its box, not vertically centred → fixed the same day (flex + items-center in `partials/role-department`), live 2026-11-23 09:25 UTC as `9beedbc` |
 | G06 | **Pass** | Staff #8 set back to Staf PIC first (one active Kepala Desa). (a) UAT PIC → Kepala Desa without *Gantikan*: "Sudah ada Kepala Desa aktif (I Gusti Ngurah Oka Pratama). Hanya boleh satu — centang "Gantikan" untuk menonaktifkan akun lama." (b) Deactivate the only Kepala Desa: "Kepala Desa satu-satunya yang aktif tidak bisa dinonaktifkan — laporan Darurat tidak akan punya penerima." (The old half "Kepala Desa role + Kasi Kesejahteraan department" can no longer be entered — OBS-8) |
 | G07 | **Pass** | UAT PIC deactivated (grey "Tidak aktif"); signing in with it: "Akun ini telah dinonaktifkan. Hubungi admin desa." |
 
@@ -286,7 +287,7 @@ report, "UAT PIC" (inactive) — see OBS-7.
   intended (role Kepala Desa ⇔ department "Kepala Desa": the PIC pages
   route Kepala Desa by role and everyone else by department), but the form
   makes the admin enter the same thing twice. **Decision (student,
-  2026-11-23): fix. Done** (Laravel run 13, not deployed yet): *Peran* comes
+  2026-11-23): fix. Done** (Laravel run 13, live 2026-11-23 09:02 UTC as `d79c920` / `97d2ba7`): *Peran* comes
   first; Kepala Desa shows the department as "Kepala Desa (otomatis)" and
   the server fills it in; Staf PIC isn't offered the Kepala Desa
   department. **Effect on G06:** the first half ("role Kepala Desa while
@@ -378,6 +379,21 @@ All 32 use cases have at least one test.
 | DO1: infrastructure texts correct | **2 of 5** |
 | Date, tester, devices | 2026-11-14, the student (PC Chrome + Android phone); H09–H10 by Claude on the VM |
 
+## 6b. Summary — final (after runs 2 and 3)
+
+| | Count |
+|---|---|
+| Test cases | 63 |
+| Pass | 62 |
+| Fail (open) | 0 — the 3 run-2 failures (E02, G09, G10) became DEF-6–DEF-8, fixed and passed in run 3 |
+| Finding | 1 (C05 = DO1, infrastructure category texts — open, an ML data limitation) |
+| Defects | 8 found: critical 0 / major 1 (DEF-1) / minor 7 (DEF-2–DEF-8) / cosmetic 0 — **all fixed and re-tested on the live site** |
+| Observations | 8 (OBS-1–OBS-8), each with the student's decision; changed in the app: OBS-2, OBS-3, OBS-6, OBS-8 |
+| Dates, tester | 2026-11-14 (run 1), 2026-11-22 (run 2), 2026-11-23 (run 3) — the student on the live site; B04, H09, H10 by Claude on the VM |
+
+Acceptance rule below: met (the only Major defect, DEF-1, is fixed and
+re-tested; every Minor one too). Village representative sign-off: not done.
+
 **Acceptance:** the system is accepted when every Critical and Major
 defect is fixed and re-tested, and the remaining Minor/Cosmetic ones are
 listed with a decision. Optional sign-off by a village representative
@@ -387,8 +403,8 @@ listed with a decision. Optional sign-off by a village representative
 
 - [ ] Remove the resolutions created by the test (DO9 steps), so they don't
       change Sari's answers
-- [ ] Deactivate the test villagers and "UAT PIC"; note the [UAT] report
+- [ ] Deactivate the test villagers ("UAT PIC" — done 2026-11-23, G07); note the [UAT] report
       numbers (reports can't be deleted in the app — they stay as test data
       in the dashboard numbers; say so in the report)
-- [ ] Copy the results into `test-results.txt` (a new section 4d) and the
-      defects into the report's testing chapter
+- [x] Copy the results into `test-results.txt` (section 4d, 2026-11-23)
+- [ ] Copy the defects into the report's testing chapter

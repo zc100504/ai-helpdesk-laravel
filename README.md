@@ -87,22 +87,27 @@ php artisan test
 docker compose -f docker-compose.test.yml down
 ```
 
-333 PHPUnit tests on a throwaway local Postgres (never Supabase); the Python
+352 PHPUnit tests on a throwaway local Postgres (never Supabase); the Python
 service is faked. Results, bugs found by testing and live deployment checks:
-[docs/testing/test-results.txt](docs/testing/test-results.txt). Usability
+[docs/testing/test-results.txt](docs/testing/test-results.txt). System /
+user acceptance testing on the live site (63 cases, finished 2026-11-23,
+8 defects found and fixed):
+[docs/testing/uat-test-cases.md](docs/testing/uat-test-cases.md). Usability
 study (SUS questionnaire): [docs/testing/usability-evaluation.md](docs/testing/usability-evaluation.md).
 
 ## Deployment, CI and CD
 
 - **CI** (`.github/workflows/ci.yml`, runs by itself on every push):
   PHPUnit, Vite build, Docker image build + `/up` check. Never deploys.
-- **CD** (`.github/workflows/deploy.yml`, runs only when someone presses
-  **Actions → Deploy → Run workflow** on `main`) — a button, not
-  deploy-on-push, because the dev PC and the live site share one database:
+- **CD** (`.github/workflows/deploy.yml`) — the **Actions → Deploy → Run
+  workflow** button on `main`, plus an automatic deploy after green CI on
+  `main` while the repository variable `AUTO_DEPLOY` is `true` (switched
+  off on user-testing days, since the dev PC and the live site share one
+  database):
 
   ```
   push → CI green?
-  press Deploy → CI passed on this exact commit? (else stop)
+  press Deploy (or CI green + AUTO_DEPLOY=true) → CI passed on this exact commit? (else stop)
                → SSH to the VM with a deploy key that can ONLY run
                  /opt/bantu-desa/deploy.sh (server copy of docker/deploy.sh)
                    pull that commit → rebuild web + scheduler (rag untouched)
@@ -125,7 +130,7 @@ study (SUS questionnaire): [docs/testing/usability-evaluation.md](docs/testing/u
 | [docs/deployment.md](docs/deployment.md) | Deployment guide, live record, changes from the original plan, CI/CD |
 | [docs/testing/](docs/testing/) | Test results, UAT test cases, usability evaluation + Google Form generator |
 | [docs/diagrams/](docs/diagrams/README.md) | Architecture, use case diagram + descriptions, code reference |
-| [docs/demo/](docs/demo/) | Demo video script and tested demo data |
+| [docs/demo/](docs/demo/) | Demo video script and demo data (data out of date since 2026-11-22 — re-test before a new recording) |
 
 ## Project structure
 

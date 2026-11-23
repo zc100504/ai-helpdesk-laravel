@@ -48,14 +48,16 @@ def rag():
 
     d.box("trA", 40, 105, 200, 100,
           "<b>Admin</b>: Laporan Masuk →<br><i>Perbarui Referensi Sari</i><br>"
-          "Laravel → POST /sync-drive<br>(background job, polled)", SIDE, 10)
-    d.box("a1", 280, 105, 240, 100,
-          "<b>Drive sync</b><br>list the village folder (service account, read-only); "
-          "download new PDF / DOCX / MD files to data/drive_cache/", STEP, 10)
+          "Laravel → POST /sync-drive<br>(background job, polled<br>for the result)", SIDE, 10)
+    d.box("a1", 280, 105, 240, 125,
+          "<b>Drive sync = mirror</b><br>list the folder (service account, read-only; "
+          "_Arsip skipped) → data/drive_cache/<br>new → download · edited on Drive → "
+          "download again · gone → its chunks + cache deleted<br>empty / failed listing → "
+          "nothing removed", STEP, 10)
     d.box("a2", 570, 105, 260, 100,
           "<b>Extract text</b><br>PDF → pdfplumber<br>scanned PDF (under 100 characters) → "
-          "Tesseract OCR, text cached<br>Markdown → used as it is", STEP, 10)
-    d.box("drive", 280, 235, 240, 70,
+          "Tesseract OCR, text cached<br>Markdown → used as it is<br>DOCX: downloaded, not indexed yet (P2)", STEP, 10)
+    d.box("drive", 280, 255, 240, 70,
           "<b>Google Drive</b><br>village documents folder<br>+ Resolutions/YYYY-MM/", EXT, 10)
     d.box("trB", 40, 340, 200, 100,
           "<b>PIC</b> marks a report<br><i>Selesai</i> (resolved)<br>"
@@ -64,13 +66,14 @@ def rag():
           f"<b>Resolution document</b> {G}<br>anonymised Markdown: problem, steps taken, "
           "unit, time to resolve, tips for villagers", STEP, 10)
     d.box("b2", 570, 340, 260, 100,
-          "<b>Save the document</b><br>to Drive Resolutions/YYYY-MM/ when the OAuth token "
-          "exists, else data/resolutions/ (live VM); old chunks of the same ticket deleted",
-          STEP, 10)
+          "<b>Save the document</b><br>upload to Drive Resolutions/YYYY-MM/ (OAuth "
+          "token); data/resolutions/ only if the upload fails; old chunks of the same "
+          "ticket deleted", STEP, 10)
     d.text("note1", 900, 105, 820, 90,
-           "Both entries end in the same pipeline. Each file is indexed once (a file name already "
-           "in the table is skipped). After a sync or a new resolution the BM25 index is dropped "
-           "and rebuilt on the next question. The embedding model must never change: stored "
+           "Both entries end in the same pipeline. An unchanged file is skipped, an edited one "
+           "re-indexed. A resolution in Drive is then a Drive document like the others: deleting "
+           "it there removes it at the next sync. After a sync or a new resolution the BM25 index "
+           "is rebuilt on the next question. The embedding model must never change: stored "
            "vectors only match questions embedded with the same model.", 10, "left")
     d.box("c1", 900, 215, 250, 110,
           "<b>Chunk</b><br>size by document length: 100 / 200 / 300 / 500 words; split at "
@@ -79,22 +82,23 @@ def rag():
           f"<b>Embed + store</b> {G}<br>gemini-embedding-2-preview, one 3072-dimension "
           "vector per chunk", STEP, 10)
     d.box("c3", 1470, 215, 250, 110,
-          f"<b>English summary</b> {G}<br>up to 400 words for each newly indexed "
-          "document, chunked + embedded as extra chunks for English questions "
-          "(3 of 21 sources have one, 2026-11-11)", STEP, 10)
+          "<b>Sync result → Laravel</b><br>GET /sync-drive/status, shown in one box on "
+          "Laporan Masuk: “Referensi Sari sudah sama dengan Google Drive (18 dokumen). "
+          "Perubahan: …”", SIDE, 10)
 
     d.edge("e_trA", "trA", "a1", [(240, 155), (280, 155)], EDGE)
     d.edge("e_a1a2", "a1", "a2", [(520, 155), (570, 155)], EDGE)
-    d.edge("e_a1dr", "a1", "drive", [(400, 205), (400, 235)], EDGE)
-    lbl("l_a1dr", 408, 208, 150, 24, "list + download")
+    d.edge("e_a1dr", "a1", "drive", [(400, 230), (400, 255)], EDGE)
+    lbl("l_a1dr", 408, 232, 150, 20, "list + download")
     d.edge("e_trB", "trB", "b1", [(240, 390), (280, 390)], EDGE)
     d.edge("e_b1b2", "b1", "b2", [(520, 390), (570, 390)], EDGE)
-    d.edge("e_b2dr", "b2", "drive", [(610, 340), (610, 270), (520, 270)], EDGE)
-    lbl("l_b2dr", 618, 300, 170, 30, "upload (only with the<br>OAuth token)")
+    d.edge("e_b2dr", "b2", "drive", [(610, 340), (610, 290), (520, 290)], EDGE)
+    lbl("l_b2dr", 618, 296, 170, 30, "upload")
     d.edge("e_a2c1", "a2", "c1", [(830, 155), (865, 155), (865, 255), (900, 255)], EDGE)
     d.edge("e_b2c1", "b2", "c1", [(830, 390), (865, 390), (865, 285), (900, 285)], EDGE)
     d.edge("e_c1c2", "c1", "c2", [(1150, 270), (1190, 270)], EDGE)
     d.edge("e_c2c3", "c2", "c3", [(1430, 270), (1470, 270)], EDGE)
+    lbl("l_c2c3", 1434, 244, 36, 20, "done")
 
     # ------------------------------------------------------- ② Knowledge store
     d.group("lane2", 20, 495, 1720, 150, "<b>&#9313; Knowledge store</b>", LANE)
@@ -108,12 +112,10 @@ def rag():
     d.box("kb", 900, 525, 820, 105,
           "<b>knowledge_base</b> table (pgvector)<br>id · document (chunk text) · embedding "
           "vector(3072) · file_name · source_file · chunk_index · total_chunks<br>"
-          "village PDFs, their English summaries and resolution documents (272 chunks on "
-          "2026-11-11)", DB, 10)
+          "exactly the documents in the Drive folder: village PDFs / MD and resolution "
+          "documents (18 documents, 251 chunks on 2026-11-22)", DB, 10)
     d.edge("e_c2kb", "c2", "kb", [(1310, 325), (1310, 525)], EDGE)
     lbl("l_c2kb", 1318, 400, 110, 20, "insert chunks")
-    d.edge("e_c3kb", "c3", "kb", [(1595, 325), (1595, 525)], EDGE)
-    lbl("l_c3kb", 1603, 400, 120, 20, "insert English chunks")
     d.edge("e_kbbm", "kb", "bm25", [(900, 578), (810, 578)], EDGE)
     lbl("l_kbbm", 815, 546, 82, 28, "read all<br>chunks")
 
@@ -127,13 +129,13 @@ def rag():
           "· short reply (“ya”) + previous question<br>· last 6 messages as history<br>"
           "→ POST /query", SIDE, 10)
     d.box("q1", 280, 705, 240, 150,
-          f"<b>1. Rewrite follow-ups</b> {G}<br>turns “bagaimana dengan itu?” into a full "
-          "question using the history; skipped on the first message and for long "
-          "self-contained ones; a cut-off rewrite is rejected", STEP, 10)
+          f"<b>1. Search query</b> {G}<br>follow-up (“bagaimana dengan itu?”) → full "
+          "question from the history (not on the first message)<br>English → translated "
+          "to an Indonesian search query; the answer still uses the original", STEP, 10)
     d.box("q2", 570, 705, 380, 150,
           f"<b>2. Hybrid retrieval</b> {G}<br>vector search: embed the question → 10 nearest "
-          "chunks (cosine)<br>BM25 keyword search → top 10 (weight 1.0 Indonesian, 0.3 "
-          "English)<br>Reciprocal Rank Fusion (k = 60) → <b>top 3 chunks</b> as context<br>"
+          "chunks (cosine)<br>BM25 keyword search → top 10 (weight 1.0; 0.3 only if an "
+          "English query had to be searched)<br>Reciprocal Rank Fusion (k = 60) → <b>top 3 chunks</b> as context<br>"
           "confidence = similarity of the best vector match", STEP, 10)
     d.box("q3", 990, 735, 190, 90, "confidence<br>≥ 0.65 ?", DIAMOND, 11)
     d.box("q3b", 1010, 880, 150, 80, "attempt<br>≤ 3 ?", DIAMOND, 11)
@@ -158,8 +160,8 @@ def rag():
           "“Maaf, Sari sedang sibuk …” with confidence null, so the streak towards a report "
           "doesn't change.", NOTE, 10)
     d.box("legend", 280, 990, 670, 140,
-          f"<b>Reading the diagram</b><br>{G} = Google Gemini API call: rewrites, answers, "
-          "clarifications and summaries use GEMINI_MODEL (rag .env, default "
+          f"<b>Reading the diagram</b><br>{G} = Google Gemini API call: rewrites, translations, "
+          "answers, clarifications and summaries use GEMINI_MODEL (rag .env, default "
           "gemini-3.5-flash-lite); vectors use gemini-embedding-2-preview<br>"
           "Blue = steps inside the rag container · white = Laravel side · grey = outside "
           "services · dashed = in memory<br>The 0.65 threshold and the 4-turn rule are the "
