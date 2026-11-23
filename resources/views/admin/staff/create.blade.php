@@ -28,27 +28,7 @@
         @error('phone') <p class="bd-error">{{ $message }}</p> @enderror
     </div>
 
-    <div class="grid gap-5 sm:grid-cols-2">
-        <div>
-            <label class="bd-label" for="department">Bagian</label>
-            <select name="department" id="department" required class="bd-input @error('department') is-invalid @enderror">
-                <option value="">Pilih bagian...</option>
-                @foreach ($departments as $dept)
-                    <option value="{{ $dept }}" @selected(old('department') === $dept)>{{ $dept }}</option>
-                @endforeach
-            </select>
-            @error('department') <p class="bd-error">{{ $message }}</p> @enderror
-        </div>
-        <div>
-            <label class="bd-label" for="role">Peran</label>
-            <select name="role" id="role" required class="bd-input @error('role') is-invalid @enderror">
-                <option value="pic" @selected(old('role') === 'pic')>Staf PIC</option>
-                <option value="kepala_desa" @selected(old('role') === 'kepala_desa')>Kepala Desa</option>
-            </select>
-            @error('role') <p class="bd-error">{{ $message }}</p> @enderror
-        </div>
-    </div>
-    <p class="bd-hint -mt-2">Kepala Desa menerima semua laporan Darurat. Staf PIC melihat laporan untuk bagiannya.</p>
+    @include('admin.staff.partials.role-department')
     @include('admin.staff.partials.kepala-handover')
 
     <div class="grid gap-5 border-t border-line-soft pt-5 sm:grid-cols-2">

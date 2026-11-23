@@ -282,9 +282,15 @@ class StaffController extends Controller
      * agree: Kepala Desa ⇔ the "Kepala Desa" department (PIC dashboards
      * route by role for Kepala Desa and by department for everyone else,
      * so a mismatch leaves the account seeing the wrong tickets).
+     * A Kepala Desa's department is filled in here (the form doesn't ask
+     * for it — UAT OBS-8); a PIC can't pick the Kepala Desa department.
      */
     private function validateStaff(Request $request, array $rules, ?\Closure $extra = null): array
     {
+        if ($request->input('role') === 'kepala_desa') {
+            $request->merge(['department' => self::KEPALA_DEPARTMENT]);
+        }
+
         $validator = validator($request->all(), [
             'name'       => 'required|string|max:255',
             'department' => ['required', Rule::in(self::DEPARTMENTS)],

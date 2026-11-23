@@ -258,6 +258,28 @@ after the knowledge-base clean-up.
 | G10 | **Fail → DEF-6** (+ one explained) | (a) PIC staff got "Tiket Baru" as soon as a villager submitted, before the admin approved → DEF-6. (b) "Another department also got the assigned notification": checked in the live `app_notifications` for #20–#31 — every `ticket.assigned` went only to the assigned department. The extra recipient was **#8 `sekretaris@…`**, which *was* Sekretaris Desa when it got the *tinggi* escalations (#20, #29, #30) and was changed to Kepala Desa during G06 on 2026-11-14 09:18 UTC — correct at the time; it is what created OBS-3 |
 | G05 | **Still unclear** | No answer yet — what failed: creating "UAT PIC", or signing in with it? |
 
+## Re-test — run 3 (2026-11-23)
+
+By the student on the live site (Laravel `f3edea6`).
+
+| ID | Result | Notes |
+|---|---|---|
+| G05 | **Pass** | "Akun UAT PIC berhasil dibuat." (Staf PIC, Kasi Kesejahteraan); signed in at `/admin/login` in a private window → *Laporan Saya* + *Tiket Diselesaikan* only, both empty (no approved Kasi Kesejahteraan reports — correct since DEF-7); another department's report → 403; the same email on the villager `/login` → "Ini akun staf. Silakan masuk melalui portal admin." Observation **OBS-8** |
+
+- **OBS-8** *Kelola Staf* form: "Kepala Desa" appears both as a role
+  (*Peran*) and as a department (*Bagian*), and choosing role Kepala Desa
+  still needs the department Kepala Desa picked by hand. The rule itself is
+  intended (role Kepala Desa ⇔ department "Kepala Desa": the PIC pages
+  route Kepala Desa by role and everyone else by department), but the form
+  makes the admin enter the same thing twice. **Decision (student,
+  2026-11-23): fix. Done** (Laravel run 13, not deployed yet): *Peran* comes
+  first; Kepala Desa shows the department as "Kepala Desa (otomatis)" and
+  the server fills it in; Staf PIC isn't offered the Kepala Desa
+  department. **Effect on G06:** the first half ("role Kepala Desa while
+  keeping Kasi Kesejahteraan") can no longer be entered — after this
+  deploy, choosing Kepala Desa for "UAT PIC" must instead be refused by the
+  one-Kepala-Desa rule (OBS-3) unless *Gantikan* is ticked. Don't tick it.
+
 **Decisions on the observations (student, 2026-11-22)**
 
 | OBS | Decision | Done |
@@ -300,9 +322,9 @@ after the knowledge-base clean-up.
 | DEF-3 | D05 | CSV export shows raw English values (`approved`, `in_progress`, …) on an Indonesian staff page | Minor | **Fixed** (run 9): Indonesian headers + values as on screen, times in WITA. Deployed 2026-11-14 (6f9e0f5) | re-test D05 |
 | DEF-4 | A02, H06 | Laravel's built-in validation messages are English on Indonesian pages ("The phone has already been taken.", "The message field format is invalid.") | Minor | **Fixed** (run 9): `lang/id/validation.php` (+ English additions); chat: "Pesan berisi kode yang tidak diizinkan…". Checked in the browser on the dev PC. Deployed 2026-11-14 (6f9e0f5) | re-test A02, H06 |
 | DEF-5 | C02 (found while fixing DEF-2) | The confirmation page after sending a report was in **Malay** ("Aduan anda telah direkodkan… kakitangan… emel") and didn't follow the EN/ID switch | Minor | **Fixed** (run 9): Indonesian + English via `<x-t>`. Deployed 2026-11-14 (6f9e0f5) | re-test C02 |
-| DEF-6 | G10 (run 2) | PIC staff of the AI-*predicted* department got "Tiket Baru" when a villager submitted — before the admin approved, and also when the admin then moved it to another department | Minor | **Fixed** (Laravel run 10, 2026-11-22): `NotificationService::onTicketCreated` → admins only; the PIC hears about it at approve/override (`ticket.assigned`); SLA warnings skip the PIC while the ticket is still unapproved. `NotificationServiceTest`. Not deployed yet | re-test G10 |
-| DEF-7 | E02 (run 2) | A PIC's *Laporan Saya* listed (and could open) reports the admin hadn't approved yet | Minor | **Fixed** (run 10): `PicTicketController` lists/opens only tickets past "open"; the "Belum ditangani" filter became "Ditangguhkan". `PicWorkflowTest` (+1). Not deployed yet | re-test E01, E02 |
-| DEF-8 | G09 (run 2) | "Perbarui Referensi Sari" never showed its result; and (rag P5) a document deleted from Drive stayed in Sari's knowledge, an edited one was never re-read | Minor | **Fixed**: rag run 11 — `drive_service.sync_drive_documents` mirrors Drive (new → downloaded, edited → re-indexed, removed / moved to `_Arsip` → chunks + cache deleted; an empty or failed Drive listing removes nothing), `tests/test_drive_sync.py` (6); Laravel run 10 — the page polls `admin.sync.drive.status` and shows "Referensi Sari sudah sama dengan Google Drive (21 dokumen). Perubahan: …", `KnowledgeSyncTest` (5). Not deployed yet | re-test G09 + remove a test file from Drive |
+| DEF-6 | G10 (run 2) | PIC staff of the AI-*predicted* department got "Tiket Baru" when a villager submitted — before the admin approved, and also when the admin then moved it to another department | Minor | **Fixed** (Laravel run 10, 2026-11-22): `NotificationService::onTicketCreated` → admins only; the PIC hears about it at approve/override (`ticket.assigned`); SLA warnings skip the PIC while the ticket is still unapproved. `NotificationServiceTest`. Deployed 2026-11-22 (Laravel 6a75ef8, sync message refined in f3edea6; rag 8c0d2c8 → de5b25d) | re-test G10 |
+| DEF-7 | E02 (run 2) | A PIC's *Laporan Saya* listed (and could open) reports the admin hadn't approved yet | Minor | **Fixed** (run 10): `PicTicketController` lists/opens only tickets past "open"; the "Belum ditangani" filter became "Ditangguhkan". `PicWorkflowTest` (+1). Deployed 2026-11-22 (Laravel 6a75ef8, sync message refined in f3edea6; rag 8c0d2c8 → de5b25d) | re-test E01, E02 |
+| DEF-8 | G09 (run 2) | "Perbarui Referensi Sari" never showed its result; and (rag P5) a document deleted from Drive stayed in Sari's knowledge, an edited one was never re-read | Minor | **Fixed**: rag run 11 — `drive_service.sync_drive_documents` mirrors Drive (new → downloaded, edited → re-indexed, removed / moved to `_Arsip` → chunks + cache deleted; an empty or failed Drive listing removes nothing), `tests/test_drive_sync.py` (6); Laravel run 10 — the page polls `admin.sync.drive.status` and shows "Referensi Sari sudah sama dengan Google Drive (21 dokumen). Perubahan: …", `KnowledgeSyncTest` (5). Deployed 2026-11-22 (Laravel 6a75ef8, sync message refined in f3edea6; rag 8c0d2c8 → de5b25d) | re-test G09 + remove a test file from Drive |
 
 ## 5. Traceability (use case → test)
 

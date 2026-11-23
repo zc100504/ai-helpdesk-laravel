@@ -84,14 +84,33 @@ class AccountManagementTest extends TestCase
             ->assertSessionHasErrors('email');
     }
 
-    public function test_kepala_desa_role_and_department_must_match(): void
+    // UAT OBS-8 (2026-11-23): the Kepala Desa role sets its own department;
+    // a PIC still can't be put in the Kepala Desa department
+    public function test_kepala_desa_role_sets_the_department_and_pic_cannot_take_it(): void
     {
         $admin = $this->admin();
 
-        $this->actingAs($admin)->post(route('admin.staff.store'), $this->staffForm(['role' => 'kepala_desa']))
-            ->assertSessionHasErrors('department');
         $this->actingAs($admin)->post(route('admin.staff.store'), $this->staffForm(['department' => 'Kepala Desa']))
             ->assertSessionHasErrors('department');
+
+        // Department sent wrong (or not at all — the form disables it) → Kepala Desa
+        $this->actingAs($admin)->post(route('admin.staff.store'), $this->staffForm(['role' => 'kepala_desa']))
+            ->assertSessionHasNoErrors();
+        $this->assertSame('Kepala Desa', User::where('email', 'ketut@desapunggul.id')->value('department'));
+
+        $form = $this->staffForm(['role' => 'kepala_desa', 'email' => 'made@desapunggul.id', 'phone' => '081299887700', 'replace_kepala' => '1']);
+        unset($form['department']);
+        $this->actingAs($admin)->post(route('admin.staff.store'), $form)->assertSessionHasNoErrors();
+        $this->assertSame('Kepala Desa', User::where('email', 'made@desapunggul.id')->value('department'));
+    }
+
+    public function test_the_staff_form_asks_for_the_role_first_and_offers_no_kepala_department_to_a_pic(): void
+    {
+        $html = $this->actingAs($this->admin())->get(route('admin.staff.create'))->assertOk()->getContent();
+
+        $this->assertLessThan(strpos($html, 'id="department"'), strpos($html, 'id="role"'));
+        $this->assertStringNotContainsString('<option value="Kepala Desa"', $html);
+        $this->assertStringContainsString('<option value="Kasi Kesejahteraan"', $html);
     }
 
     public function test_the_last_active_kepala_desa_cannot_be_deactivated_or_demoted(): void

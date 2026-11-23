@@ -51,26 +51,7 @@
             @error('phone') <p class="bd-error">{{ $message }}</p> @enderror
         </div>
 
-        <div class="grid gap-5 sm:grid-cols-2">
-            <div>
-                <label class="bd-label" for="department">Bagian</label>
-                <select name="department" id="department" data-original="{{ $user->department }}" required class="bd-input @error('department') is-invalid @enderror">
-                    @foreach ($departments as $dept)
-                        <option value="{{ $dept }}" @selected(old('department', $user->department) === $dept)>{{ $dept }}</option>
-                    @endforeach
-                </select>
-                @error('department') <p class="bd-error">{{ $message }}</p> @enderror
-            </div>
-            <div>
-                <label class="bd-label" for="role">Peran</label>
-                <select name="role" id="role" required class="bd-input @error('role') is-invalid @enderror">
-                    <option value="pic" @selected(old('role', $user->role) === 'pic')>Staf PIC</option>
-                    <option value="kepala_desa" @selected(old('role', $user->role) === 'kepala_desa')>Kepala Desa</option>
-                </select>
-                @error('role') <p class="bd-error">{{ $message }}</p> @enderror
-            </div>
-        </div>
-        <p class="bd-hint -mt-2">Kepala Desa menerima semua laporan Darurat dan harus berada di bagian Kepala Desa. Staf PIC melihat laporan untuk bagiannya.</p>
+        @include('admin.staff.partials.role-department')
         @include('admin.staff.partials.kepala-handover')
 
         <div class="border-t border-line-soft pt-5">
@@ -119,20 +100,15 @@
 @push('scripts')
 <script>
 (function () {
-    // Department-change warning
+    // Department-change warning. A Kepala Desa's department is fixed
+    // (partials/role-department), so the role decides it then; the partial
+    // fires 'change' on the select whenever the role changes
     const dept    = document.getElementById('department');
+    const role    = document.getElementById('role');
     const warning = document.getElementById('dept-warning');
     dept.addEventListener('change', () => {
-        warning.hidden = dept.value === dept.dataset.original;
-    });
-
-    // Kepala Desa role ⇔ Kepala Desa department (also enforced server-side)
-    const role = document.getElementById('role');
-    role.addEventListener('change', () => {
-        if (role.value === 'kepala_desa') {
-            dept.value = 'Kepala Desa';
-            dept.dispatchEvent(new Event('change'));
-        }
+        const effective = role.value === 'kepala_desa' ? 'Kepala Desa' : dept.value;
+        warning.hidden = effective === dept.dataset.original || (effective === '' && role.value !== 'kepala_desa');
     });
 
     // Confirm field only when a new password is being set

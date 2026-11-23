@@ -3,9 +3,9 @@
  Laravel frontend: unit + feature tests (PHPUnit)
 ===============================================================================
 
-Latest run      : 2026-11-22 (run 11, privacy page; run 10 = UAT run 2
-                  DEF-6–DEF-8, OBS-2, OBS-3 — NOT committed / deployed yet)
-Result          : PASSED — 351 tests, 1239 assertions, 0 failures, 0 errors, 0 skipped
+Latest run      : 2026-11-23 (run 13, UAT OBS-8 Kelola Staf role/department;
+                  NOT committed / deployed yet)
+Result          : PASSED — 352 tests, 1248 assertions, 0 failures, 0 errors, 0 skipped
 Note            : the class table (section 1) and the full list (section 5)
                   are from run 2; run 3 only adds Security\TrustedProxyTest (4)
 
@@ -145,6 +145,17 @@ Run history
                                          ONE box at the top that turns into
                                          the result; no separate flash.
                                          KnowledgeSyncTest checks both
+ 13   2026-11-23    352    1248       0  UAT OBS-8 (run 3, G05): Kelola Staf
+                                         asks Peran first; role Kepala Desa
+                                         fills in its department by itself
+                                         (StaffController::validateStaff,
+                                         partial admin/staff/partials/role-
+                                         department), Staf PIC is no longer
+                                         offered the Kepala Desa department.
+                                         AccountManagementTest: the old
+                                         mismatch test rewritten + 1 form
+                                         test. Browser check skipped (staff
+                                         sign-in writes to the live database)
 
 Environment
 -----------
@@ -595,7 +606,7 @@ Raw outputs
       TicketController::alreadyReported() inside the running web
       container; checkouts = GitHub main. Live re-test of the defects
       = UAT A02, C02, C04, D05, H06 (student)
- D30  Automatic deploy switch (AUTO_DEPLOY, added 2026-11-22 to   PASS*
+ D30  Automatic deploy switch (AUTO_DEPLOY, added 2026-11-22 to   PASS
       deploy.yml in both repos: workflow_run on green CI after a push
       to main, only while the repo variable AUTO_DEPLOY = true; button
       kept). Checked on the PC: both files parse, trigger + condition +
@@ -616,7 +627,10 @@ Raw outputs
       (c) Laravel button run → 6f9e0f5 → 69e5f97 live 08:04:40 UTC in
           2 min 33 s, all checks OK — PASS
       Both runs reached the VM at 34.22.85.81 → new VM_HOST proven.
-      *Still open: one automatic Laravel deploy (next push)
+      *Closed the same day: Laravel 6a75ef8 (09:28 UTC) and f3edea6
+      (09:56) deployed automatically after green CI; rag de5b25d (10:28)
+      too. One rag run was refused (local changes — tracked drive_cache,
+      see deployment.md) = the safety check working → D30 PASS
 
  Observation (open — check in user acceptance testing)
  DO1  /predict on "Jalan di banjar rusak berlubang besar dan berbahaya bagi
