@@ -1,9 +1,17 @@
 # Demo data — what to type during the video
 
-> Used for the recording on 2026-11-12. The drain story (section on the
-> report suggestion) only works while no drain resolution is in Sari's
-> knowledge base — after the recording `resolution_TICKET-021.md` is there,
-> so remove it before re-using the story (CLAUDE.md, DO9 steps).
+> **OUT OF DATE since 2026-11-22 — re-test before any new recording.**
+> The knowledge base is now exactly the Drive folder (18 documents, no
+> English summaries, no old resolution documents), and English questions
+> are translated to Indonesian before the search. Known changes: E1
+> (domicile, English) and Indonesian questions 3 and 4 were answered from
+> resolution documents that are gone (E1 scored 0.58–0.62 on 2026-11-22 =
+> clarifying question). The drain story was re-checked on 2026-11-22
+> (UAT B04): clarify ×3, report suggestion at message 4 — as long as no
+> drain resolution is added again (a resolved drain report now also lands
+> in Drive → delete it there and press "Perbarui Referensi Sari").
+>
+> Used for the recording on 2026-11-12.
 
 Every chat line below was **tested on the live service on 2026-11-10, and
 again with the DO3/DO4 fixes (real Gemini + knowledge base) on 2026-11-11**
