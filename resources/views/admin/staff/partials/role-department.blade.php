@@ -37,7 +37,10 @@
                 @endforeach
             </select>
         </div>
-        <p id="dept-kepala" class="bd-input bg-sage text-muted" @unless ($isKepala) hidden @endunless>
+        {{-- flex + items-center: a <p> doesn't centre its text in the h-10 box
+             like a select does (UAT run 3, B1). [hidden] still wins: Tailwind
+             v4's preflight makes it display:none !important --}}
+        <p id="dept-kepala" class="bd-input flex items-center gap-1 bg-sage text-muted" @unless ($isKepala) hidden @endunless>
             Kepala Desa <span class="text-faint">(otomatis)</span>
         </p>
         @error('department') <p class="bd-error">{{ $message }}</p> @enderror
