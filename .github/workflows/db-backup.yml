@@ -92,15 +92,32 @@ jobs:
       - name: Sign in to GCP (no key file)
         uses: google-github-actions/auth@v2
         with:
+        id: gcp
+        with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ${{ env.BACKUP_SA }}
-
-      - uses: google-github-actions/setup-gcloud@v2
+          token_format: access_token
+          access_token_lifetime: 600s
 
       - name: Upload to GCS
+        # Straight to the Cloud Storage upload API, NOT `gcloud storage cp`:
+        # gcloud first checks whether the object exists (storage.objects.get),
+        # and the backup account may only CREATE objects — no list, no read.
+        # That is why the first run (2026-11-26) failed. ifGenerationMatch=0 =
+        # create only: an existing backup can never be overwritten (412).
+        # Tested 2026-11-26 as the backup account: upload 200, same name 412,
+        # list 403, read 403.
+        env:
+          TOKEN: ${{ steps.gcp.outputs.access_token }}
         run: |
-          gcloud storage cp "out/$NAME.dump.gpg" "out/$NAME.sha256" "gs://$BUCKET/daily/"
-          echo "Stored gs://$BUCKET/daily/$NAME.dump.gpg"
+          for f in "$NAME.dump.gpg" "$NAME.sha256"; do
+            curl --fail-with-body -sS -X POST \
+              -H "Authorization: Bearer $TOKEN" \
+              -H "Content-Type: application/octet-stream" \
+              --data-binary @"out/$f" \
+              "https://storage.googleapis.com/upload/storage/v1/b/$BUCKET/o?uploadType=media&ifGenerationMatch=0&name=daily%2F$f" > /dev/null
+            echo "Stored gs://$BUCKET/daily/$f"
+          done
 
       - name: Keep a copy outside GCP (artifact, 7 days)
         # also when the GCS upload failed — but never before encryption worked

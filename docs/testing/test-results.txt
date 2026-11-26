@@ -654,6 +654,19 @@ Raw outputs
       in gs://bantu-desa-db-backups/daily/ and as the run's artifact.
       Next day: a snapshot bantu-desa-…  appears under Compute Engine →
       Snapshots
+      RESULTS 2026-11-26: snapshot part PASS — first scheduled snapshot
+      bantu-desa-asia-northeast3-a-20261125184026-… READY (18:40 UTC,
+      30 GB disk, ~17 GB stored). Backup part FAILED on the first manual
+      run (student, 2026-11-26): bucket stayed empty. Cause found by
+      acting as the backup account (temporary token-creator role for
+      Claude, removed afterwards): `gcloud storage cp` always reads the
+      destination first (storage.objects.get), which the create-only
+      account may not do — 403, both into the folder and to a full
+      object name. Fix: upload with the Cloud Storage JSON API
+      (curl, uploadType=media, ifGenerationMatch=0) using the
+      access token from google-github-actions/auth. Tested as the backup
+      account: upload 200, same name again 412 (no overwrite), list 403,
+      read 403 — least privilege kept. Re-run after the fix is pushed
 
  Observation (open — check in user acceptance testing)
  DO1  /predict on "Jalan di banjar rusak berlubang besar dan berbahaya bagi
