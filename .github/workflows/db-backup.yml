@@ -1,0 +1,115 @@
+# Daily backup of the Supabase database (the app's "public" schema).
+# Runs every night at 02:00 WITA (18:00 UTC), or by hand: Actions → DB backup →
+# Run workflow. Read-only for the live site: pg_dump only reads.
+#
+# The dump holds villagers' personal data, so it is encrypted (gpg, AES-256)
+# BEFORE it leaves the runner, and stored in two places (3-2-1 rule):
+#   1. GCS bucket gs://bantu-desa-db-backups (GCP project bantu-desa-helpdesksystem,
+#      private, auto-deleted after 30 days)
+#   2. this run's artifact, kept 7 days — the copy OUTSIDE GCP, so a GCP billing
+#      problem (it happened, DO11) never takes the backups with it
+# Restore steps: docs/deployment.md, "Backups and recovery".
+#
+# GitHub signs in to GCP with Workload Identity Federation (no key file):
+# pool "github", provider "github-oidc" (only this repository), service
+# account db-backup@…, which may only create objects in that bucket.
+#
+# Repository secrets (Settings → Secrets and variables → Actions):
+#   SUPABASE_DB_URL     postgresql://postgres.<ref>:<password>@aws-0-ap-northeast-2.pooler.supabase.com:5432/postgres?sslmode=require
+#                       (SESSION pooler, port 5432: the direct host is IPv6-only,
+#                       which GitHub runners lack; port 6543 breaks pg_dump)
+#   BACKUP_PASSPHRASE   long random passphrase — also keep it in your password
+#                       manager: without it no backup can be restored
+#
+# Note: GitHub turns scheduled workflows off after 60 days without activity in
+# the repository — check the Actions tab now and then.
+name: DB backup
+
+on:
+  schedule:
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write              # for the keyless sign-in to GCP
+
+env:
+  PG_IMAGE: postgres:17        # match Supabase's major version (17.6 on 2026-11-25)
+  BUCKET: bantu-desa-db-backups
+  WIF_PROVIDER: projects/983192839285/locations/global/workloadIdentityPools/github/providers/github-oidc
+  BACKUP_SA: db-backup@bantu-desa-helpdesksystem.iam.gserviceaccount.com
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check the secrets are set
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          [ -n "$DB_URL" ] || { echo "::error::Secret SUPABASE_DB_URL is missing"; exit 1; }
+          [ ${#PASSPHRASE} -ge 20 ] || { echo "::error::Secret BACKUP_PASSPHRASE is missing or shorter than 20 characters"; exit 1; }
+
+      - name: Dump the public schema
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          NAME="bantu-desa-$(date -u +%Y-%m-%d-%H%M)"
+          echo "NAME=$NAME" >> "$GITHUB_ENV"
+          mkdir -p out
+          # Custom format (-Fc): compressed, restorable table by table.
+          # --extension=vector: the knowledge_base embeddings need pgvector.
+          # No owners/grants: Supabase's own roles don't exist anywhere else.
+          docker run --rm -e DB_URL -v "$PWD/out:/out" "$PG_IMAGE" \
+            sh -c 'pg_dump "$DB_URL" --schema=public --extension=vector --no-owner --no-privileges -Fc -f /out/db.dump'
+          # Sanity checks: big enough, readable, has the main tables
+          SIZE=$(stat -c %s out/db.dump)
+          echo "Dump size: $SIZE bytes"
+          [ "$SIZE" -gt 50000 ] || { echo "::error::Dump is suspiciously small"; exit 1; }
+          docker run --rm -v "$PWD/out:/out" "$PG_IMAGE" pg_restore --list /out/db.dump > out/contents.txt
+          for t in users tickets conversations messages ml_predictions audit_logs; do
+            grep -q "TABLE DATA public $t " out/contents.txt || { echo "::error::Table $t missing from the dump"; exit 1; }
+          done
+          echo "Tables with data: $(grep -c 'TABLE DATA' out/contents.txt)"
+
+      - name: Encrypt
+        id: encrypt
+        env:
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          printf '%s' "$PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 -o "out/$NAME.dump.gpg" out/db.dump
+          rm out/db.dump out/contents.txt          # only the encrypted file leaves the runner
+          sha256sum "out/$NAME.dump.gpg" | tee "out/$NAME.sha256"
+
+      - name: Sign in to GCP (no key file)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.BACKUP_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Upload to GCS
+        run: |
+          gcloud storage cp "out/$NAME.dump.gpg" "out/$NAME.sha256" "gs://$BUCKET/daily/"
+          echo "Stored gs://$BUCKET/daily/$NAME.dump.gpg"
+
+      - name: Keep a copy outside GCP (artifact, 7 days)
+        # also when the GCS upload failed — but never before encryption worked
+        if: always() && steps.encrypt.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: |
+            out/*.dump.gpg
+            out/*.sha256
+          retention-days: 7
+          if-no-files-found: ignore

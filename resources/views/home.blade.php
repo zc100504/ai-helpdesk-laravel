@@ -143,11 +143,6 @@
 <header class="relative overflow-hidden bg-[linear-gradient(to_bottom,transparent_70%,#fff_100%),linear-gradient(115deg,#F7F5F0_0%,#F3F4EE_45%,#E8F0EA_100%)] pt-10 pb-10 sm:pt-14 sm:pb-14">
     <div class="mx-auto max-w-[1160px] px-4 sm:px-6">
         <div class="relative z-10 mx-auto max-w-[760px] text-center">
-            <div class="mb-5 inline-flex items-center gap-2.5 rounded-full border border-[#1A4731]/10 bg-white/75 px-4 py-[7px] text-[13px] font-semibold text-[#2A6B4B]">
-                <i class="size-1.5 rounded-full bg-[#2A6B4B] opacity-70"></i>
-                <x-t en="Desa Punggul Smart Complaint System" id="Sistem Pengaduan Pintar Desa Punggul" />
-                <i class="size-1.5 rounded-full bg-[#2A6B4B] opacity-70"></i>
-            </div>
             <h1 class="isolate mb-[22px] text-[clamp(36px,5.4vw,60px)] leading-[1.06] font-extrabold tracking-[-0.035em] text-[#0F1A12]">
                 <x-t class="block" en="Village problem?" id="Masalah desa?" />
                 <span class="block"><span class="relative text-[#1A4731] after:absolute after:-inset-x-0.5 after:bottom-[0.06em] after:-z-10 after:h-[0.2em] after:rounded after:bg-[#2A6B4B]/15 after:content-['']">Sari</span> <x-t en="is here to help." id="siap membantu." /></span>

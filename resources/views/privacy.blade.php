@@ -66,6 +66,8 @@
             [
                 ['Reports and chats are kept as part of the village\'s service records. Accounts are deactivated rather than deleted, so a report\'s history stays complete. Ask the village office if you want your account or data removed.',
                  'Laporan dan chat disimpan sebagai bagian dari catatan layanan desa. Akun dinonaktifkan, bukan dihapus, agar riwayat laporan tetap lengkap. Hubungi kantor desa jika Anda ingin akun atau data Anda dihapus.'],
+                ['To protect against data loss, the database is copied every night. Each copy is encrypted before it is stored, so it cannot be read without the village\'s key, and is kept in a private Google Cloud storage area in Seoul for 30 days and on GitHub for 7 days, then deleted automatically. Data you ask us to delete therefore disappears from the backups within 30 days.',
+                 'Untuk mencegah kehilangan data, basis data disalin setiap malam. Setiap salinan dienkripsi sebelum disimpan, sehingga tidak bisa dibaca tanpa kunci milik desa, lalu disimpan di penyimpanan Google Cloud pribadi di Seoul selama 30 hari dan di GitHub selama 7 hari, kemudian dihapus otomatis. Data yang Anda minta untuk dihapus akan hilang dari salinan cadangan dalam 30 hari.'],
             ],
         ],
         [
@@ -83,8 +85,8 @@
     <header>
         <x-t tag="h1" class="text-[26px] font-extrabold tracking-[-0.02em] text-[#0F1A12] dark:text-[#E6ECE8]" en="Privacy Policy" id="Kebijakan Privasi" />
         <x-t tag="p" class="mt-2 text-sm text-[#4A5E50] dark:text-[#9AAEA1]"
-             en="How Bantu Desa uses the information you give us. Last updated 22 November 2026."
-             id="Cara Bantu Desa menggunakan informasi yang Anda berikan. Terakhir diperbarui 22 November 2026." />
+             en="How Bantu Desa uses the information you give us. Last updated 25 November 2026."
+             id="Cara Bantu Desa menggunakan informasi yang Anda berikan. Terakhir diperbarui 25 November 2026." />
     </header>
 
     @foreach ($sections as [$titleEn, $titleId, $paragraphs])

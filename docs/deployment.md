@@ -20,12 +20,13 @@ Kept here so the report can explain them.
 | 2026-11-10 | **Free DigitalPlat domain `bantudesa.dpdns.org` for now** (Student Pack domain later) | The Student Pack approval was pending. `publicvm.com` names were rejected: not on the Public Suffix List, so Cloudflare's free plan can't add them; DigitalPlat's suffixes are on it. Swapping the domain later = new Cloudflare zone + tunnel route + `APP_URL` |
 | 2026-11-12 | **Continuous delivery: a manual "Deploy" button in GitHub Actions** (both repos), not deploy-on-every-push | Dev PC and live site share one Supabase database, so a push on a UAT or recording day must not change the live site by surprise. The button refuses unless CI passed on that commit, deploys over SSH with a key that can only run `/opt/bantu-desa/deploy.sh`, health-checks and rolls back by itself |
 | 2026-11-22 | **Optional automatic deploy after green CI** (both repos): `deploy.yml` also starts when CI finishes green after a push to `main`, but only while the repository variable `AUTO_DEPLOY` = `true`; the button stays | Student asked why CI is automatic but CD isn't. The shared-database risk is unchanged, so automatic deploys are a switch: on for normal development, **off on UAT, usability and recording days**. Turns continuous delivery into continuous deployment while it is on |
+| 2026-11-25 | **Backups and a recovery plan** (section 7): nightly encrypted `pg_dump` of the database by GitHub Actions (`db-backup.yml`) into a private GCS bucket (30 days) **and** a GitHub artifact (7 days, outside GCP); daily VM disk snapshots (7 days); a tested restore; a runbook per failure | Nothing protected the data before: Supabase's free plan gives no backups you can restore yourself, and the VM's `.env` files, secrets and models existed only on its disk. The copy outside GCP is there because a closed billing account (DO11) would take the VM, its snapshots and the bucket at once. Supabase Pro point-in-time recovery (US$25 a month) = the choice for a real rollout |
 | 2026-11-10 | **Database stays on Supabase (not Cloud SQL, not a Postgres container on the VM)** | Considered moving it to GCP. Supabase is free, already holds the data and knowledge-base vectors, and keeps the data safe if the GCP trial ends (~2027-02-08) — only the app would stop. Cloud SQL in Singapore/Jakarta (with the VM there) = future work for a long-term deployment |
 
 ## Current deployment (live record)
 
 Update this when anything on the server changes. Test evidence for each step:
-`docs/testing/test-results.txt` section 4c (D1–D30, observations DO1–DO12).
+`docs/testing/test-results.txt` section 4c (D1–D32, observations DO1–DO12).
 
 | Setting | Value |
 |---|---|
@@ -42,6 +43,7 @@ Update this when anything on the server changes. Test evidence for each step:
 | Running | `docker compose --profile tunnel up -d`: web, rag, scheduler, cloudflared |
 | Deploy (CD) | `/opt/bantu-desa/deploy.sh` (copy of `docker/deploy.sh`, installed by hand 2026-11-12), log `/opt/bantu-desa/deploy.log`. Deploy key `github-actions-deploy@bantu-desa` (ed25519, SHA256:9sgeMhgz…) in `~helpdesk_desapunggul/.ssh/authorized_keys2` with `restrict,command="/opt/bantu-desa/deploy.sh"` (authorized_keys2 so Google's guest agent, which manages `authorized_keys`, leaves it alone). VM host key SHA256:H5b+8SUY… |
 | Turnstile | Widget `Bantu Desa` (Managed) for `bantudesa.dpdns.org`; keys only in the VM's Laravel `.env` (`TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`). Live since 2026-11-11 |
+| Backups | Database: `.github/workflows/db-backup.yml`, nightly 18:00 UTC (02:00 WITA) → `gs://bantu-desa-db-backups/daily/` (asia-northeast3, private, public access prevented, deleted after 30 days) + run artifact (7 days). GitHub signs in keyless: Workload Identity pool `github` / provider `github-oidc` (only `zc100504/ai-helpdesk-laravel`) → service account `db-backup@bantu-desa-helpdesksystem.iam.gserviceaccount.com` (role on the bucket: Storage Object Creator only). Secrets `SUPABASE_DB_URL` + `BACKUP_PASSPHRASE`. VM disk: snapshot schedule `bantu-desa-daily` (18:30 UTC, keep 7 days, stored in asia-northeast3) attached to disk `bantu-desa` (2026-11-25) |
 | Public URL | **https://bantudesa.dpdns.org** (live 2026-11-10) |
 | Domain | `bantudesa.dpdns.org`, free from DigitalPlat (registered 2026-11-10, expires 2027-11-10, free renewal within 120 days of expiry), nameservers `alaric.ns.cloudflare.com` + `arya.ns.cloudflare.com`. Temporary while the GitHub Student Pack domain is pending |
 | Cloudflare | Free plan, zone `bantudesa.dpdns.org`; AI bots: search allowed, training blocked, agents disallowed. Tunnel `bantu-desa` (ID f76b9138-…), published application `bantudesa.dpdns.org` → `http://web:80` (DNS record created by the route). Token only in the VM's Laravel `.env`. Always Use HTTPS on. Rate-limit rule `login-forms` (2026-11-11): URI path in `/login` `/register` `/forgot-password` `/admin/login`, 20 req / 10 s per IP → Block 10 s (tested: D24). WAF Cloudflare Free Managed Ruleset + Bot Fight Mode: on (student, 2026-11-11; pages still 200 afterwards) |
@@ -69,6 +71,7 @@ Update this when anything on the server changes. Test evidence for each step:
 | 2026-11-14 06:37 UTC | **Deploy button re-run** (Laravel `c5e8222`, fixed `deploy.sh` on the VM, before it was committed) | **PASS (D28)**: rebuilt web + scheduler, all checks OK, live in 24 s; O7 guard in the running container. Live: Laravel `c5e8222`, rag `71ba88c` (rag Deploy not run yet). The repo's `docker/deploy.sh` still differs from the VM copy until the fix is committed |
 | 2026-11-14 06:43–06:50 UTC | Student committed the DO10 fix (`808660d`), CI green in both repos, Deploy button in **both** repos | **Both PASS**: Laravel `c5e8222 → 808660d` live in 36 s; rag `71ba88c → f72c3c0` live in 35 s (models warm after 34 s). VM `deploy.sh` = repo `docker/deploy.sh`. Private deploy key deleted from the dev PC (only in the GitHub secrets now). **CD finished** |
 | 2026-11-14 18:05 – 2026-11-15 09:36 UTC | Student committed the UAT fixes (`6f9e0f5`, DEF-1–DEF-5, Laravel run 9) and a rag README update (`b2e1ba0`), CI green, Deploy button in both repos | **Both PASS** (D29): Laravel `808660d → 6f9e0f5` live in 55 s; rag `f72c3c0 → b2e1ba0` live in 40 s. Fixes confirmed inside the running web container (route `ticket.sent`, `lang/id` + `lang/en`, `alreadyReported`). Live re-test = UAT A02, C02, C04, D05, H06 |
+| 2026-11-25 | **Backups set up** (student's OK; no change to the running site). Claude with `gcloud`: bucket `bantu-desa-db-backups` (30-day delete rule), service account `db-backup` + Workload Identity pool/provider for GitHub, snapshot schedule `bantu-desa-daily` attached to the VM disk. `db-backup.yml` written (not pushed yet). Restore test on the PC (D31) | D31 PASS: Supabase is Postgres 17.6, public schema 17 MB → 4.2 MB dump; restored into a throwaway pgvector Postgres 17 in 2 s with no errors; all 17 tables' row counts equal live, vector search works; gpg round trip identical; local copy deleted. Open: the student adds the 2 secrets, pushes, runs "DB backup" once by hand (D32). `/privasi` "Berapa lama data disimpan" now says nightly encrypted copies are kept 30 days (GCS, Seoul) / 7 days (GitHub), so deleted data leaves the backups within 30 days (PrivacyPageTest 4/4 pass) |
 | 2026-11-23 09:01–09:02 UTC | Laravel automatic deploy `f3edea6 → 97d2ba7` **PASS** (all health checks, 39 s): `d79c920` Kelola Staf asks *Peran* first and fills in the Kepala Desa department (UAT OBS-8) + `97d2ba7` docs. Tested live the same day in UAT run 3 (OBS-8, G06, G07 Pass). |
 | 2026-11-23 09:24–09:25 UTC | Laravel automatic deploy `97d2ba7 → 9beedbc` **PASS** (all health checks): "Kepala Desa (otomatis)" text centred + UAT run 3 finished (docs). After this the UAT is complete — every one of the 63 cases has a final result (docs/testing/uat-test-cases.md section 6b) |
 | 2026-11-22 13:54 UTC | Student untracked the cache (`git rm -r --cached data/drive_cache`, commit `05fd5f8`); automatic deploy `de5b25d → 05fd5f8` **PASS** (includes `8351af7`, clarifications in the villager's language) | VM: 0 tracked cache files, checkout clean. Sync afterwards: 18 documents, 17 re-downloaded into the emptied cache, KB unchanged (18 sources / 251 chunks), checkout still clean — the drive_cache problem is closed |
@@ -397,22 +400,60 @@ press Ctrl+C. Fine to show someone the site; not for real use.
 
 - **Uptime alert:** Google Cloud → Monitoring → *Uptime checks* → HTTPS,
   `https://<your domain>/up`, every 5 minutes → alert by email.
-- **Disk snapshots:** Compute Engine → *Snapshots* → *Create snapshot schedule*
-  (daily, keep 7 days) and attach it to the VM's disk. Protects the models,
-  `.env` files and secrets that exist only on the VM.
-- **Database backup before go-live** (match the major version Supabase runs —
-  Dashboard → Settings → Infrastructure):
-
-  ```bash
-  docker run --rm postgres:<major version> pg_dump "<SUPABASE_DB_URL>" > bantu-desa-$(date +%F).sql
-  ```
-
+- **Backups and recovery:** see "Backups and recovery" below.
 - **OS security updates** install automatically (section 2). Reboot now and
   then (`sudo reboot`); every container restarts by itself.
 - **Disk space:** `df -h` and `docker system df`; old images can be removed
   with `docker image prune`.
 
-## 8. Updating and rolling back
+### Backups and recovery (set up 2026-11-25)
+
+**Targets.** Lose at most **24 hours** of data (one nightly dump); be back
+within **about 2 hours** of noticing a failure.
+
+**What is backed up, where (3-2-1: three copies, two kinds of storage, one outside GCP)**
+
+| What | How | Kept | Where |
+|---|---|---|---|
+| Database (public schema: users, tickets, chats, notifications, audit logs, knowledge-base vectors…) | `.github/workflows/db-backup.yml`, 18:00 UTC = 02:00 WITA, or by hand (Actions → DB backup → Run workflow). `pg_dump` 17 → checked (size, table list) → **encrypted with gpg AES-256** before upload | 30 days | `gs://bantu-desa-db-backups/daily/` |
+| the same file | run artifact | 7 days | GitHub (outside GCP) |
+| VM disk (`.env` files, rag `secrets/`, `models/`, `data/`) | snapshot schedule `bantu-desa-daily`, 18:30 UTC | 7 days | GCP snapshots, asia-northeast3 |
+| Code | git | always | GitHub (both repos) |
+| Knowledge-base documents, resolution summaries | Google Drive | always | Drive (re-indexed by "Perbarui Referensi Sari") |
+
+Not in the dump on purpose: Supabase's own schemas (`auth`, `storage`, …),
+which the app doesn't use. **Keep your own copy** of the two `.env` files, the
+Drive token and `BACKUP_PASSPHRASE` in your password manager — snapshots only
+help while the GCP account works, and without the passphrase no dump can be
+opened.
+
+**Restore a database dump** (tested 2026-11-25, D31)
+
+```bash
+# 1. Get the file: GCS (gcloud storage cp gs://bantu-desa-db-backups/daily/<name>.dump.gpg .)
+#    or the newest "DB backup" run's artifact in GitHub (unzip it)
+# 2. Decrypt (asks for BACKUP_PASSPHRASE)
+gpg -d -o db.dump <name>.dump.gpg
+# 3a. Practice / check: a throwaway Postgres 17 with pgvector (data in RAM)
+docker run -d --name restore-test -e POSTGRES_PASSWORD=x -e POSTGRES_DB=restore --tmpfs /var/lib/postgresql/data -v "$PWD:/in:ro" pgvector/pgvector:pg17
+docker exec restore-test pg_restore -U postgres -d restore --no-owner --no-privileges --exit-on-error --clean --if-exists /in/db.dump
+docker exec restore-test psql -U postgres -d restore -c "select count(*) from tickets"
+docker rm -f restore-test && rm db.dump        # it holds personal data
+# 3b. For real: the same pg_restore against the target database URL
+#     (a new Supabase project's SESSION pooler URL, port 5432)
+```
+
+**Runbook — what to do when…**
+
+| Failure | Recovery | Time |
+|---|---|---|
+| Data deleted or damaged in Supabase | Set `AUTO_DEPLOY=false`. Restore the last good dump into a throwaway database (3a) and copy back only what was lost; restore the whole schema (3b) only if most of it is damaged — that loses everything since the dump | 30–60 min |
+| Supabase project paused (free projects pause after ~1 week idle) | Supabase dashboard → Restore project. Nothing is lost | minutes |
+| Supabase project gone | New Supabase project (Seoul) → enable `vector` → restore the latest dump (3b) → new `DB_HOST` / `DB_USERNAME` / `DB_PASSWORD` in the VM and PC `.env` + the `SUPABASE_DB_URL` secret → `docker compose --profile tunnel up -d` | 1–2 h |
+| VM broken (bad update, disk full, deleted files) | Compute Engine → Snapshots → newest `bantu-desa-daily` → *Create disk* → stop the VM, swap its boot disk (or create a VM from the snapshot) → start. Containers come back by themselves. New external IP → `VM_HOST` secret in both repos | 30–60 min |
+| VM lost, or the GCP account/billing closed (DO11) | Sections 1–6 of this guide on a new VM (any account); `.env` files and Drive token from your own copy; models from the PC; the database is unaffected (Supabase) | 2–3 h |
+| Backups failing | GitHub emails the workflow's owner when a scheduled run fails; GitHub also disables schedules after 60 days without repository activity — look at the Actions tab before demos | — |
+
 
 How a code change reaches the live site (automatic only while that repo's
 `AUTO_DEPLOY` variable is `true`, see "Automatic deploys"):
@@ -487,7 +528,8 @@ before deploying a release that has a migration.
 - [ ] Tunnel connected; site works at `https://<domain>`; HTTP redirects to HTTPS
 - [ ] VM firewall: no rule for 80 / 443 / 8001
 - [ ] WAF managed rules, Bot Fight Mode, rate-limiting rule on
-- [ ] Uptime check emailing you; snapshot schedule attached; DB backup taken
+- [ ] Uptime check emailing you
+- [x] Snapshot schedule attached; DB backup workflow + one tested restore (2026-11-25; first GitHub run still to do)
 - [ ] Supabase project not paused; you know how to restore it
 - [ ] Villager + staff + PIC log in, a test report goes chat → ticket → AI suggestion → approve → resolve → rating
 

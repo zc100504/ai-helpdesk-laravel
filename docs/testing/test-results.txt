@@ -631,6 +631,29 @@ Raw outputs
       (09:56) deployed automatically after green CI; rag de5b25d (10:28)
       too. One rag run was refused (local changes — tracked drive_cache,
       see deployment.md) = the safety check working → D30 PASS
+ D31  Database restore test (2026-11-25, dev PC, by Claude): pg_dump   PASS
+      17 of the live Supabase public schema with the same options as
+      db-backup.yml (--schema=public --extension=vector --no-owner
+      --no-privileges -Fc). Supabase = PostgreSQL 17.6, database 17 MB,
+      dump 4.2 MB, 17 tables. Restored into a throwaway
+      pgvector/pgvector:pg17 container (data in RAM) with
+      pg_restore --exit-on-error: 0 errors, 2 s. Row counts, live =
+      restored for all 17 tables (users 17, tickets 21, conversations
+      201, messages 372, ml_predictions 21, app_notifications 143,
+      audit_logs 49, knowledge_base 251 with 251 embeddings, migrations
+      25 — latest 2026_10_27_000200 —, the rest small or empty).
+      A pgvector similarity query runs on the restored data. gpg AES-256
+      encrypt → decrypt gives a byte-identical file. Container removed
+      and every local copy deleted afterwards (personal data)
+ D32  Nightly backup workflow (db-backup.yml) — file written and       OPEN
+      parsed 2026-11-25; GCP side ready (bucket, service account,
+      Workload Identity provider limited to this repository, snapshot
+      schedule bantu-desa-daily attached to disk bantu-desa).
+      To check (student): add secrets SUPABASE_DB_URL + BACKUP_PASSPHRASE,
+      push, Actions → DB backup → Run workflow → green; the file appears
+      in gs://bantu-desa-db-backups/daily/ and as the run's artifact.
+      Next day: a snapshot bantu-desa-…  appears under Compute Engine →
+      Snapshots
 
  Observation (open — check in user acceptance testing)
  DO1  /predict on "Jalan di banjar rusak berlubang besar dan berbahaya bagi
