@@ -90,9 +90,8 @@ jobs:
           sha256sum "out/$NAME.dump.gpg" | tee "out/$NAME.sha256"
 
       - name: Sign in to GCP (no key file)
-        uses: google-github-actions/auth@v2
-        with:
         id: gcp
+        uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ${{ env.BACKUP_SA }}
